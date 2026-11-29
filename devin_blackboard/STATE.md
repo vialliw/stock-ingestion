@@ -1,6 +1,31 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-29 (orchestrator: RRG-PORT design v2.2 — all 6 open questions resolved by user; design complete, awaiting go-ahead to decompose)
+Last Updated: 2026-11-29 (executor B: RRG-PORT-T1 engine DONE — all 5 ACs pass; awaiting challenger C)
 Current Branch: main
+
+## RRG-PORT-T1 — engine DONE (executor B, commit 93084d8, 2026-11-29)
+
+- `scripts/rrg_portfolio.py`: metrics replicated VERBATIM via imported
+  `compute_rrg`/`pivot_closes` (period=14 vs SPY) + vectorized per-week
+  frames (velocity/heading/quadrant/deltas/lead_w/lag_w/consistency/
+  angle/vel_dir) on the clean index; `select_book` rules engine
+  (≤10 long / ≤5 short seats, proceeds-funded sizing, hysteresis δ as
+  incumbent +δ bonus, rank-decay + squeeze counters, curated FAMILY
+  dedup one-per-side + never-both-sides with lower-ranked-side yields
+  + refill); IBKR Fixed cost model; weekly Friday-close backtest.
+- `--check-metrics`: all 29 prompt JSONs, 2,871 ticker-weeks × 16
+  fields = 45,936 comparisons, **0 mismatches**, exit 0.
+- `--rebuild`: 29 wks / 28 intervals → `docs/rra/portfolio_backtest.json`
+  + `portfolio.md`. Seed result: net cum **−21.9% vs SPY −1.0%**
+  (Sharpe −3.09, maxDD −25.2%, cost drag $1,998, turnover ~109%/wk) —
+  seed params uncalibrated BY DESIGN; T2 refits. Park switched SPY→SGOV
+  on bearish weeks (11-06, 11-27) correctly.
+- `docs/rra/portfolio_rules.yaml`: seed-0.1 defaults + costs block +
+  `regime_overrides` hook (for T4 overlay) + 21 curated families.
+- `tests/test_rrg_portfolio.py`: 28 tests pass; check_loops exit 0;
+  pipeline regression 79/79.
+- Flags for C: short-rank epsilon tiebreak folds lag_w*1e-9 into score;
+  seed backtest is a loss-maker (expected — calibration is T2);
+  `--since` widens eval window to every clean weekly date for T2.
 
 ## RRG-PORT v2.2 — decisions CONFIRMED by user (2026-11-29)
 
