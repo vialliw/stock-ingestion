@@ -1,6 +1,48 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-29 (executor B: KBWP-RRA-T1 done — ETF universe 96->99)
+Last Updated: 2026-11-29 (orchestrator: KBWP/VIG/SCHD universe expansion — 29 reports regenerated+re-enriched, publish pending)
 Current Branch: main
+
+## KBWP/VIG/SCHD universe expansion — reports regenerated (2026-11-29)
+
+Phases 2-3 of plan KBWP-RRA complete: 3 tickers backfilled
+(2016-09-01->2026-11-30, 7,722 rows; weekly layer auto-rebuilt; all 29
+report Fridays verified). All 29 prompt JSONs regenerated at 99 tickers —
+integrity diff clean (96 existing tickers value-identical). All 29
+reports re-drafted in the new heading/persist/grid format, 232 prior
+narrative blocks re-inserted, 73 stale count references patched, new-
+ticker arc woven (SCHD defensive leader, VIG steady leader, KBWP
+break-and-return). weekly_summary.md + report_index.md regenerated.
+Publish gate: 31/0.
+
+## KBWP-RRA-T1 — Critic D final verification: PASS (2026-11-29)
+
+**CRITIC-D verdict: PASS** (HEAD 1aad762; impl 8ed49de). Trusted nothing —
+re-ran every acceptance_criteria command verbatim, ran the extended AC2
+check per challenger advisory A1, independently YAML-parsed the config
+ticker list per advisory A2, and ran the broader regression gates.
+
+- AC1 PASS: ported python re-check exit 0. Independent `yaml.safe_load`:
+  `ingestion.tickers` = 1236 entries, 0 dups — KBWP idx 584
+  (KBR<KBWP<KDP), SCHD idx 933 (SCCO<SCHD<SCHH), VIG idx 1114
+  (VICR<VIG<VIRT); none of the three in exclude_tickers. Closes A2 —
+  alphabetical placement independently confirmed.
+- AC2 PASS: shipped command prints "99 True". EXTENDED check per A1 —
+  count=99, JNK<KBWP<KRE, REMX<SCHD<SCHH, VHT<VIG<VNM all True, no dups
+  (indices 46/56/73). Covers the SCHD/VIG placements the shipped AC2
+  command does not assert.
+- AC3 PASS: `pytest tests/test_rrg_dashboard.py -x -q` -> 49/49 in
+  4.63s; commit diff confirms ETFs expected count 96 -> 99.
+- AC4 PASS: `python scripts/check_loops.py --src-dir src` -> "No
+  unjustified loops found. (17 files checked)", exit 0.
+- Broader gates: `pytest tests/test_rrg_weekly_pipeline.py -q` -> 79/79
+  in 0.75s. `git show 8ed49de -- scripts/rrg_dashboard.py` -> diff is
+  exactly the two preset tickers lines; `generate_rrg_dashboard` and all
+  other presets/logic untouched.
+- Scope clean: 8ed49de delta = exactly the 4 output_files + blackboard.
+- C advisories A1/A2 confirmed non-blocking — both are AC-command
+  coverage gaps only; implementation verified independently above.
+
+Status: PASS — final gate satisfied; task stands done.
 
 ## KBWP-RRA-T1 — DONE (executor B, 2026-11-29)
 

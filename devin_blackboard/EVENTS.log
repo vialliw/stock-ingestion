@@ -7440,3 +7440,14 @@ NON-BLOCKING advisories (not a re-open):
 - A2 (minor): AC1 check text claims "alphabetically placed" but command (original grep and ported python) only verifies presence, not neighbor ordering. Same gap pre- and post-port. Closed by independent review (angle 1).
 
 Verdict: APPROVED. Would deploy: YES. Next: Critic D final acceptance.
+[2026-11-29T21:01:39.550130+00:00] [CRITIC-D] KBWP-RRA-T1 final acceptance: PASS (HEAD 1aad762; impl 8ed49de). Trusted nothing - re-ran every AC command verbatim, ran extended AC2 check per C advisory A1, independently YAML-parsed config tickers per advisory A2, ran broader gates.
+AC1 PASS: ported python re-check exit 0; independent yaml.safe_load -> ingestion.tickers 1236 entries, 0 dups: KBWP idx584 (KBR<KBWP<KDP), SCHD idx933 (SCCO<SCHD<SCHH), VIG idx1114 (VICR<VIG<VIRT); none in exclude_tickers. Closes A2 (alphabetical placement confirmed).
+AC2 PASS: shipped cmd output '99 True'; EXTENDED check per A1 -> count=99, JNK<KBWP<KRE True, REMX<SCHD<SCHH True, VHT<VIG<VNM True, no dups (indices 46/56/73).
+AC3 PASS: pytest tests/test_rrg_dashboard.py 49/49 in 4.63s; diff shows ETFs expected count 96->99.
+AC4 PASS: check_loops exit 0 'No unjustified loops found. (17 files checked)'.
+Broader gates: pytest test_rrg_weekly_pipeline.py 79/79 in 0.75s. git show 8ed49de rrg_dashboard.py = preset tickers string only (2 lines); generate_rrg_dashboard untouched. Scope: delta = exactly 4 output_files + blackboard. Verdict: PASS - task stands done.
+[2026-11-29T21:12:43.647963+00:00] [ORCHESTRATOR] KBWP/VIG/SCHD RRA universe expansion — data+reports done (Phases 2-3 of plan KBWP-RRA).
+- Backfill: on_request_load KBWP/VIG/SCHD 2016-09-01->2026-11-30 = 7,722 rows, weekly layer auto-rebuilt (916,259 rows); verified all 3 present on all 29 report Fridays (535 weekly bars each, indicators parity).
+- Regenerated all 29 prompt JSONs (96->99 tickers). Integrity diff vs pre-change snapshots: all 96 existing tickers value-identical; exactly [KBWP,SCHD,VIG] added.
+- Regenerated 29 report drafts (new heading/persist/grid format); re-inserted 232 prior narrative blocks (29x8) section-mapped; patched 73 stale count references across census/crossing/laggard/dead-money figures; wove new-ticker arc (SCHD defensive-leader run + quieting, VIG steady leader, KBWP 10wk lead streak -> break -> 4wk dip -> confirmed return to LEADING 11-27).
+- weekly_summary.md: universe note added, 24 count patches, 11-27 KBWP graduate mention. report_index.md regenerated (29 rows). Publish gate: 31 publishable / 0 skipped.
