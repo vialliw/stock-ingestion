@@ -1,6 +1,70 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-29 (orchestrator: KBWP/VIG/SCHD universe expansion — 29 reports regenerated+re-enriched, publish pending)
+Last Updated: 2026-11-29 (orchestrator: RRG-PORT design v2.2 — all 6 open questions resolved by user; design complete, awaiting go-ahead to decompose)
 Current Branch: main
+
+## RRG-PORT v2.2 — decisions CONFIRMED by user (2026-11-29)
+
+Q1: proceeds-funded book (no margin loan). Q2: RS-Ratio cross entries,
+momentum-cross trainable. Q3: bearish = SPY < 30w SMA + Net-call cash
+override, breadth term off-by-default. Q4: Net-call overlay KEPT (3rd
+curve, weekly stanza + 29-week backfill). Q5: IBKR Fixed $0.005/sh min
+$1 + 5bps slippage + 50bps borrow. Q6: full rule-space calibration
+(parsimony-biased, train/validate split). Next: user go-ahead ->
+decompose RRG-PORT-T1 into T1-T5, run B->C->D.
+
+## RRG-PORT — portfolio tracker design v2 PROPOSED (orchestrator, 2026-11-29)
+
+User polished the v1 idea: 130/30 long-short book, ≤10 long + ≤5 short
+seats, RS-cross-100 entries, SPY default for unfilled seats, ETF-family
+dedup (no long XLE + short VDE), permanent 100% SPY line, rule
+calibration on Jan-2026+ data (overfit acknowledged, re-evaluated),
+IBKR fee table for net-of-cost curve. Design doc rewritten as v2 —
+`docs/enhancements/rrg_portfolio_design.md`; RRG-PORT-T1 title/note/
+outputs/AC updated (still `pending`).
+
+Key spec decisions (open questions listed in doc):
+- Proceeds-funded book (long gross = 100% + short gross, no margin
+  loan); seats: long 10%+0.6%/filled-short, short 6%/seat; unfilled
+  long seats → park (v2.1: SPY default, SGOV when bearish-regime flag
+  on — SPY<30w SMA mechanical + breadth term + Net-call cash override).
+- Entries: rs_ratio cross ≥100 (long) / <100 (short, incl. momentum-
+  cross alternative); exits: cross-back, counter-heading, rank decay —
+  all params trainable via exhaustive grid on computed RRG series
+  (compute_rrg replicated verbatim: period=14, vs SPY; Jan-2026+ ~48
+  weekly obs, train/validate split reported).
+- Cost model: IBKR Fixed $0.005/sh min $1 cap 1% + 5bps slippage +
+  50bps short borrow — parameterized in portfolio_rules.yaml.
+- Publishing/automation unchanged: pre-rendered report/portfolio.html,
+  Phase C compute with stale-artifact fallback.
+
+## RRG-PORT — portfolio tracker design PROPOSED (orchestrator, 2026-11-29)
+
+User goal: published page tracking a weekly-rebalanced portfolio driven
+by each report's Net call / tilts, backtested vs SPY over the 29
+existing reports, auto-updating with new weeks. Deliverable this
+session: design only — `docs/enhancements/rrg_portfolio_design.md` +
+planning task RRG-PORT-T1 in TASKS.json (status `pending`, inert until
+the user approves; do NOT let any agent claim it early).
+
+Design highlights (details + open questions in the doc):
+- Two sleeves vs SPY: sleeve M = mechanical §8-bucket tilts (always
+  reproducible); sleeve A = Net-call overlay via versioned
+  `docs/rra/portfolio_overlay.yaml` stanzas (explicit weekly target
+  weights; distilled by enrichment agent, 29 backfilled). Buckets vs Net
+  call diverge materially (05-15, 11-27) — the divergence is the signal.
+- Backtest: signal-Friday-close rebalance on `weekly_close` (adjusted
+  Close = total return; verified all 29 dates + SGOV covered);
+  residual → SGOV; stats = cum/ann return, vol, max DD, hit-rate,
+  turnover. Monday-execution variant deferred.
+- Publish: pre-rendered `report/portfolio.html` inside existing
+  mirror-sync; `portfolio.md` internal source gives same-stem parity
+  protection; computed in Phase C `--publish` with stale-artifact
+  fallback (publish must degrade, not fail, if Flight is down).
+- Proposed decomposition on approval: T1 engine, T2 page+pipeline,
+  T3 overlay backfill (enrichment), T4 optional remote index link —
+  then B→C→D per workflow.
+
+## KBWP/VIG/SCHD universe expansion — reports regenerated (2026-11-29)
 
 ## KBWP/VIG/SCHD universe expansion — reports regenerated (2026-11-29)
 

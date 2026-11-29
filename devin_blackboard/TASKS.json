@@ -5556,5 +5556,199 @@
         "command": "python scripts/check_loops.py --src-dir src"
       }
     ]
+  },
+  {
+    "id": "RRG-PORT-T1",
+    "title": "RRA-PORT engine: scripts/rrg_portfolio.py — replicated RRG metrics from weekly_close via Flight, 130/30 rules engine (seats/entries/exits/dedup/park), IBKR cost model, backtest -> portfolio_backtest.json + portfolio.md + seed portfolio_rules.yaml",
+    "status": "in_progress",
+    "depends_on": [],
+    "role": "executor",
+    "assigned_to": "executor",
+    "note": "Approved by user 2026-11-29 (design v2.2, decisions confirmed in docs/enhancements/rrg_portfolio_design.md). Engine FIRST: T2 calibrator and T3 page depend on it. Seed rules.yaml carries spec defaults so the backtest runs before calibration exists.",
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "scripts/rrg_dashboard.py",
+      "docs/rra/*_analysis_prompt.json",
+      "docs/INCIDENT_PLAYBOOK.md",
+      "src/config.yaml"
+    ],
+    "output_files": [
+      "scripts/rrg_portfolio.py",
+      "docs/rra/portfolio_rules.yaml",
+      "tests/test_rrg_portfolio.py",
+      "docs/rra/portfolio_backtest.json",
+      "docs/rra/portfolio.md"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T1-AC1",
+        "check": "Metric replication: RRG series recomputed from weekly_close reproduces rs_ratio/rs_momentum/velocity_1w/heading for all tickers on all 29 report-week prompt JSONs within rounding tolerance (script self-check --check-metrics prints diffs, exits 0)",
+        "command": "python scripts/rrg_portfolio.py --check-metrics"
+      },
+      {
+        "id": "RRG-PORT-T1-AC2",
+        "check": "Full backtest rebuild runs end-to-end: writes docs/rra/portfolio_backtest.json + portfolio.md; JSON carries per-week weights (long seats <=10, short <=5, park in {SPY,SGOV}), interval returns, gross+net curves, stats",
+        "command": "python scripts/rrg_portfolio.py --rebuild"
+      },
+      {
+        "id": "RRG-PORT-T1-AC3",
+        "check": "Focused unit tests pass (seat caps, entry/exit triggers, hysteresis, family dedup incl. no-family-both-sides, park logic SPY/SGOV, cost model nonnegativity)",
+        "command": "python -m pytest tests/test_rrg_portfolio.py -x -q"
+      },
+      {
+        "id": "RRG-PORT-T1-AC4",
+        "check": "Loop checker clean on src/ and no unjustified loops in scripts/",
+        "command": "python scripts/check_loops.py --src-dir src"
+      },
+      {
+        "id": "RRG-PORT-T1-AC5",
+        "check": "Pipeline regression: existing weekly-pipeline tests still green",
+        "command": "python -m pytest tests/test_rrg_weekly_pipeline.py -q"
+      }
+    ]
+  },
+  {
+    "id": "RRG-PORT-T2",
+    "title": "RRA-PORT calibration: scripts/rrg_portfolio_calibrate.py — exhaustive rule-space grid on computed RRG series Jan-2026+, train(Jan-Aug)/validate(Sep-Nov) split -> fitted portfolio_rules.yaml + portfolio_calibration.md",
+    "status": "todo",
+    "depends_on": [
+      "RRG-PORT-T1"
+    ],
+    "role": "executor",
+    "assigned_to": "executor",
+    "note": "Parsimony-biased per design Q6; params written into docs/rra/portfolio_rules.yaml with calibrated_through + version.",
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "scripts/rrg_portfolio.py",
+      "docs/rra/portfolio_rules.yaml",
+      "docs/rra/portfolio_backtest.json"
+    ],
+    "output_files": [
+      "scripts/rrg_portfolio_calibrate.py",
+      "docs/rra/portfolio_rules.yaml",
+      "docs/rra/portfolio_calibration.md",
+      "tests/test_rrg_portfolio_calibrate.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T2-AC1",
+        "check": "Calibrator runs end-to-end over the rule space, exit 0",
+        "command": "python scripts/rrg_portfolio_calibrate.py"
+      },
+      {
+        "id": "RRG-PORT-T2-AC2",
+        "check": "portfolio_rules.yaml rewritten with fitted params + calibrated_through + version; loads cleanly",
+        "command": "python -c \"import yaml; r=yaml.safe_load(open('docs/rra/portfolio_rules.yaml',encoding='utf-8')); assert r.get('version') and r.get('calibrated_through') and r.get('params'); print('ok')\""
+      },
+      {
+        "id": "RRG-PORT-T2-AC3",
+        "check": "portfolio_calibration.md reports train vs validate split results + chosen params",
+        "command": "python -c \"t=open('docs/rra/portfolio_calibration.md',encoding='utf-8').read(); assert all(k in t for k in ('train','validat','Sharpe')); print(len(t),'bytes')\""
+      },
+      {
+        "id": "RRG-PORT-T2-AC4",
+        "check": "Focused tests pass",
+        "command": "python -m pytest tests/test_rrg_portfolio_calibrate.py -x -q"
+      },
+      {
+        "id": "RRG-PORT-T2-AC5",
+        "check": "Loop checker clean",
+        "command": "python scripts/check_loops.py --src-dir src"
+      }
+    ]
+  },
+  {
+    "id": "RRG-PORT-T3",
+    "title": "RRA-PORT page + publish plumbing: rrg_portfolio_html.py standalone page (inline-SVG curves, stats, weekly positions), pipeline plan_publish allowlist + Phase C compute hook with stale-artifact fallback, summarize_rra index link, SKILL contract updates",
+    "status": "todo",
+    "depends_on": [
+      "RRG-PORT-T1",
+      "RRG-PORT-T2"
+    ],
+    "role": "executor",
+    "assigned_to": "executor",
+    "note": "portfolio.html = deterministic allowlisted artifact like report_index.md; portfolio.md internal for same-stem parity. Publish must degrade (ship stale page + warn) when compute fails.",
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "scripts/rrg_portfolio.py",
+      "scripts/rrg_weekly_pipeline.py",
+      ".devin/skills/analyze_rra/rra_html.py",
+      ".devin/skills/summarize_rra/summarize_rra.py",
+      "docs/rra/portfolio_backtest.json"
+    ],
+    "output_files": [
+      "scripts/rrg_portfolio_html.py",
+      "scripts/rrg_weekly_pipeline.py",
+      ".devin/skills/summarize_rra/summarize_rra.py",
+      ".devin/skills/analyze_rra/SKILL.md",
+      "docs/rra/portfolio.html",
+      "tests/test_rrg_portfolio_page.py",
+      "tests/test_rrg_weekly_pipeline.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T3-AC1",
+        "check": "Renderer produces docs/rra/portfolio.html with inline-SVG chart, stats table, per-week positions table, 100% SPY series",
+        "command": "python scripts/rrg_portfolio_html.py"
+      },
+      {
+        "id": "RRG-PORT-T3-AC2",
+        "check": "plan_publish allows portfolio.html deterministically; publish dry-run lists it",
+        "command": "python scripts/rrg_weekly_pipeline.py --publish --dry-run"
+      },
+      {
+        "id": "RRG-PORT-T3-AC3",
+        "check": "Focused tests pass (publish-set class, fallback on failed compute, render markers, index link)",
+        "command": "python -m pytest tests/test_rrg_portfolio_page.py tests/test_rrg_weekly_pipeline.py -x -q"
+      },
+      {
+        "id": "RRG-PORT-T3-AC4",
+        "check": "Loop checker clean",
+        "command": "python scripts/check_loops.py --src-dir src"
+      }
+    ]
+  },
+  {
+    "id": "RRG-PORT-T4",
+    "title": "RRA-PORT overlay backfill: distill the 29 dated reports' **Net call:** lines into docs/rra/portfolio_overlay.yaml stanzas per the design distillation contract (complete target weights + cash_pct + note; ticker names verbatim)",
+    "status": "todo",
+    "depends_on": [],
+    "role": "executor",
+    "assigned_to": "orchestrator",
+    "note": "Data distillation only — no code; orchestrator/enrichment agent may run directly (summarize_rra-style), no B/C/D cycle needed. Contract = design doc Decision 1 sleeve A.",
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "docs/rra/*_analysis_report.md",
+      "docs/rra/weekly_summary.md"
+    ],
+    "output_files": [
+      "docs/rra/portfolio_overlay.yaml"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T4-AC1",
+        "check": "YAML parses; stanza dates == the 29 dated reports; all tickers are universe members; weights in {0.5,1.0}; cash_pct in [0,1]",
+        "command": "python -c \"import yaml,re,glob; y=yaml.safe_load(open('docs/rra/portfolio_overlay.yaml',encoding='utf-8')); ds=sorted(re.search(r'(\\d{4}-\\d{2}-\\d{2})_analysis_report',f).group(1) for f in glob.glob('docs/rra/*_analysis_report*.md')); ks=sorted(str(k) for k in y.keys()); assert ks==ds, (len(ks),len(ds)); print(len(y),'stanzas')\""
+      }
+    ]
+  },
+  {
+    "id": "RRG-PORT-T5",
+    "title": "RRA-PORT remote index link (optional, remote repo): add portfolio.html link to remote action_update_index.py output + README weekly-reports section",
+    "status": "todo",
+    "depends_on": [
+      "RRG-PORT-T3"
+    ],
+    "role": "executor",
+    "assigned_to": "executor",
+    "note": "Remote repo vialliw/Relative-Rotation-Analysis-Dashboard — outside mirror-sync; edit via transient clone, small commit, same bot identity.",
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md"
+    ],
+    "output_files": [
+      "remote:action_update_index.py",
+      "remote:README.md"
+    ],
+    "acceptance_criteria": "Remote REPORT_INDEX.md links report/portfolio.html after the next auto_index run; README weekly-reports section mentions the portfolio page."
   }
 ]
