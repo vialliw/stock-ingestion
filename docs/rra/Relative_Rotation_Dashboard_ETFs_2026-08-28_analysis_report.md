@@ -1,23 +1,22 @@
 # RRA Analysis Report — 2026-08-28
 
 - **Data as-of:** 2026-08-28
-- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 96 tickers
+- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 99 tickers
 - **Source:** `Relative_Rotation_Dashboard_ETFs_2026-08-28_analysis_prompt.json`
 - **Query:** Analyze the RRA data to identify consistent leaders, high-velocity improvers, decaying momentum, and actionable portfolio tilts.
 - **Quadrant rules:** lead: Strong RS and momentum - overweight; improving: Building momentum - tactical entry watch; weakening: Fading momentum - reduce exposure; lagging: Weak RS and momentum - avoid
 
 ## 1. Quadrant Census
 
-**LEADING: 41** | **IMPROVING: 14** | **WEAKENING: 9** | **LAGGING: 32**
-
-> Weekly read: Broad re-bid — LAGGING collapses 46→32 and GDX's IMPROVING->LEADING confirms last week's break.
-> But read the WEAKENING column by heading: every commodity name there is squeezing ↗ out of LAGGING, while XLK (↙) is the one genuinely fading leader.
+**LEADING: 44** | **IMPROVING: 14** | **WEAKENING: 9** | **LAGGING: 32**
 
 | RS-Momentum ↓ / RS-Ratio → | **< 100** | **≥ 100** |
 |---|---|---|
-| **≥ 100** | **IMPROVING (14)**<br>• Energy/commodity: `UNG`↗<br>• Metals/hard-asset: `CPER`↙ `GLD`↗ `PALL`↗ `PLTM`↗ `XME`↗<br>• Defensive/rate-sensitive: `HYG`↗ `JNK`↗ `SGOV`↗ `TLT`↗ `XLP`↗<br>• Value/dividend/consumer: `XLY`↗<br>• EM/Intl: `FXI`↗ `INDA`↗ | **LEADING (41)**<br>• Energy/commodity: `CANE`↗ `NANR`↗<br>• Metals/hard-asset: `COPX`↗ `GDX`↗<br>• Healthcare: `IBB`↗ `IHI`↗ `VHT`↗ `XBI`↗ `XLV`↗ `XPH`↗<br>• Defensive/rate-sensitive: `ITB`↗<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗ `VOE`↗ `VTV`↗ `XLB`↗ `XRT`↗<br>• Financials/REITs: `IAI`↗ `IYF`↗ `KRE`↗ `XLF`↗<br>• Growth/mega-cap tech: `ARKK`↗ `AWAY`↗ `CIBR`↙ `CLOU`↘ `DIA`↗ `HERO`↗ `IWM`↖ `VOT`↗ `XSW`↘<br>• EM/Intl: `EFA`↗ `EWA`↗ `EWC`↗ `EWJ`↖ `VGK`↗ `VXUS`↗<br>• Transports/infra/industrials: `IYT`↗ `JETS`↖ `XAR`↖ `XLI`↗ `XTN`↖ |
+| **≥ 100** | **IMPROVING (14)**<br>• Energy/commodity: `UNG`↗<br>• Metals/hard-asset: `CPER`↙ `GLD`↗ `PALL`↗ `PLTM`↗ `XME`↗<br>• Defensive/rate-sensitive: `HYG`↗ `JNK`↗ `SGOV`↗ `TLT`↗ `XLP`↗<br>• Value/dividend/consumer: `XLY`↗<br>• EM/Intl: `FXI`↗ `INDA`↗ | **LEADING (44)**<br>• Energy/commodity: `CANE`↗ `NANR`↗<br>• Metals/hard-asset: `COPX`↗ `GDX`↗<br>• Healthcare: `IBB`↗ `IHI`↗ `VHT`↗ `XBI`↗ `XLV`↗ `XPH`↗<br>• Defensive/rate-sensitive: `ITB`↗<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗ `VOE`↗ `VTV`↗ `XLB`↗ `XRT`↗<br>• Financials/REITs: `IAI`↗ `IYF`↗ `KRE`↗ `XLF`↗<br>• Growth/mega-cap tech: `ARKK`↗ `AWAY`↗ `CIBR`↙ `CLOU`↘ `DIA`↗ `HERO`↗ `IWM`↖ `VOT`↗ `XSW`↘<br>• EM/Intl: `EFA`↗ `EWA`↗ `EWC`↗ `EWJ`↖ `VGK`↗ `VXUS`↗<br>• Transports/infra/industrials: `IYT`↗ `JETS`↖ `XAR`↖ `XLI`↗ `XTN`↖<br>• Other: `KBWP`↗ `SCHD`↗ `VIG`↗ |
 | **< 100** | **LAGGING (32)**<br>• Energy/commodity: `BCD`↗ `COMT`↗ `CORN`↗ `DBC`↗ `FCG`↗ `FTGC`↗ `USO`↘ `XES`↗<br>• Metals/hard-asset: `BATT`↗ `DBB`↖ `LIT`↗ `REMX`↗ `SLV`↗ `SLX`↖ `SMOG`↗<br>• Defensive/rate-sensitive: `XLU`↗<br>• Financials/REITs: `IYR`↗ `SCHH`↗<br>• Growth/mega-cap tech: `IWF`↙ `QQQ`↙ `SMH`↙ `XLC`↗<br>• Clean energy: `ICLN`↙ `PBW`↙ `QCLN`↙ `TAN`↙<br>• EM/Intl: `EEM`↗ `EWY`↘ `EWZ`↗ `VNM`↗<br>• Transports/infra/industrials: `GRID`↖ `IFRA`↗ | **WEAKENING (9)**<br>• Energy/commodity: `IEO`↗ `SOYB`↗ `VDE`↗ `WEAT`↗ `XLE`↗ `XOP`↗<br>• Growth/mega-cap tech: `VBK`↖ `XLK`↙<br>• Other: `AMLP`↗ |
 
+> Weekly read: Broad re-bid — LAGGING collapses 46→32 and GDX's IMPROVING->LEADING confirms last week's break.
+> But read the WEAKENING column by heading: every commodity name there is squeezing ↗ out of LAGGING, while XLK (↙) is the one genuinely fading leader.
 ## 2. Leadership Regime
 
 Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
@@ -31,8 +30,7 @@ Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
 | XBI | LEADING | 117.47 | 114.97 | 5.6 | DECELERATING | ↗ | CONFIRMED | 9 | 2 | 75.0 |
 | XPH | LEADING | 118.78 | 119.69 | 5.2 | ACCELERATING | ↗ | CONFIRMED | 9 | 2 | 75.0 |
 
-> Read: CIBR/CLOU still alone at 12/12 and LEADING balloons to 41 — broadest leadership since May — but CIBR prints a second consecutive ↙ heading while "accelerating" +13.3: speed is not direction. XBI/XPH (↗) are the only consistent leaders still moving right.
-
+> Read: CIBR/CLOU still alone at 12/12 and LEADING balloons to 44 — broadest leadership since May — but CIBR prints a second consecutive ↙ heading while "accelerating" +13.3: speed is not direction. XBI/XPH (↗) are the only consistent leaders still moving right.
 ## 3. Improving Trends
 
 Top 10 IMPROVING tickers by 1-week velocity:
@@ -51,7 +49,6 @@ Top 10 IMPROVING tickers by 1-week velocity:
 | HYG | IMPROVING | 97.14 | 101.69 | 2.7 | ACCELERATING | ↗ | TEMPORARY | 0 | 11 | 0.0 |
 
 > Read: 14 improvers, all ↗ — GLD +8.3D, PALL +8.2D, UNG +7.5D cooling after the burst but still rotating right. The bench refills with a defensive flavor: INDA +4.2A, XLP +3.7A, TLT +3.4A, FXI +3.3A — staples and duration improving as tech leads break.
-
 ## 4. Weakening Momentum
 
 WEAKENING quadrant:
@@ -84,10 +81,9 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 | EWA | LEADING | 100.37 | 100.35 | 5.5 | DECELERATING | ↗ | TEMPORARY | 1 | 11 | 8.3 |
 
 > Read: Two different trades share this quadrant. The real break: XLK (83.3% consist) still WEAKENING and heading ↙ — the growth regime ending; SMH already broke through to LAGGING (§5). The rest — IEO/XOP/VDE/XLE/WEAT/SOYB/AMLP — are ↗-heading squeezes off 7–11-week lag bases: sellable strength, not fresh weakness. Decelerating leaders GDX/ITB/IHI/NANR all hold ↗ — cooling, not breaking.
-
 ## 5. Quadrant Crossings
 
-21 crossings this week: **14 confirmed / 7 provisional** (geometric deadband 1.0 pt past the crossed boundary). By type: 7x LAGGING->IMPROVING, 5x LAGGING->WEAKENING, 3x LAGGING->LEADING, 3x WEAKENING->LEADING, 1x IMPROVING->LEADING, 1x LEADING->IMPROVING, 1x WEAKENING->LAGGING. 3 diagonal/discontinuous transitions.
+22 crossings this week: **15 confirmed / 7 provisional** (geometric deadband 1.0 pt past the crossed boundary). By type: 7x LAGGING->IMPROVING, 5x LAGGING->WEAKENING, 4x WEAKENING->LEADING, 3x LAGGING->LEADING, 1x IMPROVING->LEADING, 1x LEADING->IMPROVING, 1x WEAKENING->LAGGING. 3 diagonal/discontinuous transitions.
 
 ### Counter-clockwise — abrupt reversals
 
@@ -106,6 +102,7 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 **WEAKENING->LEADING** — possible re-acceleration — verify follow-through
 
 - `XTN` CONFIRMED — ↖, Δratio -1.15, Δmom +4.07 (landed mom 102.65, 2.65 past boundary); quadrant_persistence TEMPORARY
+- `SCHD` CONFIRMED — ↗, Δratio +1.30, Δmom +4.02 (landed mom 103.79, 3.79 past boundary); quadrant_persistence TEMPORARY
 - `EWC` CONFIRMED — ↗, Δratio +1.48, Δmom +3.30 (landed mom 102.44, 2.44 past boundary); quadrant_persistence TEMPORARY
 - `NANR` PROVISIONAL_CROSSING — ↗, Δratio +3.80, Δmom +6.69 (landed mom 100.29, only 0.29 past boundary — whipsaw watch); quadrant_persistence TEMPORARY
 
@@ -137,8 +134,7 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 - `EWA` PROVISIONAL_CROSSING — ↗, Δratio +1.42, Δmom +5.29 (landed ratio 100.37, mom 100.35, only 0.37/0.35 past boundary — whipsaw watch); quadrant_persistence TEMPORARY
 - `VXUS` PROVISIONAL_CROSSING — ↗, Δratio +0.83, Δmom +2.75 (landed ratio 100.14, mom 100.67, only 0.14/0.67 past boundary — whipsaw watch); quadrant_persistence TEMPORARY
 
-> Read: confirmation week — 14 of 21 crossings confirmed, and the balance is bullish: GDX's IMPROVING->LEADING is CONFIRMED 5.60 past the line (last week's break holds) while a seven-name LAGGING->IMPROVING wave (GLD/XME/PLTM plus HYG/JNK/SGOV — metals, credit and cash duration bottoming together; TLT provisional at 0.15) refills the bench. The bearish side is real but narrow: SMH's WEAKENING->LAGGING breakdown is CONFIRMED 3.97 past — the growth exit completing — and CPER's LEADING->IMPROVING is provisional. The five LAGGING->WEAKENING names (XOP/VDE/WEAT/SOYB confirmed, AMLP provisional) are ↗ squeezes — sells, not buys; the three discontinuous LAGGING->LEADING jumps (XLB/EWA/VXUS) are all provisional whipsaw-watch — verify, don't chase.
-
+> Read: confirmation week — 15 of 22 crossings confirmed, and the balance is bullish: GDX's IMPROVING->LEADING is CONFIRMED 5.60 past the line (last week's break holds) while a seven-name LAGGING->IMPROVING wave (GLD/XME/PLTM plus HYG/JNK/SGOV — metals, credit and cash duration bottoming together; TLT provisional at 0.15) refills the bench. The bearish side is real but narrow: SMH's WEAKENING->LAGGING breakdown is CONFIRMED 3.97 past — the growth exit completing — and CPER's LEADING->IMPROVING is provisional. The five LAGGING->WEAKENING names (XOP/VDE/WEAT/SOYB confirmed, AMLP provisional) are ↗ squeezes — sells, not buys; the three discontinuous LAGGING->LEADING jumps (XLB/EWA/VXUS) are all provisional whipsaw-watch — verify, don't chase. SCHD's confirmed WEAKENING->LEADING re-acceleration (↗, mom 3.79 past) is the week's cleanest graduation — the dividend trade re-emerging.
 ## 6. Velocity Analysis
 
 Fastest movers (top 10 by |velocity_1w|):
@@ -159,7 +155,6 @@ Fastest movers (top 10 by |velocity_1w|):
 Dead money (velocity < 1.0): `DBB` 0.54, `VOT` 0.71, `VBK` 0.83
 
 > Read: GDX +13.9D decelerating after the +21.1 burst — normal post-inflection cooling, still ↗ and now confirmed LEADING. CIBR +13.3A is the trap: fastest name on the board heading ↙. Crossings: SMH's WEAKENING->LAGGING is the confirmed breakdown; CPER's LEADING->IMPROVING is the week's regime break; the five LAGGING->WEAKENING squeezes (AMLP/SOYB/VDE/WEAT/XOP) are sells, not buys.
-
 ## 7. Structural Laggards
 
 Top 10 LAGGING by lag-weeks:
@@ -178,17 +173,15 @@ Top 10 LAGGING by lag-weeks:
 | SLV | 82.75 | 93.54 | 2.6 | 12 | 0.0 |
 
 > Read: 32 LAGGING — 14 names released in a week; the entire metals complex escaped. Remaining 12w-lags: clean energy (TAN/REMX/XES/BATT/FCG/CORN/EWZ) and leftovers — the funding source stays concentrated.
-
 ## 8. Actionable Portfolio Tilts
 
-- **Overweight** (13): `AWAY`, `IAI`, `IWD`, `IYF`, `IYT`, `JETS`, `KRE`, `VOE`, `VTV`, `XLF`, `XPH`, `XRT`, `XSW`
+- **Overweight** (15): `AWAY`, `IAI`, `IWD`, `IYF`, `IYT`, `JETS`, `KBWP`, `KRE`, `SCHD`, `VOE`, `VTV`, `XLF`, `XPH`, `XRT`, `XSW`
 - **Hold-but-trim** — decelerating leaders (10): `CLOU`, `COPX`, `EWA`, `GDX`, `IBB`, `IHI`, `ITB`, `NANR`, `XBI`, `XLB`
 - **Reduce** — weakening (9): `AMLP`, `IEO`, `SOYB`, `VBK`, `VDE`, `WEAT`, `XLE`, `XLK`, `XOP`
 - **Avoid** — structural laggards (25): `BATT`, `BCD`, `COMT`, `CORN`, `DBB`, `DBC`, `EWZ`, `FCG`, `FTGC`, `GRID`, `ICLN`, `IFRA`, `IYR`, `LIT`, `REMX`, `SCHH`, `SLV`, `SLX`, `SMOG`, `TAN`, `USO`, `VNM`, `XES`, `XLC`, `XLU`
 - **Watch** — improving, RS-mom ≥ 110 but RS-ratio < 100 (2): `PALL`, `UNG`
 
 **Net call:** Transition confirmed: growth fading (XLK ↙; CIBR ↙ a second week and now barred from Overweight), metals + defensives rising. Stay with GDX through the deceleration while its heading stays ↗; watch XLP/TLT — the late-cycle tell. Energy "strength" is squeeze flow — sell it, don't chase it.
-
 ## 9. Data Caveats
 
 - `consistency_score` = lead_weeks_3m / lookback (12) — share of the window spent in LEADING. lead+lag < lookback is normal (IMPROVING/WEAKENING weeks are uncounted); it is NOT insufficient history.

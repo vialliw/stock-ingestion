@@ -1,25 +1,24 @@
 # RRA Analysis Report — 2026-11-20
 
 - **Data as-of:** 2026-11-20
-- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 96 tickers
+- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 99 tickers
 - **Source:** `Relative_Rotation_Dashboard_ETFs_2026-11-20_analysis_prompt.json`
 - **Query:** Analyze the RRA data to identify consistent leaders, high-velocity improvers, decaying momentum, and actionable portfolio tilts.
 - **Quadrant rules:** lead: Strong RS and momentum - overweight; improving: Building momentum - tactical entry watch; weakening: Fading momentum - reduce exposure; lagging: Weak RS and momentum - avoid
 
 ## 1. Quadrant Census
 
-**LEADING: 35** | **IMPROVING: 18** | **WEAKENING: 9** | **LAGGING: 34**
-
-> Weekly read: Crash-resolution week — LEADING expands 31→35 while WEAKENING doubles to 9 and the improving bench halves to 18.
-> Last week's ↙-heading leaders resolved exactly as the headings warned (GDX/ARKK fell out of LEADING, CLOU to LAGGING).
-> Two regimes print at once: confirmed defensive rotations in (TLT/XLU/HYG/JNK/UNG/INDA) and a junkyard of broken leaders.
-> The inflection is complete — leadership is now defensive.
+**LEADING: 37** | **IMPROVING: 18** | **WEAKENING: 10** | **LAGGING: 34**
 
 | RS-Momentum ↓ / RS-Ratio → | **< 100** | **≥ 100** |
 |---|---|---|
-| **≥ 100** | **IMPROVING (18)**<br>• Energy/commodity: `XES`↙<br>• Metals/hard-asset: `BATT`↙ `DBB`↘ `GDX`↙ `GLD`↙ `LIT`↙ `PLTM`↙ `REMX`↖ `SLV`↙ `SMOG`↖ `XME`↙<br>• Growth/mega-cap tech: `ARKK`↙ `IWF`↙ `XLC`↗<br>• Clean energy: `ICLN`↗<br>• EM/Intl: `EWA`↘ `EWZ`↘ `FXI`↘ | **LEADING (35)**<br>• Energy/commodity: `BCD`↘ `CANE`↙ `COMT`↙ `CORN`↗ `DBC`↘ `FCG`↙ `FTGC`↘ `IEO`↙ `NANR`↙ `SOYB`↗ `UNG`↗ `USO`↘ `VDE`↙ `XLE`↙ `XOP`↙<br>• Healthcare: `IBB`↘ `IHI`↘ `VHT`↘ `XLV`↘<br>• Defensive/rate-sensitive: `HYG`↗ `ITB`↗ `JNK`↗ `SGOV`↗ `TLT`↗ `XLP`↗ `XLU`↗<br>• Value/dividend/consumer: `VOE`↗ `VTV`↗ `XLB`↘ `XLY`↗ `XRT`↗<br>• Growth/mega-cap tech: `HERO`↘<br>• EM/Intl: `EWC`↙ `INDA`↗ `VNM`↗ |
-| **< 100** | **LAGGING (34)**<br>• Energy/commodity: `WEAT`↗<br>• Metals/hard-asset: `COPX`↙ `CPER`↙ `PALL`↙ `SLX`↙<br>• Healthcare: `XPH`↗<br>• Financials/REITs: `IAI`↗ `KRE`↗<br>• Growth/mega-cap tech: `AWAY`↙ `CLOU`↙ `DIA`↘ `IWM`↗ `QQQ`↖ `SMH`↖ `VBK`↖ `VOT`↙ `XLK`↙<br>• Clean energy: `PBW`↖ `QCLN`↖ `TAN`↖<br>• EM/Intl: `EEM`↖ `EFA`↘ `EWJ`↙ `EWY`↖ `VGK`↘ `VXUS`↘<br>• Transports/infra/industrials: `GRID`↙ `IFRA`↗ `IYT`↗ `JETS`↗ `XAR`↙ `XLI`↗ `XTN`↗<br>• Other: `AMLP`↘ | **WEAKENING (9)**<br>• Healthcare: `XBI`↖<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗<br>• Financials/REITs: `IYF`↗ `IYR`↗ `SCHH`↗ `XLF`↗<br>• Growth/mega-cap tech: `CIBR`↙ `XSW`↙ |
+| **≥ 100** | **IMPROVING (18)**<br>• Energy/commodity: `XES`↙<br>• Metals/hard-asset: `BATT`↙ `DBB`↘ `GDX`↙ `GLD`↙ `LIT`↙ `PLTM`↙ `REMX`↖ `SLV`↙ `SMOG`↖ `XME`↙<br>• Growth/mega-cap tech: `ARKK`↙ `IWF`↙ `XLC`↗<br>• Clean energy: `ICLN`↗<br>• EM/Intl: `EWA`↘ `EWZ`↘ `FXI`↘ | **LEADING (37)**<br>• Energy/commodity: `BCD`↘ `CANE`↙ `COMT`↙ `CORN`↗ `DBC`↘ `FCG`↙ `FTGC`↘ `IEO`↙ `NANR`↙ `SOYB`↗ `UNG`↗ `USO`↘ `VDE`↙ `XLE`↙ `XOP`↙<br>• Healthcare: `IBB`↘ `IHI`↘ `VHT`↘ `XLV`↘<br>• Defensive/rate-sensitive: `HYG`↗ `ITB`↗ `JNK`↗ `SGOV`↗ `TLT`↗ `XLP`↗ `XLU`↗<br>• Value/dividend/consumer: `VOE`↗ `VTV`↗ `XLB`↘ `XLY`↗ `XRT`↗<br>• Growth/mega-cap tech: `HERO`↘<br>• EM/Intl: `EWC`↙ `INDA`↗ `VNM`↗<br>• Other: `SCHD`↘ `VIG`↗ |
+| **< 100** | **LAGGING (34)**<br>• Energy/commodity: `WEAT`↗<br>• Metals/hard-asset: `COPX`↙ `CPER`↙ `PALL`↙ `SLX`↙<br>• Healthcare: `XPH`↗<br>• Financials/REITs: `IAI`↗ `KRE`↗<br>• Growth/mega-cap tech: `AWAY`↙ `CLOU`↙ `DIA`↘ `IWM`↗ `QQQ`↖ `SMH`↖ `VBK`↖ `VOT`↙ `XLK`↙<br>• Clean energy: `PBW`↖ `QCLN`↖ `TAN`↖<br>• EM/Intl: `EEM`↖ `EFA`↘ `EWJ`↙ `EWY`↖ `VGK`↘ `VXUS`↘<br>• Transports/infra/industrials: `GRID`↙ `IFRA`↗ `IYT`↗ `JETS`↗ `XAR`↙ `XLI`↗ `XTN`↗<br>• Other: `AMLP`↘ | **WEAKENING (10)**<br>• Healthcare: `XBI`↖<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗<br>• Financials/REITs: `IYF`↗ `IYR`↗ `SCHH`↗ `XLF`↗<br>• Growth/mega-cap tech: `CIBR`↙ `XSW`↙<br>• Other: `KBWP`↗ |
 
+> Weekly read: Crash-resolution week — LEADING expands 33→37 while WEAKENING doubles to 10 and the improving bench halves to 18.
+> Last week's ↙-heading leaders resolved exactly as the headings warned (GDX/ARKK fell out of LEADING, CLOU to LAGGING).
+> Two regimes print at once: confirmed defensive rotations in (TLT/XLU/HYG/JNK/UNG/INDA) and a junkyard of broken leaders.
+> The inflection is complete — leadership is now defensive.
 ## 2. Leadership Regime
 
 Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
@@ -38,7 +37,6 @@ Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
 | XOP | LEADING | 106.21 | 110.31 | 7.6 | DECELERATING | ↙ | CONFIRMED | 11 | 0 | 91.7 |
 
 > Read: The streak roster reshuffled — IEO/SOYB/XLE reached 12/12 while ARKK and GDX fell out to IMPROVING and XSW broke to WEAKENING. What remains splits in two: hard-asset leaders still on streak but ALL heading ↙ (IEO/NANR/CANE/XLE/XOP decelerating toward LAGGING) versus healthcare holding ↘ (XLV/VHT/IBB — ratio still rising, momentum rolling) and HERO ↘. SOYB +5.7A ↗ is the only leader genuinely moving up-right.
-
 ## 3. Improving Trends
 
 Top 10 IMPROVING tickers by 1-week velocity:
@@ -57,13 +55,13 @@ Top 10 IMPROVING tickers by 1-week velocity:
 | GLD | IMPROVING | 94.37 | 115.80 | 5.0 | ACCELERATING | ↙ | CONFIRMED | 0 | 0 | 0.0 |
 
 > Read: This bench is a junkyard of broken leaders — read Heading, not the quadrant. GDX +15.1 ↙ is a LEADING->IMPROVING regime break accelerating toward LAGGING (Δ-4.9/-14.3), not a re-acceleration; ARKK +7.2 ↙ is the same signature (Δ-6.9/-2.1) — a fallen leader, NOT an improver, and ↙-heading bars it from overweight. SLV/XME/PLTM/GLD/XES/BATT are all ↙ too — the metals complex is breaking down together; only ICLN +5.0 heads ↗. No successor regime here — the real rotations are in §5's crossings, not this list.
-
 ## 4. Weakening Momentum
 
 WEAKENING quadrant:
 
 | Ticker | Quadrant | RS-Ratio | RS-Mom | Vel 1w | Dir | Heading | Persist | Lead wks | Lag wks | Consist % |
 |---|---|---|---|---|---|---|---|---|---|---|
+| KBWP | WEAKENING | 110.94 | 99.59 | 6.6 | ACCELERATING | ↗ | CONFIRMED | 4 | 1 | 33.3 |
 | SCHH | WEAKENING | 102.30 | 97.91 | 6.5 | ACCELERATING | ↗ | TEMPORARY | 0 | 8 | 0.0 |
 | XSW | WEAKENING | 108.61 | 99.41 | 6.3 | ACCELERATING | ↙ | TEMPORARY | 11 | 0 | 91.7 |
 | IYR | WEAKENING | 101.61 | 99.18 | 5.7 | ACCELERATING | ↗ | TEMPORARY | 0 | 7 | 0.0 |
@@ -89,8 +87,7 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 | ITB | LEADING | 101.63 | 103.92 | 4.5 | DECELERATING | ↗ | TEMPORARY | 2 | 5 | 16.7 |
 | CORN | LEADING | 100.73 | 106.24 | 4.0 | DECELERATING | ↗ | TEMPORARY | 9 | 0 | 75.0 |
 
-> Read: XSW is the regime break — a 91.7% leader flipping LEADING->WEAKENING while accelerating ↙ at 6.3, the same signature CLOU printed before it fell to LAGGING (breakdown confirmed this week at Δ-8.1/-7.4). Most of the new weakening cluster is squeezes though — SCHH/IYR/XLF/IYF/VBR/IWD all heading ↗ off the lagging floor (hard-right bounces; trim, don't chase) — while CIBR grinds ↙ and XBI drifts ↖. The decel board is the energy complex finishing its breakdown: XOP/IEO/NANR/FCG/CANE/VDE/XLE all ↙ — last week's trims are now full exits.
-
+> Read: XSW is the regime break — a 91.7% leader flipping LEADING->WEAKENING while accelerating ↙ at 6.3, the same signature CLOU printed before it fell to LAGGING (breakdown confirmed this week at Δ-8.1/-7.4). Most of the new weakening cluster is squeezes though — SCHH/IYR/XLF/IYF/VBR/IWD/KBWP all heading ↗ off the lagging floor (hard-right bounces; trim, don't chase) — while CIBR grinds ↙ and XBI drifts ↖. The decel board is the energy complex finishing its breakdown: XOP/IEO/NANR/FCG/CANE/VDE/XLE all ↙ — last week's trims are now full exits.
 ## 5. Quadrant Crossings
 
 21 crossings this week: **15 confirmed / 6 provisional** (geometric deadband 1.0 pt past the crossed boundary). By type: 7x IMPROVING->LEADING, 6x IMPROVING->LAGGING, 4x LAGGING->WEAKENING, 2x LEADING->IMPROVING, 1x LEADING->WEAKENING, 1x WEAKENING->LAGGING. No diagonal/discontinuous transitions.
@@ -139,7 +136,6 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 - `CLOU` PROVISIONAL_CROSSING — ↙, Δratio -8.11, Δmom -7.42 (landed ratio 99.04, only 0.96 past boundary — whipsaw watch); quadrant_persistence TEMPORARY
 
 > Read: two flows at once — a confirmed defensive IMPROVING->LEADING rotation (TLT/XLU/HYG/JNK/UNG/ITB, plus provisional CORN: bonds, utilities, credit, ags, homebuilders — textbook late-cycle money) against a broken-leader junkyard exiting left. ARKK's LEADING->IMPROVING break is CONFIRMED at 2.41 past the line; GDX's is only PROVISIONAL at 0.66 — its ↙ heading is still unambiguous weakness but the crossing itself could whipsaw back next week. The four LAGGING->WEAKENING squeezes (SCHH/IYR/IYF/VBR) are ↗ counter-trend bounces — exits, not entries. Provisional names (GDX/CORN/XSW/CLOU/EFA/VXUS) get their verdict on next week's print: hold past the boundary and the story confirms; flip back and they were whipsaw.
-
 ## 6. Velocity Analysis
 
 Fastest movers (top 10 by |velocity_1w|):
@@ -160,7 +156,6 @@ Fastest movers (top 10 by |velocity_1w|):
 Dead money (velocity < 1.0): `VOT` 0.58, `VXUS` 0.85, `IBB` 0.88, `VBK` 0.92
 
 > Read: The velocity tape is the crash in one column — GDX +15.1 ↙ accelerating is the board's fastest move, a breakdown at speed, with SLV/XME/PLTM behind it and COPX +11.5/CLOU +11.0 accelerating ↙ deeper into LAGGING (breakdowns accelerating, not squeezes — exit liquidity only). The genuine ↗ flows are defensive: UNG +13.1 confirmed into LEADING, INDA +8.1A ↗, and a seven-name IMPROVING->LEADING cluster — TLT/XLU/HYG/JNK/CORN/ITB — bonds, utilities, credit, ags, homebuilders: textbook late-cycle defensive rotation. The four LAGGING->WEAKENING squeezes (SCHH/IYR/IYF/VBR) are exits, not entries; the confirmed ARKK regime break is the sell signal; GDX's break is provisional at 0.66 past the boundary though its ↙ heading is unambiguous.
-
 ## 7. Structural Laggards
 
 Top 10 LAGGING by lag-weeks:
@@ -179,17 +174,15 @@ Top 10 LAGGING by lag-weeks:
 | VBK | 93.33 | 95.45 | 0.9 | 12 | 0.0 |
 
 > Read: 34 LAGGING — and the funding pool is now explicitly cap-weighted growth: QQQ/SMH/VBK all at 12 lag weeks with XLK/IWM/XLI joining the avoid tail, beside the standing clean-energy (PBW/QCLN/TAN), EM-Asia (EEM/EWY), infra/transports (GRID/IFRA/IYT/JETS/XAR/XTN) and financials (KRE/IAI) buckets. Nothing here shows reversal velocity — the defensive bid is funded and still has fuel.
-
 ## 8. Actionable Portfolio Tilts
 
-- **Overweight** (23): `BCD`, `CORN`, `DBC`, `FTGC`, `HERO`, `HYG`, `IBB`, `ICLN`, `IHI`, `INDA`, `JNK`, `SGOV`, `SOYB`, `TLT`, `UNG`, `VHT`, `VOE`, `VTV`, `XLB`, `XLP`, `XLU`, `XLV`, `XRT`
+- **Overweight** (25): `BCD`, `CORN`, `DBC`, `FTGC`, `HERO`, `HYG`, `IBB`, `ICLN`, `IHI`, `INDA`, `JNK`, `SCHD`, `SGOV`, `SOYB`, `TLT`, `UNG`, `VHT`, `VIG`, `VOE`, `VTV`, `XLB`, `XLP`, `XLU`, `XLV`, `XRT`
 - **Hold-but-trim** — decelerating leaders (7): `CANE`, `FCG`, `IEO`, `NANR`, `VDE`, `XLE`, `XOP`
-- **Reduce** — weakening (9): `CIBR`, `IWD`, `IYF`, `IYR`, `SCHH`, `VBR`, `XBI`, `XLF`, `XSW`
+- **Reduce** — weakening (10): `CIBR`, `IWD`, `IYF`, `IYR`, `KBWP`, `SCHH`, `VBR`, `XBI`, `XLF`, `XSW`
 - **Avoid** — structural laggards (21): `EEM`, `EWY`, `GRID`, `IAI`, `IFRA`, `IWM`, `IYT`, `JETS`, `KRE`, `PBW`, `QCLN`, `QQQ`, `SLX`, `SMH`, `TAN`, `VBK`, `VOT`, `XAR`, `XLI`, `XLK`, `XTN`
 - **Watch** — improving, RS-mom ≥ 110 but RS-ratio < 100 (7): `ARKK`, `EWZ`, `GDX`, `GLD`, `PLTM`, `SLV`, `SMOG`
 
 **Net call:** Rotate into the confirmed defensive rotation — TLT, XLU, XLP, HYG/JNK, UNG, SGOV — and exit the ↙-heading energy/ag leadership wholesale (XLE/XOP/IEO/VDE/FCG/CANE/NANR); GDX and ARKK are broken leaders accelerating toward LAGGING — sell any bounce, watch-list only. Core hold: healthcare (XLV/VHT/IBB) on streak, mind the ↘ roll. Trigger: healthcare's ↘ headings flipping ↙, or TLT/XLU failing back out of LEADING — if the defensive rotation loses its bid, the next stop is SGOV/cash.
-
 ## 9. Data Caveats
 
 - `consistency_score` = lead_weeks_3m / lookback (12) — share of the window spent in LEADING. lead+lag < lookback is normal (IMPROVING/WEAKENING weeks are uncounted); it is NOT insufficient history.

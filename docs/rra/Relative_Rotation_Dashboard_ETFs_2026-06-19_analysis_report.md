@@ -1,24 +1,23 @@
 # RRA Analysis Report — 2026-06-19
 
 - **Data as-of:** 2026-06-19
-- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 96 tickers
+- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 99 tickers
 - **Source:** `Relative_Rotation_Dashboard_ETFs_2026-06-19_analysis_prompt.json`
 - **Query:** Analyze the RRA data to identify consistent leaders, high-velocity improvers, decaying momentum, and actionable portfolio tilts.
 - **Quadrant rules:** lead: Strong RS and momentum - overweight; improving: Building momentum - tactical entry watch; weakening: Fading momentum - reduce exposure; lagging: Weak RS and momentum - avoid
 
 ## 1. Quadrant Census
 
-**LEADING: 9** | **IMPROVING: 7** | **WEAKENING: 12** | **LAGGING: 68**
-
-> Weekly read: Regime-break week — the commodity block collapsed: COMT/DBC jumped LEADING->LAGGING discontinuously and FTGC confirmed breakdown, leaving 2 perfect leaders (ICLN/USO) with USO itself crashing ↙ at record velocity.
-> SMH is the only ↗ consistent leader.
-> The turn this arc has been forecasting is here.
+**LEADING: 9** | **IMPROVING: 7** | **WEAKENING: 12** | **LAGGING: 71**
 
 | RS-Momentum ↓ / RS-Ratio → | **< 100** | **≥ 100** |
 |---|---|---|
 | **≥ 100** | **IMPROVING (7)**<br>• Energy/commodity: `UNG`↖<br>• Financials/REITs: `IAI`↗<br>• Growth/mega-cap tech: `ARKK`↙ `AWAY`↗ `IWF`↙ `VOT`↘ `XSW`↙ | **LEADING (9)**<br>• Energy/commodity: `USO`↙<br>• Growth/mega-cap tech: `CIBR`↙ `CLOU`↙ `QQQ`↙ `SMH`↗ `XLK`↘<br>• Clean energy: `ICLN`↙ `PBW`↙ `QCLN`↗ |
-| **< 100** | **LAGGING (68)**<br>• Energy/commodity: `BCD`↙ `CANE`↙ `COMT`↙ `CORN`↙ `DBC`↙ `FCG`↙ `FTGC`↙ `IEO`↙ `NANR`↙ `SOYB`↙ `VDE`↙ `WEAT`↙ `XES`↙ `XLE`↙ `XOP`↙<br>• Metals/hard-asset: `BATT`↙ `COPX`↗ `CPER`↗ `DBB`↙ `GDX`↘ `GLD`↙ `PALL`↘ `PLTM`↙ `REMX`↙ `SLV`↙ `SMOG`↙ `XME`↖<br>• Healthcare: `IBB`↗ `IHI`↗ `VHT`↗ `XBI`↗ `XLV`↗ `XPH`↗<br>• Defensive/rate-sensitive: `HYG`↙ `ITB`↗ `JNK`↙ `SGOV`↙ `TLT`↘ `XLP`↗ `XLU`↙<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗ `VOE`↗ `VTV`↗ `XLB`↗ `XLY`↙ `XRT`↗<br>• Financials/REITs: `IYF`↗ `IYR`↙ `SCHH`↙ `XLF`↗<br>• Growth/mega-cap tech: `DIA`↗ `HERO`↙ `XLC`↙<br>• EM/Intl: `EFA`↗ `EWA`↘ `EWC`↙ `EWJ`↗ `EWZ`↗ `FXI`↖ `INDA`↗ `VGK`↗ `VNM`↗ `VXUS`↗<br>• Transports/infra/industrials: `IFRA`↗ `XAR`↘ `XLI`↗<br>• Other: `AMLP`↙ | **WEAKENING (12)**<br>• Metals/hard-asset: `LIT`↙ `SLX`↗<br>• Financials/REITs: `KRE`↗<br>• Growth/mega-cap tech: `IWM`↗ `VBK`↗<br>• Clean energy: `TAN`↙<br>• EM/Intl: `EEM`↗ `EWY`↘<br>• Transports/infra/industrials: `GRID`↘ `IYT`↗ `JETS`↗ `XTN`↗ |
+| **< 100** | **LAGGING (71)**<br>• Energy/commodity: `BCD`↙ `CANE`↙ `COMT`↙ `CORN`↙ `DBC`↙ `FCG`↙ `FTGC`↙ `IEO`↙ `NANR`↙ `SOYB`↙ `VDE`↙ `WEAT`↙ `XES`↙ `XLE`↙ `XOP`↙<br>• Metals/hard-asset: `BATT`↙ `COPX`↗ `CPER`↗ `DBB`↙ `GDX`↘ `GLD`↙ `PALL`↘ `PLTM`↙ `REMX`↙ `SLV`↙ `SMOG`↙ `XME`↖<br>• Healthcare: `IBB`↗ `IHI`↗ `VHT`↗ `XBI`↗ `XLV`↗ `XPH`↗<br>• Defensive/rate-sensitive: `HYG`↙ `ITB`↗ `JNK`↙ `SGOV`↙ `TLT`↘ `XLP`↗ `XLU`↙<br>• Value/dividend/consumer: `IWD`↗ `VBR`↗ `VOE`↗ `VTV`↗ `XLB`↗ `XLY`↙ `XRT`↗<br>• Financials/REITs: `IYF`↗ `IYR`↙ `SCHH`↙ `XLF`↗<br>• Growth/mega-cap tech: `DIA`↗ `HERO`↙ `XLC`↙<br>• EM/Intl: `EFA`↗ `EWA`↘ `EWC`↙ `EWJ`↗ `EWZ`↗ `FXI`↖ `INDA`↗ `VGK`↗ `VNM`↗ `VXUS`↗<br>• Transports/infra/industrials: `IFRA`↗ `XAR`↘ `XLI`↗<br>• Other: `AMLP`↙ `KBWP`↗ `SCHD`↖ `VIG`↗ | **WEAKENING (12)**<br>• Metals/hard-asset: `LIT`↙ `SLX`↗<br>• Financials/REITs: `KRE`↗<br>• Growth/mega-cap tech: `IWM`↗ `VBK`↗<br>• Clean energy: `TAN`↙<br>• EM/Intl: `EEM`↗ `EWY`↘<br>• Transports/infra/industrials: `GRID`↘ `IYT`↗ `JETS`↗ `XTN`↗ |
 
+> Weekly read: Regime-break week — the commodity block collapsed: COMT/DBC jumped LEADING->LAGGING discontinuously and FTGC confirmed breakdown, leaving 2 perfect leaders (ICLN/USO) with USO itself crashing ↙ at record velocity.
+> SMH is the only ↗ consistent leader.
+> The turn this arc has been forecasting is here.
 ## 2. Leadership Regime
 
 Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
@@ -32,7 +31,6 @@ Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
 | XLK | LEADING | 122.04 | 125.89 | 0.3 | DECELERATING | ↘ | CONFIRMED | 9 | 3 | 75.0 |
 
 > Read: 2 perfect leaders left (ICLN/USO) — the streak ledger nearly wiped — and both head ↙; USO's 12/12 record is now a 32.7-velocity decline. The real table leader is SMH +7.5A ↗ (91.7%): semis are the last right-heading consistent name. Regime end confirmed in both persistence and direction.
-
 ## 3. Improving Trends
 
 Top 10 IMPROVING tickers by 1-week velocity:
@@ -48,7 +46,6 @@ Top 10 IMPROVING tickers by 1-week velocity:
 | VOT | IMPROVING | 99.95 | 102.19 | 1.4 | ACCELERATING | ↘ | CONFIRMED | 0 | 0 | 0.0 |
 
 > Read: Heading data inverts this bench — the 'improvers' are mostly falling leaders: XSW +5.0 and IWF are LEADING->IMPROVING regime breaks heading ↙ (the growth probes failed), and ARKK is ↙ too. The genuine risers are AWAY +3.9 ↗ and IAI +2.5 ↗ (a LAGGING->IMPROVING bottoming cross); UNG's ↖ is momentum-only with ratio still eroding.
-
 ## 4. Weakening Momentum
 
 WEAKENING quadrant:
@@ -77,7 +74,6 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 | XLK | LEADING | 122.04 | 125.89 | 0.3 | DECELERATING | ↘ | CONFIRMED | 9 | 3 | 75.0 |
 
 > Read: The 12-name weakening list is mostly a squeeze wave, not weakness — JETS/XTN/KRE/IYT/EEM/IWM/SLX/VBK all head ↗ on hard-right breaks out of LAGGING (don't chase); EWY/GRID are ↘-rolling; only TAN/LIT are clean ↙. The real damage is in the crossings block: COMT/DBC discontinuous LEADING->LAGGING, FTGC breakdown confirmed, XSW/IWF regime-broken down to IMPROVING.
-
 ## 5. Quadrant Crossings
 
 10 crossings this week: **7 confirmed / 3 provisional** (geometric deadband 1.0 pt past the crossed boundary). By type: 3x LAGGING->WEAKENING, 2x LEADING->IMPROVING, 2x LEADING->LAGGING, 1x IMPROVING->LAGGING, 1x LAGGING->IMPROVING, 1x WEAKENING->LAGGING. 2 diagonal/discontinuous transitions.
@@ -117,7 +113,6 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 - `DBC` CONFIRMED — ↙, Δratio -8.00, Δmom -10.01 (landed ratio 95.58, mom 90.64, 4.42/9.36 past boundary); quadrant_persistence TEMPORARY
 
 > Read: the regime break, stamped CONFIRMED — COMT and DBC jump LEADING->LAGGING diagonally at 3.97/8.49 and 4.42/9.36 past both boundaries (discontinuous crashes, no whipsaw ambiguity), and FTGC's WEAKENING->LAGGING breakdown confirms 6.22 past. The growth probes failed on cue: XSW's LEADING->IMPROVING regime break is confirmed, IWF's PROVISIONAL at 0.33 — whipsaw watch. The counter-flow is squeezes, not succession: JETS confirmed LAGGING->WEAKENING (↗, Δ+7.76/+10.79) with KRE/IYT provisional at 0.57/0.20 — exits into strength; IAI's LAGGING->IMPROVING bottoming is the week's only non-commodity confirmed recovery. Seven confirmed, three provisional — the heaviest confirmed share of the arc.
-
 ## 6. Velocity Analysis
 
 Fastest movers (top 10 by |velocity_1w|):
@@ -135,10 +130,9 @@ Fastest movers (top 10 by |velocity_1w|):
 | XOP | LAGGING | 8.7 | ACCELERATING | ↙ | PENDING | 82.55 |
 | KRE | WEAKENING | 8.5 | ACCELERATING | ↗ | TEMPORARY | 89.47 |
 
-Dead money (velocity < 1.0): `XLK` 0.28, `JNK` 0.30, `IYR` 0.36, `XLY` 0.37, `HYG` 0.39, `EWC` 0.49, `CPER` 0.50, `EWZ` 0.62, `TLT` 0.67, `SCHH` 0.69, `XLP` 0.75, `QQQ` 0.76
+Dead money (velocity < 1.0): `XLK` 0.28, `JNK` 0.30, `IYR` 0.36, `XLY` 0.37, `HYG` 0.39, `EWC` 0.49, `CPER` 0.50, `EWZ` 0.62, `TLT` 0.67, `SCHH` 0.69, `SCHD` 0.75, `XLP` 0.75, `QQQ` 0.76
 
 > Read: Peak divergence now has direction attached — USO +32.7A ↙ is a collapse at record speed, joined by COMT/DBC/FTGC all accelerating ↙: the entire commodity complex unwound in one week. Against that, the ↗ movers are counter-trend squeezes (JETS +13.3, XTN +9.4, KRE +8.5, ITB +9.5) — sells into strength, not new leadership. Meanwhile the big indexes are frozen (QQQ/XLK/TLT/SCHH dead money).
-
 ## 7. Structural Laggards
 
 Top 10 LAGGING by lag-weeks:
@@ -153,21 +147,19 @@ Top 10 LAGGING by lag-weeks:
 | XLF | 95.94 | 97.61 | 4.0 | 12 | 0.0 |
 | XLV | 89.58 | 88.28 | 2.4 | 12 | 0.0 |
 | XLY | 92.36 | 94.07 | 0.4 | 12 | 0.0 |
+| KBWP | 88.83 | 88.54 | 1.1 | 11 | 0.0 |
 | PLTM | 72.16 | 54.80 | 4.1 | 11 | 0.0 |
-| VNM | 92.20 | 88.31 | 3.8 | 11 | 0.0 |
 
-> Read: 68 LAGGING; the structural buckets are healthcare (IHI/VHT/XLV/INDA), financials (IYF/XLF now 12w), metals (PALL/PLTM), Vietnam (VNM) and consumer (XLY) — and the fallen commodity block (COMT/DBC/FTGC/XOP) is already in this quadrant, just not yet deep in lag-weeks.
-
+> Read: 71 LAGGING; the structural buckets are healthcare (IHI/VHT/XLV/INDA), financials (IYF/XLF now 12w), metals (PALL/PLTM), Vietnam (VNM) and consumer (XLY) — and the fallen commodity block (COMT/DBC/FTGC/XOP) is already in this quadrant, just not yet deep in lag-weeks.
 ## 8. Actionable Portfolio Tilts
 
 - **Overweight** (2): `SMH`, `XLK`
 - **Hold-but-trim** — decelerating leaders (0): 
 - **Reduce** — weakening (12): `EEM`, `EWY`, `GRID`, `IWM`, `IYT`, `JETS`, `KRE`, `LIT`, `SLX`, `TAN`, `VBK`, `XTN`
-- **Avoid** — structural laggards (26): `COPX`, `CPER`, `DIA`, `EFA`, `FXI`, `GDX`, `GLD`, `HERO`, `IBB`, `IHI`, `INDA`, `ITB`, `IYF`, `PALL`, `PLTM`, `SLV`, `VGK`, `VHT`, `VNM`, `XAR`, `XLF`, `XLV`, `XLY`, `XME`, `XPH`, `XRT`
+- **Avoid** — structural laggards (28): `COPX`, `CPER`, `DIA`, `EFA`, `FXI`, `GDX`, `GLD`, `HERO`, `IBB`, `IHI`, `INDA`, `ITB`, `IYF`, `KBWP`, `PALL`, `PLTM`, `SLV`, `VGK`, `VHT`, `VIG`, `VNM`, `XAR`, `XLF`, `XLV`, `XLY`, `XME`, `XPH`, `XRT`
 - **Watch** — improving, RS-mom ≥ 110 but RS-ratio < 100 (2): `AWAY`, `XSW`
 
 **Net call:** The commodity regime ended this week — exit remaining energy exposure into squeeze rallies rather than waiting for stops; USO's ↙ collapse at 32+ velocity will not unwind quietly. The successor is semis (SMH, the only ↗ consistent leader) — not the growth style-boxes, whose probes (XSW/IWF/ARKK) all broke ↙. The trigger that changes it: SMH losing its ↗ heading.
-
 ## 9. Data Caveats
 
 - `consistency_score` = lead_weeks_3m / lookback (12) — share of the window spent in LEADING. lead+lag < lookback is normal (IMPROVING/WEAKENING weeks are uncounted); it is NOT insufficient history.

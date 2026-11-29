@@ -1125,6 +1125,30 @@
           "consistency_score": 0.0
         }
       },
+      "KBWP": {
+        "current_position": {
+          "rs_ratio": 99.0,
+          "rs_momentum": 97.29,
+          "quadrant": "LAGGING",
+          "angle_deg": 58.1
+        },
+        "trajectory": {
+          "velocity_1w": 4.61,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 96.56,
+          "prev_rs_momentum": 93.37,
+          "delta_rs_ratio": 2.44,
+          "delta_rs_momentum": 3.92,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
       "KRE": {
         "current_position": {
           "rs_ratio": 100.73,
@@ -1339,6 +1363,30 @@
           "lead_weeks_3m": 0,
           "lag_weeks_3m": 7,
           "consistency_score": 0.0
+        }
+      },
+      "SCHD": {
+        "current_position": {
+          "rs_ratio": 94.22,
+          "rs_momentum": 80.0,
+          "quadrant": "LAGGING",
+          "angle_deg": -10.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.26,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 92.97,
+          "prev_rs_momentum": 80.23,
+          "delta_rs_ratio": 1.24,
+          "delta_rs_momentum": -0.23,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 10,
+          "consistency_score": 16.7
         }
       },
       "SCHH": {
@@ -1716,6 +1764,30 @@
           "delta_rs_ratio": 0.4,
           "delta_rs_momentum": 1.95,
           "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "VIG": {
+        "current_position": {
+          "rs_ratio": 97.01,
+          "rs_momentum": 95.14,
+          "quadrant": "LAGGING",
+          "angle_deg": -110.0
+        },
+        "trajectory": {
+          "velocity_1w": 0.29,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 97.11,
+          "prev_rs_momentum": 95.42,
+          "delta_rs_ratio": -0.1,
+          "delta_rs_momentum": -0.28,
+          "heading": "SW",
           "prev_quadrant": "LAGGING",
           "quadrant_change": "UNCHANGED"
         },

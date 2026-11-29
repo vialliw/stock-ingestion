@@ -1125,6 +1125,30 @@
           "consistency_score": 0.0
         }
       },
+      "KBWP": {
+        "current_position": {
+          "rs_ratio": 110.38,
+          "rs_momentum": 121.81,
+          "quadrant": "LEADING",
+          "angle_deg": 62.4
+        },
+        "trajectory": {
+          "velocity_1w": 4.01,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 108.52,
+          "prev_rs_momentum": 118.25,
+          "delta_rs_ratio": 1.86,
+          "delta_rs_momentum": 3.56,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 7,
+          "lag_weeks_3m": 5,
+          "consistency_score": 58.3
+        }
+      },
       "KRE": {
         "current_position": {
           "rs_ratio": 106.32,
@@ -1339,6 +1363,30 @@
           "lead_weeks_3m": 0,
           "lag_weeks_3m": 12,
           "consistency_score": 0.0
+        }
+      },
+      "SCHD": {
+        "current_position": {
+          "rs_ratio": 105.58,
+          "rs_momentum": 107.94,
+          "quadrant": "LEADING",
+          "angle_deg": 83.3
+        },
+        "trajectory": {
+          "velocity_1w": 4.17,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 105.1,
+          "prev_rs_momentum": 103.79,
+          "delta_rs_ratio": 0.48,
+          "delta_rs_momentum": 4.14,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 6,
+          "consistency_score": 16.7
         }
       },
       "SCHH": {
@@ -1723,6 +1771,30 @@
           "lead_weeks_3m": 7,
           "lag_weeks_3m": 5,
           "consistency_score": 58.3
+        }
+      },
+      "VIG": {
+        "current_position": {
+          "rs_ratio": 101.84,
+          "rs_momentum": 107.74,
+          "quadrant": "LEADING",
+          "angle_deg": 102.2
+        },
+        "trajectory": {
+          "velocity_1w": 1.46,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 102.15,
+          "prev_rs_momentum": 106.31,
+          "delta_rs_ratio": -0.31,
+          "delta_rs_momentum": 1.43,
+          "heading": "NW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 6,
+          "consistency_score": 41.7
         }
       },
       "VNM": {

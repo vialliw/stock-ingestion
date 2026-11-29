@@ -1,23 +1,22 @@
 # RRA Analysis Report — 2026-07-10
 
 - **Data as-of:** 2026-07-10
-- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 96 tickers
+- **Benchmark:** SPY | **Lookback:** 12 weeks | **Universe:** 99 tickers
 - **Source:** `Relative_Rotation_Dashboard_ETFs_2026-07-10_analysis_prompt.json`
 - **Query:** Analyze the RRA data to identify consistent leaders, high-velocity improvers, decaying momentum, and actionable portfolio tilts.
 - **Quadrant rules:** lead: Strong RS and momentum - overweight; improving: Building momentum - tactical entry watch; weakening: Fading momentum - reduce exposure; lagging: Weak RS and momentum - avoid
 
 ## 1. Quadrant Census
 
-**LEADING: 19** | **IMPROVING: 7** | **WEAKENING: 4** | **LAGGING: 66**
-
-> Weekly read: Growth regime confirmed but narrowing — QQQ/SMH/XLK all perfect 12/12 yet every mega-cap leader heads ↙.
-> Only 4 WEAKENING = frozen transitions; a mid-arc complacency week with no bench.
+**LEADING: 19** | **IMPROVING: 7** | **WEAKENING: 4** | **LAGGING: 69**
 
 | RS-Momentum ↓ / RS-Ratio → | **< 100** | **≥ 100** |
 |---|---|---|
 | **≥ 100** | **IMPROVING (7)**<br>• Defensive/rate-sensitive: `ITB`↖<br>• Value/dividend/consumer: `XRT`↖<br>• Financials/REITs: `IAI`↙ `IYF`↖ `XLF`↗<br>• Growth/mega-cap tech: `IWF`↗<br>• EM/Intl: `INDA`↗ | **LEADING (19)**<br>• Healthcare: `XBI`↗ `XPH`↗<br>• Financials/REITs: `KRE`↖<br>• Growth/mega-cap tech: `ARKK`↗ `AWAY`↗ `CIBR`↗ `CLOU`↘ `IWM`↖ `QQQ`↙ `SMH`↙ `VBK`↖ `VOT`↖ `XLK`↙ `XSW`↗<br>• Clean energy: `PBW`↙ `QCLN`↙<br>• Transports/infra/industrials: `IYT`↖ `JETS`↖ `XTN`↖ |
-| **< 100** | **LAGGING (66)**<br>• Energy/commodity: `BCD`↘ `CANE`↙ `COMT`↙ `CORN`↘ `DBC`↙ `FCG`↙ `FTGC`↙ `IEO`↙ `NANR`↙ `SOYB`↘ `UNG`↙ `USO`↙ `VDE`↙ `WEAT`↘ `XES`↙ `XLE`↙ `XOP`↙<br>• Metals/hard-asset: `BATT`↙ `COPX`↖ `CPER`↖ `DBB`↙ `GDX`↖ `GLD`↗ `LIT`↙ `PALL`↖ `PLTM`↖ `REMX`↖ `SLV`↖ `SLX`↙ `SMOG`↙ `XME`↖<br>• Healthcare: `IHI`↗ `VHT`↗ `XLV`↗<br>• Defensive/rate-sensitive: `HYG`↙ `JNK`↙ `SGOV`↙ `TLT`↙ `XLP`↗ `XLU`↘<br>• Value/dividend/consumer: `VBR`↖ `VOE`↖ `VTV`↖ `XLB`↖ `XLY`↗<br>• Financials/REITs: `IYR`↗ `SCHH`↗<br>• Growth/mega-cap tech: `DIA`↗ `HERO`↘ `XLC`↗<br>• Clean energy: `ICLN`↙ `TAN`↙<br>• EM/Intl: `EFA`↖ `EWA`↖ `EWC`↖ `EWJ`↖ `EWZ`↙ `FXI`↘ `VGK`↖ `VNM`↖ `VXUS`↖<br>• Transports/infra/industrials: `GRID`↙ `IFRA`↖ `XAR`↖ `XLI`↖<br>• Other: `AMLP`↘ | **WEAKENING (4)**<br>• Healthcare: `IBB`↗<br>• Value/dividend/consumer: `IWD`↖<br>• EM/Intl: `EEM`↖ `EWY`↖ |
+| **< 100** | **LAGGING (69)**<br>• Energy/commodity: `BCD`↘ `CANE`↙ `COMT`↙ `CORN`↘ `DBC`↙ `FCG`↙ `FTGC`↙ `IEO`↙ `NANR`↙ `SOYB`↘ `UNG`↙ `USO`↙ `VDE`↙ `WEAT`↘ `XES`↙ `XLE`↙ `XOP`↙<br>• Metals/hard-asset: `BATT`↙ `COPX`↖ `CPER`↖ `DBB`↙ `GDX`↖ `GLD`↗ `LIT`↙ `PALL`↖ `PLTM`↖ `REMX`↖ `SLV`↖ `SLX`↙ `SMOG`↙ `XME`↖<br>• Healthcare: `IHI`↗ `VHT`↗ `XLV`↗<br>• Defensive/rate-sensitive: `HYG`↙ `JNK`↙ `SGOV`↙ `TLT`↙ `XLP`↗ `XLU`↘<br>• Value/dividend/consumer: `VBR`↖ `VOE`↖ `VTV`↖ `XLB`↖ `XLY`↗<br>• Financials/REITs: `IYR`↗ `SCHH`↗<br>• Growth/mega-cap tech: `DIA`↗ `HERO`↘ `XLC`↗<br>• Clean energy: `ICLN`↙ `TAN`↙<br>• EM/Intl: `EFA`↖ `EWA`↖ `EWC`↖ `EWJ`↖ `EWZ`↙ `FXI`↘ `VGK`↖ `VNM`↖ `VXUS`↖<br>• Transports/infra/industrials: `GRID`↙ `IFRA`↖ `XAR`↖ `XLI`↖<br>• Other: `AMLP`↘ `KBWP`↗ `SCHD`↘ `VIG`↗ | **WEAKENING (4)**<br>• Healthcare: `IBB`↗<br>• Value/dividend/consumer: `IWD`↖<br>• EM/Intl: `EEM`↖ `EWY`↖ |
 
+> Weekly read: Growth regime confirmed but narrowing — QQQ/SMH/XLK all perfect 12/12 yet every mega-cap leader heads ↙.
+> Only 4 WEAKENING = frozen transitions; a mid-arc complacency week with no bench.
 ## 2. Leadership Regime
 
 Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
@@ -33,7 +32,6 @@ Consistent leaders (consistency ≥ 75%), ranked by consistency then velocity:
 | CIBR | LEADING | 123.19 | 132.82 | 3.1 | DECELERATING | ↗ | CONFIRMED | 9 | 2 | 75.0 |
 
 > Read: All seven consistent leaders are growth — SMH/XLK/QQQ now 12/12 simultaneously — but five of seven head ↙ despite ACCELERATING flags. CIBR is the sole ↗; CLOU rolls ↘. The 12/12 streaks are intact while ratios erode: leadership by inertia.
-
 ## 3. Improving Trends
 
 Top 10 IMPROVING tickers by 1-week velocity:
@@ -49,7 +47,6 @@ Top 10 IMPROVING tickers by 1-week velocity:
 | IWF | IMPROVING | 99.57 | 105.11 | 0.3 | DECELERATING | ↗ | CONFIRMED | 4 | 2 | 33.3 |
 
 > Read: Zero accelerating improvers — nobody is transitioning because the regime already changed. The only right-movers are INDA +2.3 ↗ and XLF +1.4 ↗ (the financials bottoming continues); ITB/XRT/IYF are ↖ momentum-only. No successor regime.
-
 ## 4. Weakening Momentum
 
 WEAKENING quadrant:
@@ -77,7 +74,6 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 | VBK | LEADING | 103.09 | 101.54 | 1.5 | DECELERATING | ↖ | PENDING | 4 | 0 | 33.3 |
 
 > Read: Least distribution of the window — only 4 WEAKENING, and IBB is a squeeze-in (LAGGING->WEAKENING), not a breakdown. No regime breaks; the decelerating leaders are mild (JETS 8.7 ↖ worst). Complacent tape: leaders lead, laggards lag.
-
 ## 5. Quadrant Crossings
 
 8 crossings this week: **6 confirmed / 2 provisional** (geometric deadband 1.0 pt past the crossed boundary). By type: 3x LAGGING->IMPROVING, 3x WEAKENING->LAGGING, 1x LAGGING->WEAKENING, 1x WEAKENING->LEADING. No diagonal/discontinuous transitions.
@@ -107,7 +103,6 @@ Decelerating LEADING tickers (distribution watch), top 10 by velocity:
 - `INDA` PROVISIONAL_CROSSING — ↗, Δratio +0.19, Δmom +2.31 (landed mom 100.54, only 0.54 past boundary — whipsaw watch); quadrant_persistence TEMPORARY
 
 > Read: Only 8 crossings and 6 confirmed — a frozen-transitions tape where the flow is mostly housekeeping, split 6 clockwise / 2 counter-clockwise. The confirmed bearish side: SLX 3.31 past the line and EWJ dropping WEAKENING->LAGGING. The bullish side is squishier — IBB's LAGGING->WEAKENING is a confirmed ↗ squeeze (sell the rip, not a buy), IYT's WEAKENING->LEADING is ↖ momentum-only, and ITB/XRT LAGGING->IMPROVING landed on ↖ momentum lifts, not ratio buying. The two provisionals (GRID 0.68, INDA 0.54) both landed thin — whipsaw watch.
-
 ## 6. Velocity Analysis
 
 Fastest movers (top 10 by |velocity_1w|):
@@ -125,10 +120,9 @@ Fastest movers (top 10 by |velocity_1w|):
 | SLV | LAGGING | 7.8 | ACCELERATING | ↖ | CONFIRMED | 61.24 |
 | QCLN | LEADING | 7.6 | ACCELERATING | ↙ | CONFIRMED | 108.12 |
 
-Dead money (velocity < 1.0): `VOE` 0.10, `VTV` 0.24, `IWF` 0.27, `IWD` 0.30, `SCHH` 0.72, `IYR` 0.73, `VBR` 0.81, `XLU` 0.84, `IFRA` 0.92, `IYF` 0.92, `XLC` 0.92, `EWA` 0.94, `QQQ` 0.99
+Dead money (velocity < 1.0): `VOE` 0.10, `VTV` 0.24, `IWF` 0.27, `IWD` 0.30, `VIG` 0.30, `SCHH` 0.72, `IYR` 0.73, `VBR` 0.81, `XLU` 0.84, `IFRA` 0.92, `IYF` 0.92, `XLC` 0.92, `EWA` 0.94, `SCHD` 0.94, `QQQ` 0.99
 
 > Read: Energy stays post-climax — USO/XOP/COMT/FCG/UNG all ↙, unwinding deeper. The flicker is metals: PALL +8.5 and SLV +7.8 accelerating ↖ — momentum lifting while ratios still erode (early, not yet bullish). IBB's LAGGING->WEAKENING is a hard right break — a squeeze to sell, not a buy.
-
 ## 7. Structural Laggards
 
 Top 10 LAGGING by lag-weeks:
@@ -138,26 +132,24 @@ Top 10 LAGGING by lag-weeks:
 | DIA | 99.72 | 99.34 | 1.1 | 12 | 0.0 |
 | FXI | 80.29 | 85.49 | 2.6 | 12 | 0.0 |
 | IHI | 83.32 | 90.67 | 2.2 | 12 | 0.0 |
+| KBWP | 96.56 | 93.37 | 4.2 | 12 | 0.0 |
 | PALL | 75.59 | 77.13 | 8.5 | 12 | 0.0 |
 | PLTM | 73.18 | 66.01 | 6.5 | 12 | 0.0 |
 | SLV | 73.85 | 61.24 | 7.8 | 12 | 0.0 |
 | VHT | 98.60 | 97.41 | 3.6 | 12 | 0.0 |
 | VNM | 94.08 | 98.73 | 2.6 | 12 | 0.0 |
 | XAR | 94.04 | 81.81 | 3.2 | 12 | 0.0 |
-| XLV | 97.19 | 95.28 | 3.6 | 12 | 0.0 |
 
-> Read: 66 LAGGING, composition shifting — precious metals (PALL/PLTM/SLV) now dominate the 12w-lag list alongside healthcare (IHI/XLV/VHT) and Asia/EM (FXI/VNM). Maximum pessimism in metals = maximum coil.
-
+> Read: 69 LAGGING, composition shifting — precious metals (PALL/PLTM/SLV) now dominate the 12w-lag list alongside healthcare (IHI/XLV/VHT) and Asia/EM (FXI/VNM). Maximum pessimism in metals = maximum coil.
 ## 8. Actionable Portfolio Tilts
 
 - **Overweight** (3): `CIBR`, `CLOU`, `XSW`
 - **Hold-but-trim** — decelerating leaders (2): `JETS`, `XPH`
 - **Reduce** — weakening (4): `EEM`, `EWY`, `IBB`, `IWD`
-- **Avoid** — structural laggards (39): `COPX`, `CPER`, `DBB`, `DIA`, `EFA`, `EWA`, `EWC`, `EWJ`, `EWZ`, `FXI`, `GDX`, `GLD`, `HERO`, `HYG`, `IFRA`, `IHI`, `IYR`, `JNK`, `NANR`, `PALL`, `PLTM`, `SGOV`, `SLV`, `TLT`, `VBR`, `VGK`, `VHT`, `VNM`, `VOE`, `VTV`, `VXUS`, `XAR`, `XLB`, `XLC`, `XLI`, `XLP`, `XLV`, `XLY`, `XME`
+- **Avoid** — structural laggards (42): `COPX`, `CPER`, `DBB`, `DIA`, `EFA`, `EWA`, `EWC`, `EWJ`, `EWZ`, `FXI`, `GDX`, `GLD`, `HERO`, `HYG`, `IFRA`, `IHI`, `IYR`, `JNK`, `KBWP`, `NANR`, `PALL`, `PLTM`, `SCHD`, `SGOV`, `SLV`, `TLT`, `VBR`, `VGK`, `VHT`, `VIG`, `VNM`, `VOE`, `VTV`, `VXUS`, `XAR`, `XLB`, `XLC`, `XLI`, `XLP`, `XLV`, `XLY`, `XME`
 - **Watch** — improving, RS-mom ≥ 110 but RS-ratio < 100 (0): none
 
 **Net call:** Hold the growth regime (QQQ/SMH/XLK) but stop adding — every mega-cap leader heads ↙. The credible new money is CIBR (sole ↗ leader) plus the bottoming financials (XLF/IYF). Trigger: a LEADING->IMPROVING crossing in SMH or XLK flips the book to defense.
-
 ## 9. Data Caveats
 
 - `consistency_score` = lead_weeks_3m / lookback (12) — share of the window spent in LEADING. lead+lag < lookback is normal (IMPROVING/WEAKENING weeks are uncounted); it is NOT insufficient history.
