@@ -5610,13 +5610,13 @@
   {
     "id": "RRG-PORT-T2",
     "title": "RRA-PORT calibration: scripts/rrg_portfolio_calibrate.py — exhaustive rule-space grid on computed RRG series Jan-2026+, train(Jan-Aug)/validate(Sep-Nov) split -> fitted portfolio_rules.yaml + portfolio_calibration.md",
-    "status": "todo",
+    "status": "in_progress",
     "depends_on": [
       "RRG-PORT-T1"
     ],
     "role": "executor",
     "assigned_to": "executor",
-    "note": "Parsimony-biased per design Q6; params written into docs/rra/portfolio_rules.yaml with calibrated_through + version.",
+    "note": "Parsimony-biased per design Q6; params written into docs/rra/portfolio_rules.yaml with calibrated_through + version. D1 advisory: annotate the 2 per-item validation loops in rrg_portfolio.py (lines ~158,181) with # justified: comments while touching the file for calibration hooks.",
     "input_files": [
       "docs/enhancements/rrg_portfolio_design.md",
       "scripts/rrg_portfolio.py",
@@ -5624,6 +5624,7 @@
       "docs/rra/portfolio_backtest.json"
     ],
     "output_files": [
+      "scripts/rrg_portfolio.py",
       "scripts/rrg_portfolio_calibrate.py",
       "docs/rra/portfolio_rules.yaml",
       "docs/rra/portfolio_calibration.md",
