@@ -7466,3 +7466,52 @@ Broader gates: pytest test_rrg_weekly_pipeline.py 79/79 in 0.75s. git show 8ed49
 [2026-11-29T22:46:50.977682+00:00] [ORCHESTRATOR] RRG-PORT design v2.2 — all 6 open questions answered by user (one-by-one feedback): Q1 proceeds-funded; Q2 RS-Ratio cross + trainable momentum; Q3 SPY<30w SMA + Net-call override, breadth off-by-default; Q4 overlay KEPT; Q5 IBKR Fixed + 5bps slippage + 50bps borrow; Q6 full rule-space calibration. Design doc updated (Open questions -> Decisions confirmed section; bearish-flag breadth term now default-off; overlay marked CONFIRMED keep). Design complete — awaiting user go-ahead to decompose RRG-PORT-T1 -> T1-T5 and spawn executor B.
 [2026-11-29T23:04:43.975953+00:00] [ORCHESTRATOR] RRG-PORT go-ahead received — RRG-PORT-T1 decomposed into 5 tasks (139 total): T1 engine (todo->executor), T2 calibration (deps T1), T3 page+pipeline (deps T1,T2), T4 overlay backfill (todo->orchestrator, data-only, no B/C/D), T5 remote index link (deps T3). Structured ACs written per poll_tasks contract. Spawning executor B on RRG-PORT-T1.
 [2026-11-29T23:04:58.489071+00:00] [executor] claimed RRG-PORT-T1
+[2026-11-29T23:30:37.018282+00:00] [executor] completed RRG-PORT-T1 -> Engine shipped: scripts/rrg_portfolio.py (metrics replicated VERBATIM via compute_rrg import + vectorized per-week frames; 130/30 proceeds-funded seat engine with hysteresis delta/family dedup/SPY-SGOV park; IBKR Fixed cost model; weekly Friday-close backtest). --check-metrics: 29 prompt JSONs, 2871 ticker-weeks x 16 fields, 0 mismatches, exit 0. --rebuild: 29 wks/28 intervals, artifacts written (net cum -21.87% vs SPY -0.97% — seed params uncalibrated as designed; T2 fits). tests/test_rrg_portfolio.py 28/28 pass. check_loops exit 0. Pipeline regression 79/79. ALL 5 ACs PASS.
+Evidence map:
+[
+  {
+    "id": "RRG-PORT-T1-AC1",
+    "check": "Metric replication: RRG series recomputed from weekly_close reproduces rs_ratio/rs_momentum/velocity_1w/heading for all tickers on all 29 report-week prompt JSONs within rounding tolerance (script self-check --check-metrics prints diffs, exits 0)",
+    "command": "python scripts/rrg_portfolio.py --check-metrics",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "entum: 2871 compared\n  delta_rs_ratio: 2871 compared\n  heading: 2871 compared\n  lag_weeks_3m: 2871 compared\n  lead_weeks_3m: 2871 compared\n  prev_quadrant: 2871 compared\n  prev_rs_momentum: 2871 compared\n  prev_rs_ratio: 2871 compared\n  quadrant: 2871 compared\n  quadrant_change: 2871 compared\n  rs_momentum: 2871 compared\n  rs_ratio: 2871 compared\n  velocity_1w: 2871 compared\n  velocity_direction: 2871 compared\nfiles checked: 29; mismatches: 0\ncheck-metrics: all fields replicate within rounding.\n"
+  },
+  {
+    "id": "RRG-PORT-T1-AC2",
+    "check": "Full backtest rebuild runs end-to-end: writes docs/rra/portfolio_backtest.json + portfolio.md; JSON carries per-week weights (long seats <=10, short <=5, park in {SPY,SGOV}), interval returns, gross+net curves, stats",
+    "command": "python scripts/rrg_portfolio.py --rebuild",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "backtest: 29 weeks, 28 intervals; net cum -21.87%, Sharpe -3.09, maxDD -25.22%, cost drag $1,998\nwrote B:\\projects\\stock-ingestion\\docs\\rra\\portfolio_backtest.json\nwrote B:\\projects\\stock-ingestion\\docs\\rra\\portfolio.md\n"
+  },
+  {
+    "id": "RRG-PORT-T1-AC3",
+    "check": "Focused unit tests pass (seat caps, entry/exit triggers, hysteresis, family dedup incl. no-family-both-sides, park logic SPY/SGOV, cost model nonnegativity)",
+    "command": "python -m pytest tests/test_rrg_portfolio.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "............................                                             [100%]\n28 passed in 16.67s\n"
+  },
+  {
+    "id": "RRG-PORT-T1-AC4",
+    "check": "Loop checker clean on src/ and no unjustified loops in scripts/",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (17 files checked)\n"
+  },
+  {
+    "id": "RRG-PORT-T1-AC5",
+    "check": "Pipeline regression: existing weekly-pipeline tests still green",
+    "command": "python -m pytest tests/test_rrg_weekly_pipeline.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 91%]\n.......                                                                  [100%]\n79 passed in 2.86s\n"
+  }
+]

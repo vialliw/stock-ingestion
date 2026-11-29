@@ -5560,7 +5560,7 @@
   {
     "id": "RRG-PORT-T1",
     "title": "RRA-PORT engine: scripts/rrg_portfolio.py — replicated RRG metrics from weekly_close via Flight, 130/30 rules engine (seats/entries/exits/dedup/park), IBKR cost model, backtest -> portfolio_backtest.json + portfolio.md + seed portfolio_rules.yaml",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [],
     "role": "executor",
     "assigned_to": "executor",
