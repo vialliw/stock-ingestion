@@ -27,7 +27,37 @@ Added KBWP, VIG, SCHD to the RRA ETF universe (96 -> 99 tickers).
   shell=True (^ = escape char, exit 255 "' ' is not recognized");
   ported to an equivalent python -c re-check — check text unchanged.
 
-Next: Challenger C / Critic D per workflow.
+## KBWP-RRA-T1 — Challenger C review: APPROVED (2026-11-29)
+
+**CHALLENGER-C verdict: APPROVED** (HEAD 8ed49de; impl 8ed49de). Trusted
+nothing — re-ran all 4 ACs (poll_tasks --verify: ALL PASS exit 0),
+independently parsed config.yaml + rrg_dashboard.py via Python for
+alphabetical placement / dup-free / counts, re-ran pytest
+test_rrg_dashboard.py (49/49) + test_rrg_weekly_pipeline.py (79/79) +
+check_loops (exit 0, 17 files), hand-inspected git show 8ed49de + ad5a739.
+
+- All 6 attack angles PASS. Alphabetical correctness CONFIRMED in both
+  files (config.yaml: KBR<KBWP<KDP, SCCO<SCHD<SCHH, VICR<VIG<VIRT;
+  rrg_dashboard ETFs: JNK<KBWP<KRE, REMX<SCHD<SCHH, VHT<VIG<VNM).
+  ETFs preset count == 99, all 3 present, 0 dups. No collateral damage
+  (delta = exactly 4 output_files + blackboard). Test start/end
+  assertions unchanged. Untracked 2026-11-27 files in claim commit
+  ad5a739 are pipeline artifacts (generated_at 19:53:31, ~62 min
+  before B's 20:55 claim; report header still says "96 tickers" =
+  pre-edit), not B authorship. No other code asserts 96 as ETF count.
+- NON-BLOCKING advisories:
+  - A1: AC2 command under-tests — only asserts KBWP placement, not
+    SCHD/VIG (chained comparison evaluates to a 3-clause AND on KBWP
+    only). Implementation correct (independently verified); AC command
+    would pass even if SCHD/VIG misplaced. One-line fix suggested for
+    critic D.
+  - A2: AC1 check text claims "alphabetically placed" but command
+    (grep original + ported python) only verifies presence. Same gap
+    pre- and post-port. Closed by independent review.
+
+Verdict: APPROVED. Would deploy: YES. Next: Critic D final acceptance.
+
+Next: Critic D per workflow.
 
 ## RRG-HTML-T2 — Critic D final verification: PASS (2026-11-24)
 
