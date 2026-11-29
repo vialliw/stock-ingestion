@@ -7383,3 +7383,43 @@ Evidence map:
 [2026-11-28T09:00:17.745038+00:00] [RRG-WEEKLY] published 31 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit 768fdb4); skipped 0 unenriched; 0 remote deleted, 0 held
 [2026-11-29T19:53:40.435544+00:00] [RRG-WEEKLY] publish: no diff after sync; remote untouched
 [2026-11-29T20:55:17.695582+00:00] [executor] claimed KBWP-RRA-T1
+[2026-11-29T20:58:37.991821+00:00] [executor] completed KBWP-RRA-T1 -> Added KBWP/VIG/SCHD to RRA ETF universe 96->99: config.yaml tickers (KBR/KDP, SCCO/SCHH, VICR/VIRT slots), rrg_dashboard ETFs preset (JNK>KBWP>KRE, REMX>SCHD>SCHH, VHT>VIG>VNM), test count 96->99, analyze_rra comment ->~100-ticker. poll_tasks --verify ALL 4 ACs PASS exit 0 (AC2: 99 True). pytest test_rrg_dashboard.py 49/49, test_rrg_weekly_pipeline.py 79/79, check_loops clean (17 files). Note: normalized task schema (pending->todo,+assigned_to) and ported AC1 grep command to cmd-compatible python (check text unchanged).
+Evidence map:
+[
+  {
+    "id": "KBWP-RRA-T1-AC1",
+    "check": "KBWP, VIG, SCHD each present in src/config.yaml ingestion.tickers, alphabetically placed",
+    "command": "python -c \"import re,sys; t=open('src/config.yaml',encoding='utf-8').read(); sys.exit(0 if all(re.search(r'^  - '+x+r'$', t, re.M) for x in ['KBWP','VIG','SCHD']) else 1)\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ""
+  },
+  {
+    "id": "KBWP-RRA-T1-AC2",
+    "check": "All three tickers in RRG_PRESETS['ETFs'].tickers: KBWP between JNK and KRE; SCHD between REMX and SCHH; VIG between VHT and VNM",
+    "command": "python -c \"import importlib.util; s=importlib.util.spec_from_file_location('m','scripts/rrg_dashboard.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); tk=m.RRG_PRESETS['ETFs']['tickers'].split(','); print(len(tk), tk.index('KBWP')>tk.index('JNK')<tk.index('KBWP')<tk.index('KRE'))\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "99 True\n"
+  },
+  {
+    "id": "KBWP-RRA-T1-AC3",
+    "check": "tests/test_rrg_dashboard.py ETFs expected count updated 96 -> 99",
+    "command": "python -m pytest tests/test_rrg_dashboard.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ".................................................                        [100%]\n49 passed in 4.81s\n"
+  },
+  {
+    "id": "KBWP-RRA-T1-AC4",
+    "check": "Loop checker clean on src/",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (17 files checked)\n"
+  }
+]

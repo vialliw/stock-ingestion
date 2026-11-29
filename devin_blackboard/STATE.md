@@ -1,6 +1,33 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-24 (critic D: RRG-HTML-T2 final verification PASS)
+Last Updated: 2026-11-29 (executor B: KBWP-RRA-T1 done — ETF universe 96->99)
 Current Branch: main
+
+## KBWP-RRA-T1 — DONE (executor B, 2026-11-29)
+
+Added KBWP, VIG, SCHD to the RRA ETF universe (96 -> 99 tickers).
+
+- **src/config.yaml:** `  - KBWP` inserted between KBR/KDP (~line 590),
+  `  - SCHD` between SCCO/SCHH (~939), `  - VIG` between VICR/VIRT
+  (~1120) — all alphabetical in the master ingestion.tickers list.
+  exclude_tickers untouched.
+- **scripts/rrg_dashboard.py:** ETFs preset tickers — KBWP inserted
+  JNK->KBWP->KRE, SCHD inserted REMX->SCHD->SCHH (line 108), VIG
+  inserted VHT->VIG->VNM (line 109). Comma-separated wrap style kept.
+- **tests/test_rrg_dashboard.py:** ETFs expected count 96 -> 99
+  (line 146). Start/end ticker assertions unchanged.
+- **.devin/skills/analyze_rra/analyze_rra.py:** line 37 comment
+  "(96-ticker ETF universe)" -> "(~100-ticker ETF universe)".
+- **poll_tasks --verify: ALL 4 ACs PASS, exit 0.** AC2 prints
+  "99 True"; pytest test_rrg_dashboard.py 49/49; check_loops clean
+  (17 files). Independent: test_rrg_weekly_pipeline.py 79/79 pass.
+- Schema notes: normalized task entry (pending -> todo, +role/
+  assigned_to=executor, +input_files) to match poll_tasks contract —
+  same normalization as RRG-HTML-T1/T2. AC1 command was POSIX-quoted
+  grep ('^...' with \| alternation) which fails under cmd.exe
+  shell=True (^ = escape char, exit 255 "' ' is not recognized");
+  ported to an equivalent python -c re-check — check text unchanged.
+
+Next: Challenger C / Critic D per workflow.
 
 ## RRG-HTML-T2 — Critic D final verification: PASS (2026-11-24)
 

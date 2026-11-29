@@ -5518,7 +5518,7 @@
   {
     "id": "KBWP-RRA-T1",
     "title": "Add KBWP, VIG, SCHD to RRA ETFs universe (96->99): config tickers, preset string, test count, comment",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [],
     "role": "executor",
     "assigned_to": "executor",
@@ -5538,7 +5538,7 @@
       {
         "id": "KBWP-RRA-T1-AC1",
         "check": "KBWP, VIG, SCHD each present in src/config.yaml ingestion.tickers, alphabetically placed",
-        "command": "grep -n '^  - KBWP\\|^  - VIG\\|^  - SCHD' src/config.yaml"
+        "command": "python -c \"import re,sys; t=open('src/config.yaml',encoding='utf-8').read(); sys.exit(0 if all(re.search(r'^  - '+x+r'$', t, re.M) for x in ['KBWP','VIG','SCHD']) else 1)\""
       },
       {
         "id": "KBWP-RRA-T1-AC2",

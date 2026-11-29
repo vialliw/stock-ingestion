@@ -34,7 +34,7 @@ FLAT_TOL = 0.05         # |delta| below this on BOTH axes -> FLAT heading
 # FLAT renders as the literal word (no glyph).
 ARROW = {"NE": "↗", "SE": "↘", "SW": "↙", "NW": "↖", "FLAT": "FLAT"}
 
-# Census-grid theme buckets for the 2x2 RRG grid (96-ticker ETF universe).
+# Census-grid theme buckets for the 2x2 RRG grid (~100-ticker ETF universe).
 # Order is the display order inside each cell; unmapped tickers fall back
 # to "Other". Tickers are emitted alphabetically within each theme bullet.
 THEME_MAP = [

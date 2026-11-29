@@ -143,7 +143,7 @@ class TestPresets:
         # counts are the true sizes of the verbatim legacy ticker
         # strings.
         expected = {
-            "ETFs": ("SPY", 1, "Relative_Rotation_Dashboard_ETFs", 96),
+            "ETFs": ("SPY", 1, "Relative_Rotation_Dashboard_ETFs", 99),
             "sector1": (
                 "SPY",
                 3,
