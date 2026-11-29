@@ -3521,3 +3521,15 @@ REV-si_hraw_review-g2. Awaiting user direction.
   (28 .html + 2 .md; 28 legacy .md deleted); README Pages docs da9acdf.
 - Site: https://vialliw.github.io/Relative-Rotation-Analysis-Dashboard/
   report/report_index.html — all report links render interactive HTML.
+
+## AMD/SMH fast-down post-open bounce research (2026-11-25)
+
+- Read-only research request; no src/tests changes. Queried `daily_close` through Flight for AMD and SMH, 2010-01-04..2026-11-24 (4,250 rows each).
+- Setup evaluated at close: 3 consecutive bearish candles (`Close < Open`), SMA(3) falling on both latest steps, and final SMA(3) slope <= -0.50 x Wilder ATR(14). Next-session bounce defined as `High(next)-Open(next)`, reported in price percent and signal-day ATR units; failure means `Close(next) < Open(next)`.
+- Result summary: fast-down setup does not materially increase the unconditional post-open bounce versus all days. AMD: 189 signal days, median bounce +1.59% / +0.350 ATR, 48.7% failed; failed cases median bounce only +0.81% / +0.168 ATR, then faded median 0.583 ATR from high to close. SMH: 169 signal days, median bounce +0.89% / +0.388 ATR, 52.7% failed; failed cases median bounce only +0.43% / +0.181 ATR, then faded median 0.588 ATR.
+- Conditional reach rates: once next-day high reached +0.50 ATR above open, close-below-open failure fell to 8.0% for AMD and 13.5% for SMH (all signal days). First-in-cluster de-clustered results were directionally the same.
+
+## AMD/SMH current ATR calculation (2026-11-25)
+
+- Read-only follow-up calculation using the same Wilder ATR(14) method as the fast-down research.
+- As of 2026-11-24: AMD close 413.27, ATR14 46.794 points (11.32%); SMH close 426.75, ATR14 30.105 points (7.05%). Current volatility is far above long-run median ATR% (AMD 4.30%, SMH 2.05%).

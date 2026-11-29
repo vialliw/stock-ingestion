@@ -5514,5 +5514,47 @@
       "tests/test_rrg_weekly_pipeline.py",
       "docs/enhancements/rrg_weekly_automation_design.md"
     ]
+  },
+  {
+    "id": "KBWP-RRA-T1",
+    "title": "Add KBWP, VIG, SCHD to RRA ETFs universe (96->99): config tickers, preset string, test count, comment",
+    "status": "in_progress",
+    "depends_on": [],
+    "role": "executor",
+    "assigned_to": "executor",
+    "input_files": [
+      "src/config.yaml",
+      "scripts/rrg_dashboard.py",
+      "tests/test_rrg_dashboard.py",
+      ".devin/skills/analyze_rra/analyze_rra.py"
+    ],
+    "output_files": [
+      "src/config.yaml",
+      "scripts/rrg_dashboard.py",
+      "tests/test_rrg_dashboard.py",
+      ".devin/skills/analyze_rra/analyze_rra.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "KBWP-RRA-T1-AC1",
+        "check": "KBWP, VIG, SCHD each present in src/config.yaml ingestion.tickers, alphabetically placed",
+        "command": "grep -n '^  - KBWP\\|^  - VIG\\|^  - SCHD' src/config.yaml"
+      },
+      {
+        "id": "KBWP-RRA-T1-AC2",
+        "check": "All three tickers in RRG_PRESETS['ETFs'].tickers: KBWP between JNK and KRE; SCHD between REMX and SCHH; VIG between VHT and VNM",
+        "command": "python -c \"import importlib.util; s=importlib.util.spec_from_file_location('m','scripts/rrg_dashboard.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); tk=m.RRG_PRESETS['ETFs']['tickers'].split(','); print(len(tk), tk.index('KBWP')>tk.index('JNK')<tk.index('KBWP')<tk.index('KRE'))\""
+      },
+      {
+        "id": "KBWP-RRA-T1-AC3",
+        "check": "tests/test_rrg_dashboard.py ETFs expected count updated 96 -> 99",
+        "command": "python -m pytest tests/test_rrg_dashboard.py -x -q"
+      },
+      {
+        "id": "KBWP-RRA-T1-AC4",
+        "check": "Loop checker clean on src/",
+        "command": "python scripts/check_loops.py --src-dir src"
+      }
+    ]
   }
 ]
