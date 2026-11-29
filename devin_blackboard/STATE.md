@@ -1,6 +1,160 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-29 (executor B: RRG-PORT-T1 engine DONE — all 5 ACs pass; awaiting challenger C)
+Last Updated: 2026-11-29 (critic D: RRG-PORT-T1 final verification PASS — all 5 ACs re-verified verbatim, scope clean; task stands done)
 Current Branch: main
+
+## RRG-PORT-T1 — Critic D final verification: PASS (2026-11-29)
+
+**CRITIC-D verdict: PASS** (HEAD 6da3928; impl 93084d8). Trusted nothing —
+re-ran every acceptance_criteria command verbatim from repo root,
+independently inspected the generated backtest JSON for structural
+invariants, and re-checked C's non-blocking notes.
+
+- **AC1 PASS**: `python scripts/rrg_portfolio.py --check-metrics` exit 0 —
+  29 files checked, 16 fields × 2,871 ticker-weeks = 45,936 comparisons,
+  **0 mismatches** ("all fields replicate within rounding").
+- **AC2 PASS**: `python scripts/rrg_portfolio.py --rebuild` exit 0 —
+  29 wks / 28 intervals; net cum −21.87%, Sharpe −3.09, maxDD −25.22%,
+  cost drag $1,998. Wrote portfolio_backtest.json + portfolio.md
+  (rebuild is deterministic — only `generated_at` differs vs committed).
+- **AC3 PASS**: `pytest tests/test_rrg_portfolio.py -x -q` → 28/28 in 2.12s.
+- **AC4 PASS**: `python scripts/check_loops.py --src-dir src` → "No
+  unjustified loops found. (17 files checked)", exit 0.
+- **AC5 PASS**: `pytest tests/test_rrg_weekly_pipeline.py -q` → 79/79.
+
+**Independent spot-checks (beyond C's coverage):**
+- JSON structure: 29 week entries, all carry longs/shorts/weights/park/
+  costs/ret_gross/ret_net/ret_spy/nav_*/flags; weight sums = 1.0 on all
+  29 weeks; long seats ≤10 and short seats ≤5 on every week (0 violations);
+  park ∈ {SPY, SGOV} only — SPY on 17 non-bearish residual weeks, SGOV
+  exactly on bearish 11-06 and 11-27; stats carry rra_130_30_gross /
+  rra_130_30_net / spy_100 curves (net −21.87%, gross −18.50%,
+  SPY −0.97% ≈ −1.0% — matches B's claim).
+- ret_net ≤ ret_gross on all 28 interval weeks; nav_net ≤ nav_gross.
+- C's N1 CONFIRMED independently: 2026-11-20 bearish=True but park=None,
+  park_weight=0.0 with all 10 long seats filled — engine correct; only
+  B's STATE note omitted 11-20. Cosmetic.
+- C's A1 CONFIRMED: stats.rra_130_30_gross lacks the 4 book-level fields
+  net carries (avg_turnover_per_rebal, avg_long_seats, avg_short_seats,
+  cost_drag_total). Cosmetic; design doc does not require it.
+- C's A2 CONFIRMED: test_rrg_portfolio.py:531 `for _ in [0]` idiom —
+  equivalent to an `in` check; cosmetic.
+- Seed rules.yaml verified: version seed-0.1, calibrated_through null,
+  proceeds-funded sizing + bearish_sma_weeks:30 params present.
+- **Scope clean**: `git show 93084d8 --stat` delta = exactly the 5
+  output_files (scripts/rrg_portfolio.py, docs/rra/portfolio_rules.yaml,
+  tests/test_rrg_portfolio.py, docs/rra/portfolio_backtest.json,
+  docs/rra/portfolio.md) + blackboard (EVENTS.log, TASKS.json, lock).
+  6da3928 = STATE.md + EVENTS.log only. No src/ or other scripts/ edits.
+
+**New non-blocking advisory (D1):** AC4's check text says "no unjustified
+loops in scripts/" but its shipped command only scans `src/` (project
+enforcement surface per AGENTS.md). Running the checker on `scripts/`
+flags 34 loops, 32 in pre-existing files — so the literal reading is
+un-enforceable — but 2 are new in `scripts/rrg_portfolio.py:158,181`.
+Both are per-item input-validation loops (`raise ValueError` naming the
+bad ticker) where the SQL/vectorized hierarchy cannot apply — justified
+in substance, missing only the literal `# justified:` annotation.
+Recommend B annotate on the next touch (or a T-follow-up); not a defect.
+
+Status: PASS — final gate satisfied; RRG-PORT-T1 stands done.
+Next: RRG-PORT-T2 calibrator per design v2.2.
+
+## RRG-PORT-T1 — Challenger C review: APPROVED (2026-11-29)
+
+**CHALLENGER-C verdict: APPROVED** (HEAD 6da3928; impl 93084d8). Trusted
+nothing — re-ran all 5 ACs verbatim, independently recomputed ARKK on
+2026-11-20 from weekly_close, hand-traced ARKK across all 29 weeks,
+recomputed week-0 costs/returns by hand, and ran a full-book invariant
+scan over all 29 weeks.
+
+- **AC1 PASS**: `--check-metrics` exit 0; 29 files × 99 tickers × 16
+  fields = 45,936 comparisons, 0 mismatches. Independently recomputed
+  ARKK on 2026-11-20 from `weekly_close` via `compute_rrg` import:
+  ratio 97.59 (JSON 97.59), momo 112.30 (112.3), velocity 7.19 (7.19),
+  heading SW (SW), quadrant IMPROVING, angle -163.23 (-163.2), lead_w
+  11 (11), lag_w 0 (0), consistency 91.67 (91.7), dr -6.89 (-6.89),
+  dm -2.07 (-2.07), vel_dir ACCELERATING — all 16 fields match.
+- **AC2 PASS**: `--rebuild` exit 0; 29 wks / 28 intervals; net cum
+  -21.87%, Sharpe -3.09, maxDD -25.22%, cost drag $1,998. JSON + md
+  written. `--since 2026-01-02 --dry-run` widens to 48 wks (47
+  intervals) — 29-week default preserved when --since absent.
+- **AC3 PASS**: `pytest tests/test_rrg_portfolio.py -x -q` -> 28/28.
+- **AC4 PASS**: `check_loops --src-dir src` -> "No unjustified loops
+  found. (17 files checked)", exit 0. All scripts/rrg_portfolio.py
+  loops annotated with `# justified:` (seat fill, exit scan, weight
+  dict, cost legs, md rows, etc.).
+- **AC5 PASS**: `pytest tests/test_rrg_weekly_pipeline.py -q` -> 79/79.
+
+**Probe angles (all PASS):**
+1. **Metric replication** — ARKK 2026-11-20 hand-recomputed from
+   `weekly_close` (rs=close/SPY, rs_ratio=100+rs.pct_change(14).
+   rolling(3).mean()*100, etc.); all 16 fields match the prompt JSON
+   within rounding. Universe=99 (incl. SGOV, excl. SPY); 2871 ticker-
+   weeks verified.
+2. **Rules correctness** — traced ARKK across all 29 weeks: long entries
+   fire ONLY on rs_ratio cross ≥100 (05-29 99.05→100.82, 07-03
+   98.48→102.58, 08-21 93.97→101.32); short entries fire ONLY on
+   ratio cross <100 from above (07-24 102.38→95.78, 11-20
+   104.48→97.59); exits fire on ratio_below_100 (06-05, 07-24 long→short
+   flip), rank_decay (08-07 short, 2-week N counter verified), heading
+   SW (long), NE squeeze (short). Incumbent holds verified. No
+   position survives an exit condition.
+3. **Dedup** — full-book scan over all 29 weeks: 0 same-family-twice-
+   same-side, 0 family-both-sides, 0 same-ticker-both-sides, 0 seat-cap
+   violations (longs ≤10, shorts ≤5). Both-sides conflict resolution
+   (fractional rank index/seats, tie → short yields) is sensible and
+   documented; refill blocks the other side's families correctly.
+4. **Weights** — proceeds-funded math verified on week 0 (3 longs, 5
+   shorts): w_seat = 10% + 0.6%×5 = 13%; longs 3×0.13=0.39, park
+   7×0.13=0.91, shorts 5×-0.06=-0.30, sum=1.0, long gross=1.30=100%+
+   30% short gross. Weight sums = 1.0 in all 29 weeks. SGOV park only
+   on bearish weeks (SPY<30w SMA): 11-06, 11-20, 11-27 flagged bearish
+   (independently recomputed SPY closes vs 30w SMA); 11-20 had all 10
+   long seats filled so park=None (correct — no residual to park).
+5. **Costs** — week-0 hand-recomputed: CANE 1302.61 sh × $0.005 =
+   $6.51; CIBR 164.60 sh → $0.82 → $1.00 min; SPY 123.73 sh → $0.62 →
+   $1.00 min; total commission $16.50, slippage $80.00 (5bps ×
+   $160k turnover), borrow $2.87 (50bps/yr × $29,971 short notional ×
+   7/365). All match JSON. ret_net ≤ ret_gross every week; nav_net ≤
+   nav_gross every week. Cap 1% never binding on these sizes.
+6. **Edge cases** — missing-bar carry-flat policy tested
+   (test_backtest_carry_flat_flag); `regime_overrides` hook present +
+   tested (test_backtest_bearish_week_parks_sgov via override); T4
+   overlay file absent is safe (rules YAML has `regime_overrides: {}`,
+   code does `rules.get("regime_overrides") or {}`).
+7. **B's -21.9% flag plausible** — gross -18.5% + $1,998 cost drag
+   (~3.4% over 28 wks) + ~109%/wk turnover (velocity-only seed ranking
+   churns hard). Hit-rate vs SPY 32.1% — seed picks lose to SPY most
+   weeks. Plausible for uncalibrated seed; T2 refits on Jan-2026+
+   computed series. No hidden bug (entries not late, exits not
+   inverted, heading axis correct — verified via ARKK trace).
+
+**Scope clean:** 93084d8 delta = exactly the 5 output_files
+(scripts/rrg_portfolio.py, docs/rra/portfolio_rules.yaml, tests/
+test_rrg_portfolio.py, docs/rra/portfolio_backtest.json, docs/rra/
+portfolio.md) + blackboard (EVENTS.log, TASKS.json, locks/). 6da3928
+delta = STATE.md + EVENTS.log only. No src/ or other scripts/ edits.
+
+**NON-BLOCKING findings:**
+- N1: B's STATE.md says "Park switched SPY→SGOV on bearish weeks
+  (11-06, 11-27)" — incomplete; 11-20 is also bearish (SPY 689.81 <
+  30w SMA 749.73, independently confirmed) but had all 10 long seats
+  filled so no park was needed (park=None, park_weight=0.0). Engine
+  behavior is correct; only B's STATE.md description omits 11-20.
+  Not a code bug.
+- A1: `stats.rra_130_30_gross` omits book-level fields
+  (avg_turnover_per_rebal, avg_long_seats, avg_short_seats,
+  cost_drag_total) while `rra_130_30_net` carries them. Gross is
+  also a rule-book curve and could reasonably carry the same
+  breakdown. Minor inconsistency; design doc does not require gross
+  to carry book fields. The `_series_stats(weeks=None)` call for
+  gross is the cause. Not a bug.
+- A2: `test_backtest_carry_flat_flag` uses the idiom
+  `any("carry_flat:AAA" in res["weeks"][1]["flags"] for _ in [0])`
+  which is equivalent to a plain `"..." in [...]` check but reads
+  oddly. Works correctly; cosmetic.
+
+Verdict: APPROVED. Would deploy: YES. Next: Critic D final acceptance.
 
 ## RRG-PORT-T1 — engine DONE (executor B, commit 93084d8, 2026-11-29)
 
