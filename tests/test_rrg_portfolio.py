@@ -108,9 +108,12 @@ def _select(feat, params=None, fam_of=None, state=None):
 
 
 def test_seed_rules_yaml_loads_and_validates():
+    """RRG-PORT-T2 rewrote rules.yaml to the fitted cal-1.0 set — the
+    version/calibrated_through assertions now key off the calibrated
+    book (seed-0.1 lives frozen inside rrg_portfolio_calibrate.py)."""
     rules = rp.load_rules(RULES_PATH)
-    assert rules["version"] == "seed-0.1"
-    assert "calibrated_through" in rules
+    assert rules["version"] == "cal-1.0"
+    assert rules["calibrated_through"] == "2026-11-27"
     c = rules["costs"]
     assert c["commission_per_share"] == 0.005
     assert c["min_commission"] == 1.00

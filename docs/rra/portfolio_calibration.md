@@ -1,6 +1,6 @@
 # RRA-PORT Rule Calibration — `portfolio_calibration.md`
 
-Generated: 2026-11-30T00:19:22 · rules version `cal-1.0` · calibrated_through `2026-11-27`
+Generated: 2026-11-30T00:31:24 · rules version `cal-1.0` · calibrated_through `2026-11-27`
 
 Internal doc. Engine: `scripts/rrg_portfolio.py` — the sweep reuses its exact metric/rules/cost/backtest machinery via the calibration hooks (no duplicated backtest code).
 
@@ -11,6 +11,8 @@ Internal doc. Engine: `scripts/rrg_portfolio.py` — the sweep reuses its exact 
 - Objective: **net-of-cost Sharpe** (weekly, IBKR Pro Fixed costs), tiebreak |maxDD| then turnover; excess-vs-SPY Sharpe reported alongside.
 - Parsimony: within 0.10 Sharpe of the train best, prefer fewest effective params — report conventions (deadband 1.0, ↙-bar) and seed defaults count as zero-cost.
 - Grid: **818 exhaustive combos** over the discrete rule space below; execution = signal-Friday-close. Breadth term post-checked on the top-50 train leaders (default-off trainable option).
+- **Selection-bias disclosure (breadth post-check):** the br=1 variants are scored ONLY on the top-50 train leaders — conditioning on already-good params biases the chosen set toward breadth-on. A non-breadth combo with a slightly lower train Sharpe cannot compete even if it would have validated better; read every `br=1` row with that caveat.
+- **Seed baseline:** the `seed-0.1` row is scored on a frozen copy of the T1 seed rules embedded in the calibrator — NOT on the current rules.yaml (which IS the fitted set once T2 has run).
 
 ## Grid axes
 
@@ -94,9 +96,9 @@ params:
 | chosen | train | 1.74 | 8.0% | 12.5% | 9.7% | -3.7% | 53% | 143% | $3,355 |
 | chosen | validate | -3.02 | -5.1% | -20.4% | 5.8% | -5.5% | 58% | 156% | $1,235 |
 | chosen | full | 0.68 | 0.9% | 1.0% | 9.0% | -10.4% | 51% | 149% | $4,735 |
-| seed-0.1 | train | 1.74 | 8.0% | 12.5% | 9.7% | -3.7% | 53% | 143% | $3,355 |
-| seed-0.1 | validate | -3.02 | -5.1% | -20.4% | 5.8% | -5.5% | 58% | 156% | $1,235 |
-| seed-0.1 | full | 0.68 | 0.9% | 1.0% | 9.0% | -10.4% | 51% | 149% | $4,735 |
+| seed-0.1 | train | -0.27 | -5.3% | -7.9% | 13.8% | -13.8% | 50% | 104% | $2,479 |
+| seed-0.1 | validate | -3.08 | -9.9% | -36.5% | 13.3% | -9.9% | 50% | 101% | $887 |
+| seed-0.1 | full | -1.24 | -17.8% | -19.5% | 13.8% | -25.2% | 45% | 104% | $3,333 |
 | SPY 100% | train | 1.52 | 13.2% | 20.9% | 13.1% | -8.4% | 0% | — | — |
 | SPY 100% | validate | -0.84 | -5.2% | -20.7% | 24.3% | -11.4% | 0% | — | — |
 | SPY 100% | full | 0.56 | 7.4% | 8.3% | 16.4% | -11.4% | 0% | — | — |

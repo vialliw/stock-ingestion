@@ -5661,7 +5661,7 @@
   {
     "id": "RRG-PORT-T3",
     "title": "RRA-PORT page + publish plumbing: rrg_portfolio_html.py standalone page (inline-SVG curves, stats, weekly positions), pipeline plan_publish allowlist + Phase C compute hook with stale-artifact fallback, summarize_rra index link, SKILL contract updates",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-PORT-T1",
       "RRG-PORT-T2"

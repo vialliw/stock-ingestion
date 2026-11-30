@@ -963,3 +963,91 @@ class TestSummarizeIndex:
         sr.main()
         assert idx_f.exists()
         assert "| Date | Weekly summary |" not in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------
+# RRG-PORT-T3 — portfolio.html artifact class + compute-hook fallback
+# ------------------------------------------------------------------
+
+class TestPortfolioArtifactClass:
+    """portfolio.html is a deterministic allowlisted artifact (like
+    report_index.md); portfolio.md is internal-only, marker-gate
+    exempt, but still gives remote portfolio.html parity protection."""
+
+    def test_portfolio_html_ships_via_own_renderer(
+            self, tmp_path, monkeypatch):
+        """portfolio.html ships; it renders through
+        _render_portfolio_page, NOT _render_html (.md -> .html)."""
+        page_calls = []
+        monkeypatch.setattr(rp, "_render_portfolio_page",
+                            lambda: page_calls.append(1) or True)
+        rc, remote, renders = _run_publish(
+            tmp_path, monkeypatch,
+            src_files={_R11_13: ENRICHED,
+                       "portfolio.html": "<html/>",
+                       "portfolio_backtest.json": "{}"},
+            remote_files={})
+        assert rc == 0
+        assert "portfolio.html" in remote
+        assert page_calls == [1]
+        # only the dated report went through _render_html
+        assert renders == [(_R11_13, _R11_13[:-3] + ".html")]
+
+    def test_portfolio_md_never_ships_but_protects_remote(
+            self, tmp_path, monkeypatch):
+        """Internal portfolio.md doesn't ship; its local presence still
+        protects BOTH remote portfolio.md and remote portfolio.html
+        when the local page is absent (same-stem parity)."""
+        rc, remote, _ = _run_publish(
+            tmp_path, monkeypatch,
+            src_files={_R11_13: ENRICHED, "portfolio.md": "# internal\n"},
+            remote_files={"portfolio.html": "live page",
+                          "portfolio.md": "old copy"})
+        assert rc == 0
+        assert "portfolio.html" in remote
+        assert "portfolio.md" in remote
+
+    def test_remote_portfolio_md_superseded_by_shipped_html(
+            self, tmp_path, monkeypatch):
+        """A remote portfolio.md is superseded when portfolio.html
+        ships — the same .md -> .html migration rule reports use."""
+        rc, remote, _ = _run_publish(
+            tmp_path, monkeypatch,
+            src_files={_R11_13: ENRICHED,
+                       "portfolio.html": "<html/>"},
+            remote_files={"portfolio.md": "old"})
+        assert rc == 0
+        assert "portfolio.md" not in remote
+        assert "portfolio.html" in remote
+
+    def test_dry_run_lists_page_and_compute_hook(
+            self, tmp_path, monkeypatch, capsys):
+        """--publish --dry-run lists portfolio.html in the ship set and
+        announces the rebuild compute hook (AC2 surface)."""
+        _dated(tmp_path, "2026-11-13", ENRICHED)
+        (tmp_path / "portfolio.html").write_text("<html/>",
+                                                 encoding="utf-8")
+        (tmp_path / "portfolio_backtest.json").write_text(
+            "{}", encoding="utf-8")
+        monkeypatch.setattr(rp, "DOCS_RRG", tmp_path)
+        monkeypatch.setattr(rp, "SUMMARY_FILE",
+                            tmp_path / "weekly_summary.md")
+        monkeypatch.setattr(rp, "STATE_FILE",
+                            tmp_path / ".rrg_pipeline_state.json")
+        assert rp.publish(dry_run=True) == 0
+        out = capsys.readouterr().out
+        assert "would ship report/portfolio.html" in out
+        assert "--rebuild" in out
+        assert "rrg_portfolio_html.py" in out
+
+    def test_portfolio_only_publishable_still_ships(
+            self, tmp_path, monkeypatch):
+        """If every report fails the gate, an existing portfolio.html
+        alone keeps the publish set non-empty and ships."""
+        rc, remote, _ = _run_publish(
+            tmp_path, monkeypatch,
+            src_files={_R11_13: DRAFT,
+                       "portfolio.html": "<html/>"},
+            remote_files={})
+        assert rc == 0
+        assert remote == ["portfolio.html"]

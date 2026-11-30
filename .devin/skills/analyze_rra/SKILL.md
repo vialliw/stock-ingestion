@@ -243,6 +243,46 @@ over the prompt files fills the rest — then write every report's reads
 from that digest plus cross-week context (streak gains/losses, quadrant
 flips of named tickers, prior-week velocity comparisons).
 
+### Portfolio overlay stanza (RRG-PORT publish-time contract)
+
+When the report's `**Net call:**` is written, the enrichment agent also
+appends ONE weekly stanza to `docs/rra/portfolio_overlay.yaml` — the
+distilled "what the analyst actually said" sleeve the portfolio page
+charts as the Net-call overlay (design v2.2 §Decision 1 sleeve A;
+§Decision 4 enrichment-contract step).
+
+Schema (append-only list of weekly stanzas):
+
+```yaml
+- date: 2026-11-27            # report Friday — must match a dated report
+  net_call: "verbatim **Net call:** text"
+  weights:                    # distilled long-only sleeve, NAV fractions
+    XLE: 0.15
+    GLD: 0.10
+  park: SGOV                  # optional — ONLY on an explicit cash call
+  note: "optional distiller note"
+```
+
+Distillation rules:
+
+- **Long-only** — Net calls never short; no `weights` entry may be
+  negative and shorts are never emitted.
+- Tickers must be dashboard-universe ETFs (or `SPY`/`SGOV` as park
+  proxies); weights are fractions of NAV and must sum to ≤ 1.0.
+- Residual (`1.0 − Σweights`) parks in SPY by default; `park: SGOV` is
+  allowed ONLY when the Net call explicitly parks cash ("SGOV/cash",
+  "capital preservation", "de-risk") — the same trigger the rule book's
+  bearish-regime override uses (these stanzas also feed
+  `regime_overrides` in `portfolio_rules.yaml`).
+- Equal-weight the named tilts when the call gives no sizing; omit
+  names the call explicitly avoids.
+- One stanza per report `date`, appended — never rewrite earlier
+  stanzas (backtest reproducibility).
+- An optional `nav`/`ret` field per stanza (the overlay's realized
+  equity series) is written by the T4 backfill engine, NOT by the
+  enrichment agent — stanzas without it are still valid; the page
+  omits the overlay curve with a flag until a series exists.
+
 ## Rules / gotchas
 
 - `consistency_score` = `lead_weeks_3m / lookback_weeks` — share of the

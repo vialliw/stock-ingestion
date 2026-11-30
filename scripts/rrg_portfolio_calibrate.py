@@ -40,6 +40,11 @@ space, parsimony-biased, train/validate split reported").
   forward costs block; ``docs/rra/portfolio_calibration.md`` with the
   grid results, top-k, chosen params, split performance and overfit
   framing.
+* **Seed baseline (F2 fix, RRG-PORT-T3):** the ``seed-0.1``
+  comparison row is evaluated on a FROZEN copy of the T1 seed rules
+  embedded below (``SEED_01_YAML``) — the on-disk rules.yaml is the
+  fitted ``cal-*`` set once T2 has run, so scoring ``base_rules``
+  would silently relabel cal-1.0 stats as ``seed-0.1``.
 
 CLI::
 
@@ -93,6 +98,93 @@ BREADTH_RECHECK_TOP = 50               # train leaders re-scored with breadth on
 SHARPE_TIE_BAND = 0.10                 # parsimony band around best train Sharpe
 TOP_K = 15                             # rows shown / re-scored on validate+full
 VERSION = "cal-1.0"
+
+# Frozen seed-0.1 rule book — verbatim copy of
+# docs/rra/portfolio_rules.yaml at the T1 impl commit (git show
+# 93084d8:docs/rra/portfolio_rules.yaml).  Embedded (not re-read from
+# disk or git) so the seed-baseline row in portfolio_calibration.md is
+# always scored on the REAL seed params: the on-disk file is rewritten
+# to the fitted cal-* set by this script, and scoring base_rules
+# mislabels cal stats as "seed-0.1" (challenger-C finding F2).
+SEED_01_YAML = """\
+version: seed-0.1
+calibrated_through: null
+nav_start: 100000.0
+
+params:
+  long_seats: 10
+  short_seats: 5
+  long_seat_base: 0.10
+  long_seat_per_short: 0.006
+  short_seat_pct: 0.06
+  bearish_sma_weeks: 30
+  breadth_enabled: false
+  breadth_lagging_threshold: 0.55
+  entries:
+    long_ratio_cross_ge100: true
+    long_momentum_cross_ge100: false
+    short_ratio_cross_lt100: true
+    short_momentum_cross_lt100: false
+    long_heading_allow: [NE, SE]
+    short_heading_allow: [SW]
+    min_cross_depth: 0.0
+  exits:
+    long_ratio_below100: true
+    long_exit_heading: SW
+    short_ratio_ge100: true
+    short_squeeze_heading: NE
+    squeeze_weeks_m: 1
+    rank_decay_weeks_n: 2
+    long_rank_band: 5
+    short_rank_band: 2
+  rank:
+    w_velocity: 1.0
+    w_consistency: 0.0
+    hysteresis_delta: 0.5
+
+costs:
+  model: ibkr_pro_fixed
+  commission_per_share: 0.005
+  min_commission: 1.00
+  max_pct_of_trade: 0.01
+  slippage_bps: 5.0
+  short_borrow_bps_annual: 50.0
+
+regime_overrides: {}
+
+families:
+  energy_broad:        [XLE, VDE, IEO]
+  energy_ep_svcs:      [XOP, FCG, XES]
+  broad_commodity:     [BCD, COMT, DBC, FTGC]
+  ag_commodities:      [CANE, CORN, SOYB, WEAT]
+  precious_metals:     [GLD, SLV, GDX]
+  industrial_metals:   [COPX, DBB, SLX, XME]
+  strategic_metals:    [BATT, LIT, REMX]
+  clean_energy:        [ICLN, PBW, QCLN, SMOG, TAN]
+  broad_tech_growth:   [IWF, QQQ, XLK]
+  healthcare_broad:    [VHT, XLV]
+  biotech:             [IBB, XBI]
+  financials_broad:    [IYF, XLF]
+  banks_capital_mkts:  [IAI, KRE]
+  reits:               [IYR, SCHH]
+  industrials_infra:   [IFRA, XLI]
+  transports:          [IYT, XTN]
+  us_value_broad:      [IWD, VTV]
+  us_sm_mid_value:     [VOE, VBR]
+  us_dividend_quality: [SCHD, VIG]
+  us_small_growth:     [VBK, VOT]
+  hy_credit:           [HYG, JNK]
+  intl_developed:      [EFA, VGK, VXUS]
+"""
+
+
+def load_seed_rules() -> dict:
+    """Parse the frozen SEED_01_YAML baseline (minimal sanity checks —
+    full engine validation happens inside run_backtest)."""
+    rules = yaml.safe_load(SEED_01_YAML)
+    if not isinstance(rules, dict) or "params" not in rules:
+        raise ValueError("embedded SEED_01_YAML failed to parse")
+    return rules
 
 # Heading-allow presets.  "report" = the reports' own conventions:
 # longs reject ↙ (SW), shorts require ↙.  "unfiltered" = no confirm
@@ -388,6 +480,16 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "discrete rule space below; execution = signal-Friday-close. "
         f"Breadth term post-checked on the top-{BREADTH_RECHECK_TOP} "
         "train leaders (default-off trainable option).",
+        "- **Selection-bias disclosure (breadth post-check):** the "
+        f"br=1 variants are scored ONLY on the top-{BREADTH_RECHECK_TOP} "
+        "train leaders — conditioning on already-good params biases the "
+        "chosen set toward breadth-on. A non-breadth combo with a "
+        "slightly lower train Sharpe cannot compete even if it would "
+        "have validated better; read every `br=1` row with that caveat.",
+        f"- **Seed baseline:** the `{ctx['seed_label']}` row is scored "
+        "on a frozen copy of the T1 seed rules embedded in the "
+        "calibrator — NOT on the current rules.yaml (which IS the "
+        "fitted set once T2 has run).",
         "",
         "## Grid axes",
         "",
@@ -436,9 +538,10 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         _split_row("chosen", "train", tr),
         _split_row("chosen", "validate", va),
         _split_row("chosen", "full", fu),
-        _split_row("seed-0.1", "train", seed["stats"]),
-        _split_row("seed-0.1", "validate", seed.get("validate") or {}),
-        _split_row("seed-0.1", "full", seed.get("full") or {}),
+        _split_row(ctx["seed_label"], "train", seed["stats"]),
+        _split_row(ctx["seed_label"], "validate",
+                   seed.get("validate") or {}),
+        _split_row(ctx["seed_label"], "full", seed.get("full") or {}),
         _split_row("SPY 100%", "train", spy["train"]),
         _split_row("SPY 100%", "validate", spy["validate"]),
         _split_row("SPY 100%", "full", spy["full"]),
@@ -592,10 +695,15 @@ def main(argv: Optional[list] = None) -> int:
 
     train_end = date.fromisoformat(args.train_end)
     base_rules = rp.load_rules(args.rules)
-    seed_version = base_rules.get("version")
+    base_version = base_rules.get("version")
+    # F2: the seed baseline is scored on the FROZEN seed-0.1 rules —
+    # base_rules is the fitted cal-* set once T2 has run, not a seed.
+    seed_rules = load_seed_rules()
+    seed_label = str(seed_rules.get("version") or "seed-0.1")
 
     print("RRA-PORT-T2 calibration")
-    print(f"  base rules: {args.rules} (version {seed_version})")
+    print(f"  base rules: {args.rules} (version {base_version})")
+    print(f"  seed baseline: frozen SEED_01_YAML ({seed_label})")
     df, pivot, raw_pivot = rp._load_prices(EVAL_START)
     universe = rp.build_universe()
     frames = rp.compute_metric_frames(
@@ -650,10 +758,10 @@ def main(argv: Optional[list] = None) -> int:
         _rescore(chosen, windows)
     seed_eval = {}
     for name, ctx in windows.items():  # justified: 2 windows; seed baseline re-scored per window.
-        out = _eval_rules(base_rules, ctx)
+        out = _eval_rules(seed_rules, ctx)
         seed_eval[name] = out["stats"]
         seed_eval[f"{name}_spy"] = out["spy"]
-    out = _eval_rules(base_rules,
+    out = _eval_rules(seed_rules,
                       _make_ctx(pivot, frames, raw_pivot, base_rules,
                                 train_dates))
     seed_row = {"stats": out["stats"], "validate": seed_eval["validate"],
@@ -668,7 +776,8 @@ def main(argv: Optional[list] = None) -> int:
 
     ctx = {
         "rows_sorted": rows, "top": top, "chosen": chosen,
-        "seed": seed_row, "spy": spy, "fitted_rules": fitted_rules,
+        "seed": seed_row, "seed_label": seed_label,
+        "spy": spy, "fitted_rules": fitted_rules,
         "version": VERSION, "calibrated_through": calibrated_through,
         "eval_first": str(all_eval[0].date()),
         "eval_last": calibrated_through, "n_eval": len(all_eval),

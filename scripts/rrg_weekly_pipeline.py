@@ -22,7 +22,13 @@ Phase C ``--publish``
     a same-stem ``.html`` in ``docs/rra/`` via
     ``.devin/skills/analyze_rra/rra_html.py`` and the ``.html`` is
     shipped INSTEAD of the ``.md``; ``weekly_summary.md`` and
-    ``report_index.md`` still ship as ``.md``.  Then preflight
+    ``report_index.md`` still ship as ``.md``.  The RRA-PORT
+    ``portfolio.html`` page is a deterministic allowlisted artifact:
+    the portfolio compute hook (``rrg_portfolio.py --rebuild``) runs
+    before the render step and the page renders via
+    ``rrg_portfolio_html.py`` — both degrade with a WARN + ship the
+    existing page on failure.  ``portfolio.md`` is internal-only
+    (marker-gate exempt, never shipped).  Then preflight
     ``git ls-remote``, clone into ``.tmp/rrg-dash``, mirror-sync the
     publish set -> ``report/`` (json never synced; a remote file is
     deleted iff it is remote-only — no same-named local source — or it
@@ -71,6 +77,16 @@ SUMMARIZE_SCRIPT = _REPO_ROOT / ".devin" / "skills" / "summarize_rra" / "summari
 RRA_HTML_SCRIPT = _REPO_ROOT / ".devin" / "skills" / "analyze_rra" / "rra_html.py"
 SUMMARY_FILE = DOCS_RRG / "weekly_summary.md"
 INDEX_FILE = DOCS_RRG / "report_index.md"
+# RRA-PORT portfolio page (design §Decision 3): portfolio.html is a
+# deterministic allowlisted artifact like report_index.md — non-dated,
+# it stays in the publish set every run.  portfolio.md is the internal
+# methodology digest — exempt from the marker gate, never shipped; it
+# still gives remote portfolio.html same-stem parity protection.
+PORTFOLIO_HTML_NAME = "portfolio.html"
+PORTFOLIO_MD_NAME = "portfolio.md"
+PORTFOLIO_JSON_NAME = "portfolio_backtest.json"
+PORTFOLIO_ENGINE_SCRIPT = _SCRIPTS_DIR / "rrg_portfolio.py"
+PORTFOLIO_HTML_SCRIPT = _SCRIPTS_DIR / "rrg_portfolio_html.py"
 CLONE_DIR = _REPO_ROOT / ".tmp" / "rra-dash"
 EVENTS_LOG = _REPO_ROOT / "devin_blackboard" / "EVENTS.log"
 NOTIFY_SCRIPT = _SCRIPTS_DIR / "notify_done.ps1"
@@ -223,6 +239,12 @@ def plan_publish(src_dir: Path,
       text AND must contain no draft placeholders (``TODO`` tokens,
       ``<!-- missing`` markers) — a drafted summary never ships
     - report_index.md -> always publishable (deterministic, no markers)
+    - portfolio.md -> internal methodology digest: exempt from the
+      marker gate AND never shipped (its same-stem presence still
+      protects remote portfolio.md/portfolio.html in the mirror sync)
+    - portfolio.html -> allowlisted deterministically when present
+      (like report_index.md); rendered by rrg_portfolio_html.py from
+      portfolio_backtest.json, not from a .md
     - other .md (e.g. the flagship report) -> same marker gate as dated
     """
     publish: list[str] = []
@@ -237,6 +259,12 @@ def plan_publish(src_dir: Path,
             continue  # gated below once dated set is known
         if name == INDEX_FILE.name:
             publish.append(name)  # deterministic index — always shippable
+            continue
+        if name == PORTFOLIO_MD_NAME:
+            skip.append({"name": name,
+                         "reason": "internal methodology doc — exempt "
+                                   "from the marker gate; ships as "
+                                   "portfolio.html, not .md"})
             continue
         if report_is_enriched(path):
             publish.append(name)
@@ -267,6 +295,13 @@ def plan_publish(src_dir: Path,
                          "reason": "; ".join(reasons)})
         else:
             publish.append(summary_name)
+
+    # Portfolio page: deterministic allowlist like report_index.md —
+    # non-dated, ships every run while the local file exists.  It is a
+    # .html artifact rendered from portfolio_backtest.json (not a .md),
+    # so it bypasses the .md marker gate entirely.
+    if (src_dir / PORTFOLIO_HTML_NAME).exists():
+        publish.append(PORTFOLIO_HTML_NAME)
     return {"publish": sorted(publish_name_for(n) for n in publish),
             "skip": skip}
 
@@ -488,6 +523,51 @@ def _render_html(md_path: Path, html_path: Path) -> None:
             f"(exit {proc.returncode}): {(proc.stderr or '').strip()[:400]}")
 
 
+def _refresh_portfolio_backtest() -> bool:
+    """Phase C portfolio compute hook (design §Decision 4): run
+    ``rrg_portfolio.py --rebuild`` BEFORE the render step so the page
+    reflects the new week.  Degrade, don't fail — a non-zero exit
+    (Flight down, rules.yaml malformed, engine error) only warns; the
+    existing portfolio.html still ships.  Returns True on success."""
+    try:
+        proc = _run([sys.executable, str(PORTFOLIO_ENGINE_SCRIPT),
+                     "--rebuild"], cwd=_REPO_ROOT, timeout=900)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"WARNING: rrg_portfolio.py --rebuild could not run "
+              f"({exc}) — shipping existing {PORTFOLIO_HTML_NAME}",
+              file=sys.stderr)
+        return False
+    if proc.returncode != 0:
+        print(f"WARNING: rrg_portfolio.py --rebuild failed "
+              f"(exit {proc.returncode}): "
+              f"{(proc.stderr or '').strip()[:300]} — shipping existing "
+              f"{PORTFOLIO_HTML_NAME}", file=sys.stderr)
+        return False
+    return True
+
+
+def _render_portfolio_page() -> bool:
+    """Render docs/rra/portfolio.html via rrg_portfolio_html.py
+    (alongside _render_html for the report pages).  Degrade, don't
+    fail — a non-zero exit warns and the existing page ships as-is."""
+    html_path = DOCS_RRG / PORTFOLIO_HTML_NAME
+    try:
+        proc = _run([sys.executable, str(PORTFOLIO_HTML_SCRIPT),
+                     "--out", str(html_path)], cwd=_REPO_ROOT)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"WARNING: rrg_portfolio_html.py could not run ({exc}) "
+              f"— shipping existing {PORTFOLIO_HTML_NAME}",
+              file=sys.stderr)
+        return False
+    if proc.returncode != 0:
+        print(f"WARNING: rrg_portfolio_html.py failed "
+              f"(exit {proc.returncode}): "
+              f"{(proc.stderr or '').strip()[:300]} — shipping existing "
+              f"{PORTFOLIO_HTML_NAME}", file=sys.stderr)
+        return False
+    return True
+
+
 def publish(dry_run: bool = False, prune: bool = False) -> int:
     """Phase C: gate -> render .html -> preflight -> clone -> sync -> push.
 
@@ -505,10 +585,18 @@ def publish(dry_run: bool = False, prune: bool = False) -> int:
         print(f"  skip {item['name']}: {item['reason']}")
 
     if dry_run:
-        n_html = sum(1 for n in plan["publish"] if n.endswith(".html"))
+        n_html = sum(1 for n in plan["publish"]
+                     if n.endswith(".html") and n != PORTFOLIO_HTML_NAME)
         if n_html:
             print(f"[dry-run] would render {n_html} report .md -> "
                   f"same-stem .html in docs/rra/ ({RRA_HTML_SCRIPT.name})")
+        if (PORTFOLIO_HTML_NAME in plan["publish"]
+                or (DOCS_RRG / PORTFOLIO_JSON_NAME).exists()):
+            print(f"[dry-run] would run {PORTFOLIO_ENGINE_SCRIPT.name} "
+                  f"--rebuild (portfolio compute hook; WARN + ship "
+                  f"existing {PORTFOLIO_HTML_NAME} on failure) then "
+                  f"render {PORTFOLIO_HTML_NAME} via "
+                  f"{PORTFOLIO_HTML_SCRIPT.name}")
         for name in plan["publish"]:
             print(f"[dry-run] would ship report/{name}")
         print("[dry-run] would preflight: git ls-remote " + REMOTE_URL)
@@ -529,12 +617,33 @@ def publish(dry_run: bool = False, prune: bool = False) -> int:
                   "gate; remote untouched")
         return 0
 
+    # Phase C portfolio compute hook (design §Decision 4): refresh the
+    # backtest BEFORE the render step — the new week's overlay stanza +
+    # prices only exist post-enrichment.  Runs only when the portfolio
+    # product exists locally (page in the publish set or a backtest
+    # JSON to render from).  Degrade, don't fail: a non-zero engine
+    # exit warns and the existing page ships unchanged.
+    if (PORTFOLIO_HTML_NAME in plan["publish"]
+            or (DOCS_RRG / PORTFOLIO_JSON_NAME).exists()):
+        _refresh_portfolio_backtest()
+
     # Render the .html publish artifacts: every gated report .md gets a
     # same-stem styled .html written into DOCS_RRG — the .html is what
-    # ships, never the .md.
+    # ships, never the .md.  portfolio.html is rendered from the
+    # backtest JSON by rrg_portfolio_html.py instead; a render failure
+    # warns and the existing page ships (stale beats absent).
     for name in plan["publish"]:
-        if name.endswith(".html"):
+        if name == PORTFOLIO_HTML_NAME:
+            _render_portfolio_page()
+        elif name.endswith(".html"):
             _render_html(DOCS_RRG / (name[:-5] + ".md"), DOCS_RRG / name)
+    # Bootstrap: docs/rra/*.html is gitignored, so a fresh checkout has
+    # portfolio_backtest.json but no page — render it now (outside the
+    # publish set it enters the NEXT plan deterministically).
+    if (PORTFOLIO_HTML_NAME not in plan["publish"]
+            and not (DOCS_RRG / PORTFOLIO_HTML_NAME).exists()
+            and (DOCS_RRG / PORTFOLIO_JSON_NAME).exists()):
+        _render_portfolio_page()
 
     # Preflight: auth/connectivity check before touching the clone.
     proc = _run(["git", "ls-remote", REMOTE_URL, "HEAD"], timeout=120)
@@ -581,7 +690,15 @@ def publish(dry_run: bool = False, prune: bool = False) -> int:
         #    draft must not 404 the last good published report);
         #  - .json is never synced and never deleted.
         for name in plan["publish"]:
-            shutil.copyfile(DOCS_RRG / name, report_dir / name)
+            src_f = DOCS_RRG / name
+            if not src_f.exists():
+                # Degrade, don't fail: a vanished artifact (e.g. a
+                # failed portfolio render with no prior page) warns
+                # and is skipped rather than aborting the publish.
+                print(f"  WARNING: {name} planned but missing — "
+                      "skipped", file=sys.stderr)
+                continue
+            shutil.copyfile(src_f, report_dir / name)
         publish_set = set(plan["publish"])
         local_md = {p.name for p in DOCS_RRG.glob("*.md")}
         deletions = []

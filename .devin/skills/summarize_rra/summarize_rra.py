@@ -93,6 +93,11 @@ def build_index(items: list[dict]) -> str:
         f"(12-week lookback each). Regenerated on every pipeline run — do not "
         f"edit by hand.",
         "",
+        # RRA-PORT: static link to the published 130/30 portfolio page
+        # (deterministic artifact shipped alongside this index).
+        f"Portfolio tracker: [portfolio.html]({PAGES_BASE}/portfolio.html) "
+        "— weekly-rebalanced 130/30 RRG rules book, net of IBKR costs.",
+        "",
         "| Date | Report | Lead | Impr | Weak | Lag |",
         "|------|--------|------|------|------|-----|",
     ]
