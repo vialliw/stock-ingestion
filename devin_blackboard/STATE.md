@@ -1,6 +1,239 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-30 (executor B: RRG-PORT-T3 done — portfolio page + publish plumbing shipped, all 4 ACs PASS; F1/F2 advisory fixes landed: seed-0.1 baseline now honest via frozen embedded rules, breadth selection-bias disclosed)
+Last Updated: 2026-11-30 (critic D: RRG-PORT-T3 final verification PASS — re-ran all 4 ACs verbatim + canonical --verify on own run; page-vs-JSON numbers, plan_publish classification, degrade path, and F2 frozen-seed fix independently confirmed; scope clean)
 Current Branch: main
+
+## RRG-PORT-T3 — Critic D final verification: PASS (2026-11-30)
+
+**CRITIC-D verdict: PASS** (HEAD 50a98c5; impl 8769488). Trusted
+nothing — re-ran every acceptance_criteria command verbatim from repo
+root on my own run, ran the canonical `poll_tasks.py --verify`
+evidence map (all 4 passed, exit 0), hand-checked the generated page
+against `portfolio_backtest.json`, traced `plan_publish` and the
+Phase C degrade path in source, and independently confirmed the F2
+frozen-seed fix.
+
+- **AC1 PASS**: `python scripts/rrg_portfolio_html.py` exit **0** →
+  `docs/rra/portfolio.html` 19,416 bytes; stderr NOTE
+  "portfolio_overlay.yaml absent — Net-call overlay series omitted"
+  (graceful flag, exit stays 0).
+- **AC2 PASS**: `python scripts/rrg_weekly_pipeline.py --publish
+  --dry-run` exit **0** → gate 32 publishable / 2 skipped;
+  portfolio.md skipped with the exempt reason ("internal methodology
+  doc — exempt from the marker gate; ships as portfolio.html, not
+  .md"); dry-run announces the compute hook AND lists
+  `[dry-run] would ship report/portfolio.html`.
+- **AC3 PASS**: `pytest tests/test_rrg_portfolio_page.py
+  tests/test_rrg_weekly_pipeline.py -x -q` → **103 passed** (19 page +
+  84 pipeline) in 1.86s on my run.
+- **AC4 PASS**: `check_loops --src-dir src` → "No unjustified loops
+  found. (17 files checked)", exit **0**.
+
+**Independent spot-checks (my own run, not trusting B/C):**
+- **Page vs JSON — VERIFIED.** Net: cum -21.9% (JSON -0.2187), Sharpe
+  -3.09 (-3.094), maxDD -25.2% (-0.2522); gross row: -18.5% (-0.185),
+  -2.79 (-2.793), -22.2% (-0.2217); SPY: -1.0% (-0.0097), -11.4%
+  (-0.114); week-0 NAV 99,904 (99903.5). SVG = exactly 2 polylines
+  (net + SPY — overlay honestly absent); stats table = 3 rows (net
+  headline / gross / SPY — gross carried as the "toggle" stats row);
+  29 unique report links; `rules_version` labeled `seed-0.1`, matching
+  the committed JSON — honest stale-JSON labeling, not silently
+  claiming cal-1.0.
+- **plan_publish classification — VERIFIED in source.** portfolio.md
+  explicitly appended to `skip` with the exempt reason
+  (rrg_weekly_pipeline.py:263-268); portfolio.html allowlisted
+  deterministically when the file exists (:303-304), non-dated like
+  report_index.md. Confirmed live in the AC2 dry-run output.
+- **Degrade path — VERIFIED in source.** `_refresh_portfolio_backtest`
+  (:526-546) warns + returns False on OSError/SubprocessError and on
+  non-zero engine exit — existing page ships; `_render_portfolio_page`
+  (:549-568) same semantics. Hook gated on portfolio artifacts
+  existing (:626-628) — legacy no-portfolio path untouched. Dry-run
+  early-returns at :612 before the hook call at :628 — never spawns
+  the engine. Bootstrap render (:643-646) covers the gitignored-page
+  fresh-checkout case. Degrade tests exist and pass
+  (test_rebuild_failure_warns_and_ships_existing,
+  test_renderer_failure_ships_existing_page,
+  test_no_portfolio_artifacts_skips_hook,
+  test_rebuild_runs_before_report_render).
+- **F2 fix — VERIFIED.** `SEED_01_YAML` frozen literal at
+  rrg_portfolio_calibrate.py:109; `load_seed_rules()` (:181-186)
+  parses it; `_eval_rules(seed_rules, ctx)` at :761/:764 — the seed
+  row is scored on the frozen T1 yaml, NOT the current rules.yaml.
+  Regenerated calibration.md seed rows: train -0.27/-5.3%, validate
+  -3.08/-9.9%, **full -1.24 Sharpe / -17.8% cum / -25.2% maxDD** —
+  matches C's independent -17.82%/-1.24/-25.25% and is materially
+  different from chosen cal-1.0 (0.68 / +0.9% / -10.4%). F1 selection-
+  bias disclosure bullet present (calibration.md:14).
+- **Stale test — VERIFIED fixed.** test_rrg_portfolio.py:115-116 now
+  asserts version=="cal-1.0" + calibrated_through=="2026-11-27".
+  Regressions re-run on my box: test_rrg_portfolio 28/28 +
+  test_rrg_portfolio_calibrate 13/13 = **41/41 pass**.
+- **Scope — CLEAN.** `git show 8769488 --stat` delta = exactly the 10
+  declared output_files (docs/rra/portfolio.html correctly absent —
+  `git check-ignore` confirms `.gitignore:24 docs/rra/*.html`,
+  matching the generated-artifact convention) + 3 blackboard files.
+  NO src/ edits.
+
+**Advisories (non-blocking, concur with C):** A1 cosmetic — page
+renders `calibrated_through` as literal `None` against the null JSON
+field (first live --rebuild writes a real ISO date); A2 informational
+— committed report_index.md gains the portfolio link on next
+regeneration (generated artifact outside T3 output_files).
+
+Status: PASS — final gate satisfied; RRG-PORT-T3 stands done.
+Next: RRG-PORT-T4 (overlay backfill) or next task per orchestrator.
+
+## RRG-PORT-T3 — Challenger C review: APPROVED (2026-11-30)
+
+**CHALLENGER-C verdict: APPROVED** (HEAD 50a98c5; impl 8769488). Trusted
+nothing — re-ran all 4 ACs verbatim on my own run, hand-parsed the
+generated portfolio.html, independently exercised the overlay degrade
+matrix, re-derived the mirror-sync deletion rules from source, and
+re-verified the F2 seed baseline against my T2 independent calc.
+
+- **AC1 PASS**: `python scripts/rrg_portfolio_html.py` exit 0 →
+  `docs/rra/portfolio.html` 19,416 bytes, stderr NOTE
+  "portfolio_overlay.yaml absent — Net-call overlay series omitted".
+- **AC2 PASS**: `python scripts/rrg_weekly_pipeline.py --publish
+  --dry-run` exit 0 → publish gate 32 publishable / 2 skipped
+  (portfolio.md skipped "internal methodology doc — exempt from the
+  marker gate; ships as portfolio.html, not .md"; portfolio_calibration
+  .md skipped on missing markers). Dry-run announces the compute hook
+  ("would run rrg_portfolio.py --rebuild ... then render portfolio.html
+  via rrg_portfolio_html.py") AND lists `[dry-run] would ship
+  report/portfolio.html` in the publish set.
+- **AC3 PASS**: `pytest tests/test_rrg_portfolio_page.py
+  tests/test_rrg_weekly_pipeline.py -x -q` → **103 passed** (19 page +
+  84 pipeline) in 2.16s.
+- **AC4 PASS**: `check_loops --src-dir src` → "No unjustified loops
+  found. (17 files checked)", exit 0.
+- **Regressions**: `test_rrg_portfolio.py` 28/28 + `test_rrg_portfolio_
+  calibrate.py` 13/13 = 41/41 in 2.59s. Stale assertion now expects
+  `version == "cal-1.0"` / `calibrated_through == "2026-11-27"` (line
+  113-114) — matches the T2-rewritten rules.yaml.
+
+**Probe angles (all PASS):**
+1. **plan_publish classification — CORRECT.** `portfolio.html` is
+   allowlisted deterministically when `(src_dir/"portfolio.html")
+   .exists()` (line 304, non-dated like report_index.md);
+   `portfolio.md` is explicitly appended to `skip` (line 263) with
+   reason "internal methodology doc — exempt from the marker gate;
+   ships as portfolio.html, not .md" — never enters `publish`. No
+   path for a stale page to ship silently: the compute hook
+   (`_refresh_portfolio_backtest`) runs BEFORE the render step and
+   refreshes JSON+page on success; only on hook/render FAILURE does
+   the existing page ship, and that path emits a stderr WARNING
+   ("WARNING: rrg_portfolio.py --rebuild failed ... — shipping
+   existing portfolio.html"). Stale-ship is warned, not silent.
+2. **Degrade path — VERIFIED via tests + trace.**
+   `test_rebuild_failure_warns_and_ships_existing` (monkeypatches
+   `_run` to return rc=1 for `--rebuild`) → publish rc 0,
+   "portfolio.html" in copied set, WARNING on stderr, hook ran.
+   `test_renderer_failure_ships_existing_page` (page-render rc=1) →
+   stale "<html>stale page</html>" ships unchanged + WARNING.
+   `test_no_portfolio_artifacts_skips_hook` (no portfolio.html, no
+   JSON) → no `_is_rebuild` subprocess spawned — legacy no-portfolio
+   publish path is byte-identical. `test_rebuild_runs_before_report_
+   render` asserts order == ["rebuild","report-render","page-render"]
+   (compute hook strictly before any render). Dry-run returns 0
+   BEFORE the hook call (line 595 dry-run early-return precedes line
+   627 hook) — dry-run never spawns the engine. Correct.
+3. **Mirror-sync interplay — VERIFIED.** Deletion rules (lines 720-729):
+   for each remote `*.html`, keep iff (a) name in publish_set OR
+   (b) `name[:-5]+".md"` in `local_md` (same-stem local .md protects
+   remote .html). Else delete; non-dated → "remote-only" category →
+   deleted immediately (not held). So remote `portfolio.html` is
+   deleted iff (absent from publish_set AND no local `portfolio.md`).
+   `test_portfolio_md_never_ships_but_protects_remote` confirms: with
+   local portfolio.md present + local portfolio.html ABSENT, remote
+   portfolio.html AND remote portfolio.md both protected (parity
+   fires). `test_remote_portfolio_md_superseded_by_shipped_html`
+   confirms: when portfolio.html ships, remote portfolio.md is
+   deleted as superseded (the .md→.html migration rule). Parity
+   protection actually fires — confirmed by test, not just trace.
+4. **Page correctness — VERIFIED by independent parse.** SVG series =
+   2 polylines: "RRA-130/30 (net)", "SPY 100%" (overlay absent —
+   correct). Stats rows = 3: "RRA-130/30 (net — headline)",
+   "RRA-130/30 (gross)", "SPY 100%" (gross carried as a stats row, the
+   "gross toggle" per design — NOT a 4th chart line). Positions table
+   = 29 rows (dates 2026-05-15 → 2026-11-27) — matches JSON
+   `len(weeks)==29`. Report links = 29, all absolute
+   `https://vialliw.github.io/Relative-Rotation-Analysis-Dashboard/
+   report/Relative_Rotation_Dashboard_ETFs_{date}_analysis_report.html`
+   — correct stems, only emitted when local report .md exists.
+   `rules_version` = `seed-0.1` (matches committed JSON, NOT silently
+   claiming cal-1.0 — honest stale-JSON labeling confirmed).
+   `calibrated_through` = `None` (JSON has null; page renders Python
+   `str(None)` — cosmetic, honest). Spot-checks vs JSON:
+   net cum -21.9% (JSON -0.2187), Sharpe -3.09 (JSON -3.094), maxDD
+   -25.2% (JSON -0.2522), week0 ret_net 1.57% (JSON 0.015662), week0
+   nav_net 99,904 (JSON 99903.5) — all consistent to displayed
+   precision.
+5. **Overlay degrade — VERIFIED by direct call.** `load_overlay`:
+   absent → (None, "portfolio_overlay.yaml absent — ..."); malformed
+   YAML → (None, "portfolio_overlay.yaml malformed (...) — ...");
+   stanza-only (no nav/ret) → (None, "carries stanzas but no nav/ret
+   series (T4 backfill pending) — overlay omitted"); nav series →
+   ({date:nav}, None); ret series → compounded ({date: 101.0, 98.98},
+   "overlay series compounded from per-week 'ret' fields"). None
+   raise; `main()` returns 0 in all cases. Page omits the overlay
+   polyline when series is None.
+6. **SKILL/index edits — VERIFIED.** `summarize_rra.py --index
+   docs/rra/report_index.md` → 7,311 bytes, 29 rows, portfolio link
+   line present ("Portfolio tracker: [portfolio.html](.../portfolio.
+   html) — weekly-rebalanced 130/30 RRG rules book, net of IBKR
+   costs.") between the header and the table; all 29 dated rows
+   intact. SKILL.md overlay stanza contract (lines 246-282) matches
+   design distillation rules: long-only weights ≤1.0, `park: SGOV`
+   only on explicit cash call, append-only one stanza per report
+   date, `nav`/`ret` written by T4 backfill (not enrichment agent).
+   Note: committed `docs/rra/report_index.md` does NOT yet carry the
+   portfolio link (regenerated on next pipeline run; report_index.md
+   is a generated artifact outside T3 output_files — expected, not a
+   defect).
+7. **F1/F2 fixes — VERIFIED.** F1: calibration.md adds explicit
+   "Selection-bias disclosure (breadth post-check)" bullet — "br=1
+   variants are scored ONLY on the top-50 train leaders — conditioning
+   on already-good params biases the chosen set toward breadth-on."
+   F2: `rrg_portfolio_calibrate.py` embeds frozen `SEED_01_YAML`
+   (verbatim T1 seed-0.1 rules, lines 102-189), `load_seed_rules()`
+   parses it, `main()` calls `_eval_rules(seed_rules, ctx)` (NOT
+   `base_rules`) for the seed row. Regenerated calibration.md seed row
+   now shows REAL seed stats: train -0.27/-5.3%, validate -3.08/-9.9%,
+   **full -1.24 Sharpe / -17.8% cum / -25.2% maxDD** — matches my T2
+   independent calc (-17.82% / -1.24 / -25.25%) to displayed
+   precision, and is now MATERIALLY DIFFERENT from the chosen cal-1.0
+   row (+0.9%/0.68/-10.4%). The seed-vs-calibrated contrast is no
+   longer meaningless. `portfolio_rules.yaml` regenerated
+   byte-identical (cal-1.0 unchanged).
+8. **Regression — VERIFIED.** Stale test fixed: `test_seed_rules_yaml
+   _loads_and_validates` now asserts `version == "cal-1.0"` +
+   `calibrated_through == "2026-11-27"` (was: `seed-0.1`). 28/28 pass.
+   Calibrate 13/13 pass. No other engine-test fallout.
+9. **Scope — CLEAN.** `git show 8769488 --stat` delta = 10 declared
+   output_files (rrg_portfolio_html.py NEW, rrg_weekly_pipeline.py,
+   summarize_rra.py, SKILL.md, portfolio_calibration.md,
+   rrg_portfolio_calibrate.py, test_rrg_portfolio.py,
+   test_rrg_portfolio_page.py NEW, test_rrg_weekly_pipeline.py) + 3
+   blackboard files (EVENTS.log, TASKS.json, locks/RRG-PORT-T3.lock).
+   NO src/ edits. `docs/rra/portfolio.html` is gitignored (`.gitignore`
+   line 24 `docs/rra/*.html`) — page exists on disk (19,416 bytes) but
+   not in git, matching the report-`.html` convention.
+   `portfolio_backtest.json` NOT in commit (out of T3 scope; still T1
+   seed-0.1 rebuild) — page honestly labels `rules_version seed-0.1`
+   until first live `--rebuild`.
+
+**NON-BLOCKING advisories (cosmetic, no action required):**
+- **A1 (cosmetic):** page renders `calibrated_through` as literal
+  `None` when the JSON field is null (seed-0.1 JSON has
+  `calibrated_through: null`). Honest but slightly ugly; first live
+  `--rebuild` writes a real ISO date. Not worth a follow-up.
+- **A2 (informational):** committed `docs/rra/report_index.md` lacks
+  the new portfolio link until the next pipeline run regenerates it
+  (report_index.md is a generated artifact outside T3 output_files).
+  Expected behavior — the link appears on the next publish.
+
+Verdict: APPROVED. Would deploy: YES. Next: Critic D final acceptance.
 
 ## RRG-PORT-T3 — Executor B implementation: DONE (2026-11-30)
 
