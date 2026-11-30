@@ -4473,3 +4473,22 @@ REV-si_hraw_review-g2. Awaiting user direction.
   to the shipped list-of-stanzas schema (superseded the pre-T3 mapping
   draft). Commit be6a60b; verify ALL PASS; done 6a0c9c5.
 - Next: T5 (remote index link) ready — only remaining task in the cycle.
+
+## RRG-PORT-T5 done (2026-11-30, executor B — remote repo)
+
+- Remote repo `vialliw/Relative-Rotation-Analysis-Dashboard` edited via
+  transient clone `.tmp/rrg-dash`; commit `a811275`
+  (devin-ai-integration[bot]) pushed to main — minimal diff, 2 files / +5
+  lines, no unrelated changes.
+- `action_update_index.py`: added a `**Portfolio:**` link line to the
+  REPORT_INDEX.md header template (PAGES_BASE URL pattern, same as table
+  rows). The push triggered `auto_index.yaml`, which committed `200c908`
+  — remote REPORT_INDEX.md line 9 now links `report/portfolio.html`
+  (verified live via `gh api` on origin/main).
+- `README.md`: one-line mention appended to the weekly-reports intro
+  paragraph — `[`report/portfolio.html`](report/portfolio.html)` relative
+  link, matching existing entry style.
+- AC verified end-to-end on the live remote (not just locally):
+  REPORT_INDEX.md links the page post-auto_index run; README mentions it.
+- RRG-PORT cycle complete: T1-T5 all done. Critic D final acceptance
+  still pending for T5.
