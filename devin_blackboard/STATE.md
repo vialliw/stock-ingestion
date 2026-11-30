@@ -4492,3 +4492,50 @@ REV-si_hraw_review-g2. Awaiting user direction.
   REPORT_INDEX.md links the page post-auto_index run; README mentions it.
 - RRG-PORT cycle complete: T1-T5 all done. Critic D final acceptance
   still pending for T5.
+
+## RRG-PORT cycle COMPLETE (2026-11-30, critic D final acceptance)
+
+All five tasks verified done with concrete evidence. TASKS.json: T1-T5
+status=done (T5 is the final task; 139/139 board-wide). Critic ran
+independent verification on T5 — trusted neither B's report nor C's
+review; fresh `git fetch` of origin/main in `.tmp/rrg-dash`.
+
+- **T1 — backtest engine** (B): `scripts/rrg_portfolio.py` replays each
+  report's Net call into a weekly-rebalanced 130/30 portfolio; metrics
+  replicate report JSONs; rebuild writes `portfolio_backtest.json` +
+  `portfolio.md`; 5/5 ACs pass.
+- **T2 — rule calibration** (B): `scripts/rrg_portfolio_calibrate.py`
+  exhaustive grid (768 combos) on 35-week train window; chose
+  consistency-only ranking + LAGGING-breadth term; `portfolio_rules.yaml`
+  -> `version: cal-1.0`, `calibrated_through: 2026-11-27`. KNOWN RESULT:
+  train->validate collapse (Sharpe 1.74 -> -3.02) honestly documented in
+  `docs/rra/portfolio_calibration.md`; full window +0.9% vs SPY +7.4%.
+- **T3 — portfolio page + publish plumbing** (B, C-approved, D-verified):
+  `scripts/rrg_portfolio_html.py` renders inline-SVG page;
+  `rrg_weekly_pipeline.py` allowlists portfolio.html + rebuild hook;
+  index links added; 4/4 ACs pass.
+- **T4 — overlay backfill** (orchestrator, data task):
+  `docs/rra/portfolio_overlay.yaml` 29 stanzas matching the 29 dated
+  reports (weights <=1.0, SGOV only on 3 explicit cash calls); realized
+  nav/ret series; backtest rebuilt cal-1.0 + regime_overrides (net
+  -8.69% / Sharpe -1.77); overlay curve renders in page.
+- **T5 — remote index link** (B, C-approved, D final-accepted):
+  remote `vialliw/Relative-Rotation-Analysis-Dashboard` commit a811275
+  (bot; action_update_index.py + README.md, +5 lines); auto_index
+  workflow regenerated REPORT_INDEX.md as 200c908 — line 9 now links
+  `report/portfolio.html`; README weekly-reports section mentions the
+  companion page. Link provenance confirmed workflow-generated, not
+  manual. check_loops exit 0.
+
+Forward-looking notes (known, non-blocking):
+
+- `report/portfolio.html` does not yet exist on the remote — the new
+  REPORT_INDEX.md and README links 404 until the next weekly pipeline
+  sync publishes the page (T3 plumbing ships it).
+- Committed `docs/rra/portfolio_backtest.json` reflects cal-1.0 +
+  regime_overrides after T4 rebuild; page was re-rendered accordingly.
+  (Earlier T3 caveat about seed-0.1 label was resolved by the T4 rebuild.)
+- `portfolio_overlay.yaml` auto-appends one stanza per weekly run per
+  the SKILL.md list-of-stanzas contract.
+- T2 calibration is fragile out-of-sample (documented, not hidden) —
+  revisit after more weekly observations accrue.
