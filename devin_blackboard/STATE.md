@@ -4457,3 +4457,19 @@ REV-si_hraw_review-g2. Awaiting user direction.
   `tests/test_rrg_portfolio.py::test_seed_rules_yaml_loads_and_validates`
   fails asserting `version == "seed-0.1"` — the spec-required version
   bump makes the assert stale; update to `cal-*`/non-seed expectation.
+
+## RRG-PORT-T4 done (2026-11-29, orchestrator direct — data task)
+- Wrote `docs/rra/portfolio_overlay.yaml`: 29 stanzas distilled from each
+  dated report's Net call per the locked SKILL.md list-of-stanzas contract
+  (NAV-fraction weights sum<=1.0, residual SPY; `park: SGOV` only on the
+  3 explicit cash calls 11-13/11-20/11-27).
+- Backfilled realized `nav`/`ret` equity series from `weekly_close`
+  (nav ends ~96.2 vs SPY ~99 — honest lag, mostly the May-Jun commodity
+  unwind + Sep defensive rotation).
+- `regime_overrides` set in `portfolio_rules.yaml` for the 3 SGOV weeks;
+  backtest rebuilt -> cal-1.0 + overrides (net -8.69% / Sharpe -1.77);
+  page re-rendered, overlay curve confirmed in portfolio.html.
+- `scripts/check_overlay.py` added as the AC1 validator; T4-AC1 updated
+  to the shipped list-of-stanzas schema (superseded the pre-T3 mapping
+  draft). Commit be6a60b; verify ALL PASS; done 6a0c9c5.
+- Next: T5 (remote index link) ready — only remaining task in the cycle.

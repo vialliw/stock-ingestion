@@ -5740,7 +5740,7 @@
   {
     "id": "RRG-PORT-T5",
     "title": "RRA-PORT remote index link (optional, remote repo): add portfolio.html link to remote action_update_index.py output + README weekly-reports section",
-    "status": "todo",
+    "status": "done",
     "depends_on": [
       "RRG-PORT-T3"
     ],
