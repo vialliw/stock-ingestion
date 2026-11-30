@@ -5715,7 +5715,7 @@
   {
     "id": "RRG-PORT-T4",
     "title": "RRA-PORT overlay backfill: distill the 29 dated reports' **Net call:** lines into docs/rra/portfolio_overlay.yaml stanzas per the design distillation contract (complete target weights + cash_pct + note; ticker names verbatim)",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [],
     "role": "executor",
     "assigned_to": "orchestrator",

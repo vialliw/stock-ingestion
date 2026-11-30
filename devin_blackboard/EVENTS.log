@@ -7634,3 +7634,16 @@ Evidence map:
 [2026-11-30T00:38:28.166257+00:00] [critic] RRG-PORT-T3 final verification: PASS. Trusted nothing — re-ran all 4 ACs verbatim on own run + canonical poll_tasks --verify (all 4 passed, exit 0): AC1 renderer exit 0 (page 19,416 bytes, NOTE flag for absent overlay); AC2 publish dry-run exit 0 (32 publishable/2 skipped, portfolio.md exempt-skip reason, portfolio.html in ship set, compute hook announced); AC3 103 passed (19 page + 84 pipeline) in 1.86s; AC4 check_loops src exit 0 (17 files). Spot-checks all VERIFIED: page-vs-JSON numbers (net -21.9%/-3.09/-25.2%, gross -18.5%/-2.79/-22.2%, SPY -1.0%/-11.4%, NAV 99,904, 2 polylines, 29 report links, honest seed-0.1 label); plan_publish in source (portfolio.md skip :263-268, portfolio.html allowlist :303-304); degrade path in source (rebuild+renderer WARN/ship-existing :526-568, hook gated on artifacts :626-628, dry-run early-return :612 before hook :628, bootstrap :643-646); F2 fix (frozen SEED_01_YAML :109 scored via _eval_rules(seed_rules) :761/:764; seed row full -1.24/-17.8%/-25.2% matches C independent -17.82%/-1.24, materially differs from cal-1.0 0.68/+0.9%/-10.4%); F1 disclosure bullet present; stale test fixed (cal-1.0/2026-11-27). Regressions 41/41 (28+13). Scope: git show 8769488 = 10 output_files + 3 blackboard, no src/ edits, portfolio.html gitignored (gitignore:24 confirmed via check-ignore). Non-blocking advisories A1/A2 concur with C. Verdict PASS — RRG-PORT-T3 stands done.
 
 [2026-11-30T00:40:15.588063+00:00] [orchestrator] claimed RRG-PORT-T4
+[2026-11-30T00:41:51.200186+00:00] [orchestrator] completed RRG-PORT-T4 -> check_overlay.py PASS: 29 stanzas, dates match reports, all tickers in universe, weights sum<=1.0, nav/ret series complete; overlay curve renders in portfolio.html; backtest rebuilt to cal-1.0 + regime_overrides (be6a60b)
+Evidence map:
+[
+  {
+    "id": "RRG-PORT-T4-AC1",
+    "check": "YAML parses to a list of 29 stanzas; stanza dates == the 29 dated reports; every weights key is a ticker named in that week's report; weights in (0,1] NAV fractions summing <=1.0; park absent or SGOV; nav present from stanza 1 onward with ret on stanzas 2+",
+    "command": "python scripts/check_overlay.py",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "29 stanzas OK \u2014 dates match, weights sum <=1.0, all tickers in report universe, nav/ret series complete\n"
+  }
+]
