@@ -1,6 +1,250 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-29 (critic D: RRG-PORT-T1 final verification PASS — all 5 ACs re-verified verbatim, scope clean; task stands done)
+Last Updated: 2026-11-30 (critic D: RRG-PORT-T2 final verification PASS — all 5 ACs re-run verbatim on own run incl. ~3-min calibrator end-to-end; chosen-params identity, F2 root cause, cal-1.0 consumption by engine, and T3 stale-test scope all independently confirmed; task stands done)
 Current Branch: main
+
+## RRG-PORT-T2 — Critic D final verification: PASS (2026-11-30)
+
+**CRITIC-D verdict: PASS** (HEAD 164f273; impl ddffbf1). Trusted nothing —
+re-ran every acceptance_criteria command verbatim from repo root on my own
+run (incl. the full ~3-min AC1 calibrator end-to-end), hand-checked the
+chosen-params identity rules.yaml ↔ calibration.md, independently
+reproduced the F2 labeling defect and its root cause, and ran the engine
+`--rebuild --dry-run` to confirm it genuinely consumes cal-1.0.
+
+- **AC1 PASS**: `python scripts/rrg_portfolio_calibrate.py` exit **0**
+  (~3 min; artifacts rewritten at 00:19:22 — writes are the last step).
+  Reproduced committed `portfolio_rules.yaml` **byte-identical** (zero
+  git diff) and `portfolio_calibration.md` identical modulo the
+  `Generated:` timestamp line only — deterministic regeneration
+  confirmed on my own run, matching B's and C's claims.
+- **AC2 PASS**: yaml assert exit 0 → `ok`. version `cal-1.0`,
+  calibrated_through `2026-11-27`, params block present.
+- **AC3 PASS**: exit 0 → `7234 bytes`, contains train/validat/Sharpe.
+- **AC4 PASS**: `pytest tests/test_rrg_portfolio_calibrate.py -x -q`
+  → **13 passed** in 2.54s.
+- **AC5 PASS**: `check_loops --src-dir src` → "No unjustified loops
+  found. (17 files checked)", exit 0.
+
+**Independent spot-checks (beyond re-running ACs):**
+- **Chosen-params identity — VERIFIED.** calibration.md line 52 chosen =
+  `momL=1 momS=0 hd=report d=0.0 w=(0,1) dlt=0 N=1 M=1 sma=20 br=1`;
+  rules.yaml maps 1:1 (long_momentum_cross_ge100:true, short_mom:false,
+  heading allows [NE,SE]/[SW] = HEADING_MODES["report"], min_cross_depth
+  0.0, w_velocity 0.0/w_consistency 1.0, hysteresis_delta 0.0,
+  rank_decay_weeks_n 1, squeeze_weeks_m 1, bearish_sma_weeks 20,
+  breadth_enabled:true + threshold 0.55). No drift.
+- **Train/validate numbers — VERIFIED.** Split table: train Sharpe 1.74
+  cum 8.0%, validate -3.02 cum -5.1% (gap +4.76 disclosed), full 0.68
+  cum 0.9% vs SPY — overfit honestly documented (fragility notes).
+- **F2 labeling defect — INDEPENDENTLY CONFIRMED.** calibration.md lines
+  97-99 "seed-0.1" rows are byte-for-byte identical to the chosen rows
+  (94-96) on every column — impossible for the real seed-0.1. Root cause
+  confirmed in code: `base_rules = rp.load_rules(args.rules)` (line 594)
+  loads the CURRENT rules.yaml (post-T2 = cal-1.0), lines 651-654
+  re-score base_rules as the "seed" baseline, line 439 prints the
+  hard-coded label `seed-0.1`. So the row is cal-1.0 stats mislabeled —
+  the seed-vs-calibrated contrast in the published doc is meaningless.
+  Agree with C: non-blocking (ACs don't require a correct seed baseline;
+  chosen-set stats are correct) but must be fixed in T3 scope
+  (calibration.md + calibrate.py are both in T3's output_files).
+- **Engine consumes cal-1.0 — VERIFIED.** `rrg_portfolio.py --rebuild
+  --dry-run` on current rules.yaml → 29 wks / 28 intervals, net cum
+  **-8.69%**, Sharpe **-1.77**, maxDD -10.39%, cost drag $2,738 —
+  materially different from seed-0.1's -21.87%/-3.09; matches C's
+  figure exactly. No files written (dry-run).
+- **Stale test — CONFIRMED sole engine-test failure.** `pytest
+  tests/test_rrg_portfolio.py -q` → 1 failed, 27 passed; sole failure
+  `test_seed_rules_yaml_loads_and_validates` asserting
+  version=="seed-0.1" (gets cal-1.0). `tests/test_rrg_portfolio.py` is
+  in T3 output_files and T3's note owns the fix — NOT counted against
+  T2 per documented cross-task cleanup.
+- **D1 closed.** `rrg_portfolio.py` ~:158,:181 both carry
+  `# justified:` annotations on the per-item validation loops.
+- **Grid exhaustiveness — VERIFIED.** GRID = 9 axes, 8×2-valued +
+  rank_weights×3 = 768 combos; +50 breadth post-check variants = 818
+  scored (md line 13); breadth is the only off-grid axis and is
+  disclosed.
+- **Scope clean.** `git show ddffbf1 --stat` delta = exactly the 5
+  output_files (rrg_portfolio.py, rrg_portfolio_calibrate.py,
+  portfolio_rules.yaml, portfolio_calibration.md,
+  test_rrg_portfolio_calibrate.py) + blackboard (EVENTS.log, TASKS.json,
+  lock). No src/ edits. My verification left only the regenerated
+  calibration.md timestamp as a working-tree delta.
+
+**Carried advisories (non-blocking, queued for T3):** F1 breadth
+post-check selection-bias disclosure; F2 seed-baseline mislabel fix;
+F3 stale seed-version assertion. All in T3's output_files scope.
+
+Status: PASS — final gate satisfied; RRG-PORT-T2 stands done.
+Next: RRG-PORT-T3 (portfolio.html page + stale-test fix + F1/F2
+disclosure fixes).
+
+## RRG-PORT-T2 — Challenger C review: APPROVED (2026-11-30)
+
+**CHALLENGER-C verdict: APPROVED** (HEAD 164f273; impl ddffbf1). Trusted
+nothing — re-ran all 5 ACs verbatim, hand-traced the metric/bearish-flag/
+backtest code for lookahead leakage, independently verified the
+byte-identical default-path claim by restoring seed-0.1 rules + rebuilding
++ diffing the JSON, re-ran AC1 end-to-end (~3 min, reproduced committed
+artifacts modulo `Generated:` timestamp), and re-ran the stale-test
+fallout scan.
+
+- **AC1 PASS**: `python scripts/rrg_portfolio_calibrate.py` exit 0,
+  ~3 min on this box. Reproduced `portfolio_rules.yaml` byte-identical
+  to committed cal-1.0 and `portfolio_calibration.md` identical modulo
+  the `Generated:` ISO timestamp (line 3 only). 818 combos (768 grid +
+  50 breadth post-check variants) scored, train Sharpe 1.74, chosen
+  eff=6, validate -3.02, full +0.9% — all match B's claim.
+- **AC2 PASS**: `yaml.safe_load` → version `cal-1.0`,
+  calibrated_through `2026-11-27`, params block present. Schema
+  complete (all 11 params + 7 entries + 8 exits + 3 rank fields + 5
+  costs fields + 22 families + regime_overrides={}).
+- **AC3 PASS**: 7234 bytes, contains `train`/`validat`/`Sharpe`.
+- **AC4 PASS**: `pytest tests/test_rrg_portfolio_calibrate.py -x -q`
+  → 13/13 in 2.28s.
+- **AC5 PASS**: `check_loops --src-dir src` → 17 files, 0 violations.
+
+**Probe angles:**
+1. **Lookahead leakage — CLEAN.** (a) `compute_rrg` uses only
+   `rs.pct_change(14).rolling(3).mean()` — backward-looking only, no
+   future-index access. (b) `bearish_flags` SMA = `spy_close.rolling(w,
+   min_periods=w).mean()` then `reindex(eval_dates)` — flag at t uses
+   only closes ≤ t. (c) `lagging_share_series` uses `quadrant` frame at
+   t only. (d) `run_backtest` interval return t→t+1 uses `p0=df_pivot
+   .loc[t]`, `p1=df_pivot.loc[t2]` where t2 is the *next* eval date —
+   standard realized-return convention, not leakage (the t+1 close is
+   the realized outcome of the t decision, by design same-bar
+   Friday-close execution). (e) Calibrator train/validate split:
+   `train_dates = [d ≤ 2026-08-31]`, `val_dates = [d > 2026-08-31]`;
+   grid scored on `train_dates` only; validate is a pure holdout
+   re-scored post-selection. (f) Warm-up: `_WARMUP_DAYS=550` (~78 wks
+   pre Jan-02-2026 → ~Sep-2025 start) feeds the 14-period+3-smoothing
+   indicator; warm-up data is pre-eval-window by construction, not
+   leakage. (g) State (incumbents, decay/squeeze counters) carried
+   forward only — no future state peek. **No leakage found.**
+2. **Breadth post-check bias — REAL but disclosed.** B admits br=1 was
+   evaluated only on top-50 train leaders. Confirmed: `bcombos` is
+   built from `rows[:BREADTH_RECHECK_TOP]` (line 627) — breadth is
+   never scored on the 718 non-leader combos. The top-15 table shows
+   ALL 15 carry `br=1` and ALL were breadth post-check survivors (the
+   50 leader-variants are merged into `rows` via `rank_rows(rows+brows)`
+   and dominate the top because their train Sharpe is unchanged while
+   breadth flips extra weeks to SGOV — a free option on the train
+   window). This is conditioning-on-already-good-params: a non-breadth
+   combo with a slightly lower train Sharpe cannot compete even if its
+   validate Sharpe would have been better. The chosen set's validate
+   Sharpe (-3.02) being worse than several non-breadth top-15 entries
+   (e.g. row 5 unfiltered br=1: validate -1.68) is consistent with this
+   — though all top-15 are br=1 so the counterfactual is not directly
+   observable in the published table. **Non-blocking F1**: the
+   calibration.md should disclose this selection-bias explicitly (it
+   currently says "post-checked on top-50 train leaders" but does not
+   spell out that this biases the chosen set toward br=1). The
+   fragility notes already flag the +4.76 train→validate gap honestly.
+3. **Byte-identical claim — CONFIRMED.** Restored `docs/rra/
+   portfolio_rules.yaml` to seed-0.1 from `git show 93084d8`, ran
+   `python scripts/rrg_portfolio.py --rebuild`, diffed the resulting
+   `portfolio_backtest.json` against `git show 93084d8:docs/rra/
+   portfolio_backtest.json`: **equal modulo `generated_at`** (deep
+   diff over all keys/lists/scalars — zero diffs). The T2 hooks
+   (`feat_map`/`score_frames` caches, breadth OR-term gated by
+   `params.breadth_enabled`) are inert under seed-0.1 rules
+   (`breadth_enabled: false`); `compute_score_frames` is numerically
+   identical to `_score` (verified by `test_score_frames_match_score_
+   semantics`). Default-path output is genuinely unchanged.
+4. **Objective correctness — SOUND.** Sharpe = `r.mean()/r.std(ddof=1)
+   *sqrt(52)` (weekly net returns, sample std, annualized √52) —
+   standard. rf=0 (disclosed implicitly; design says "net Sharpe vs
+   SPY" and the excess-vs-SPY IR is reported separately as
+   `excess_sharpe_vs_spy`). SPY comparison is fair (same weekly_close
+   adjusted closes, same eval_dates, same nav_start). Tiebreak order
+   `(-sharpe, |maxDD|, turnover)` is sane — prefers higher Sharpe, then
+   shallower DD, then lower turnover. Parsimony tiebreak within
+   SHARPE_TIE_BAND=0.10 picks min eff then falls back to objective key.
+5. **Rules.yaml integrity — COMPLETE.** All engine-expected fields
+   present (verified by `rp.load_rules` accepting the rewritten file
+   and a full schema scan). Costs block preserved verbatim
+   (`commission_per_share: 0.005`, `min_commission: 1.0`,
+   `max_pct_of_trade: 0.01`, `slippage_bps: 5.0`,
+   `short_borrow_bps_annual: 50.0`, `model: ibkr_pro_fixed`). 22
+   families carried forward. `regime_overrides: {}` preserved (T4 hook
+   intact). Engine `--rebuild` with cal-1.0 produces a DIFFERENT, more
+   conservative book than seed-0.1 on the report window (net cum
+   -8.69% Sharpe -1.77 vs seed -21.87% Sharpe -3.09) — the live rebuild
+   genuinely consumes cal-1.0. Seed-fallback works (verified by
+   restoring seed-0.1 and rebuilding byte-identical to T1).
+6. **Grid coverage — EXHAUSTIVE as claimed.** 768 = 2·2·2·2·3·2·2·2·2
+   = product of all 9 listed axes (long_mom, short_mom, heading_mode,
+   min_cross_depth, rank_weights, hysteresis_delta, rank_decay_weeks_n,
+   squeeze_weeks_m, bearish_sma_weeks). `test_grid_enumeration_
+   exhaustive_and_deterministic` asserts the count and axis coverage.
+   Breadth is the only off-grid axis (post-check on top-50) —
+   disclosed in the docstring and the calibration.md "off-grid" row.
+   No silently-fixed axis.
+7. **Reproducibility — CONFIRMED.** AC1 re-run reproduced committed
+   `portfolio_rules.yaml` byte-identical and `portfolio_calibration.md`
+   identical modulo the `Generated:` timestamp. `itertools.product`
+   gives deterministic combo order; `pool.imap` preserves order
+   (verified by `test_run_grid_sequential_matches_scoring` for the
+   sequential path; parallel path uses the same combos list). Each
+   combo's eval is a pure function of (combo, cached ctx) — no RNG.
+8. **Stale test — CONFIRMED exactly as B reported.** `pytest
+   tests/test_rrg_portfolio.py -q` → 1 failed, 27 passed. The single
+   failure is `test_seed_rules_yaml_loads_and_validates` asserting
+   `rules["version"] == "seed-0.1"` (now `cal-0.1`). `tests/test_rrg_
+   portfolio.py` is in T3's output_files (not T2's), and T3's note
+   explicitly says "Also fix stale assertion test_seed_rules_yaml_
+   loads_and_validates (expects seed-0.1) after T2 rewrote rules.yaml
+   to cal-1.0." No other engine-test fallout. Correctly scoped to T3.
+9. **Scope clean.** `git show ddffbf1 --stat` delta = exactly the 6
+   output_files (scripts/rrg_portfolio.py, scripts/rrg_portfolio_
+   calibrate.py, docs/rra/portfolio_rules.yaml, docs/rra/portfolio_
+   calibration.md, tests/test_rrg_portfolio_calibrate.py) + blackboard
+   (EVENTS.log, TASKS.json, locks/RRG-PORT-T2.lock). No src/ edits.
+
+**NON-BLOCKING findings (advisories for T3 / next touch):**
+- **F1 (methodology disclosure):** breadth post-check on top-50 train
+  leaders conditions on already-good params and biases the chosen set
+  toward br=1; the calibration.md should state this selection bias
+  explicitly (currently only the mechanic is described). The
+  fragility notes already flag the +4.76 train→validate gap honestly,
+  so the overfit framing is adequate. Does not invalidate the ACs
+  (design Q3 explicitly allows breadth as a default-off trainable
+  option, and the chosen set is honestly reported).
+- **F2 (labeling defect — seed baseline is mislabeled):** the
+  calibration.md "Split performance" table labels the seed baseline
+  row `seed-0.1` and reports it with IDENTICAL stats to the chosen
+  `cal-1.0` set across all three windows (train 1.74/8.0%, validate
+  -3.02/-5.1%, full 0.68/0.9% — to the penny and the basis point).
+  This is impossible: I independently re-ran the engine on the actual
+  seed-0.1 rules (`git show 93084d8:docs/rra/portfolio_rules.yaml`)
+  over the full Jan-02-2026+ window and got net cum **-17.82%** Sharpe
+  **-1.24** maxDD -25.25% — materially different from the chosen
+  cal-1.0 set (net cum +0.88% Sharpe 0.68). Root cause: the
+  calibrator's `base_rules = rp.load_rules(args.rules)` loads the
+  CURRENT rules.yaml (which after T2 is cal-1.0, not seed-0.1), so
+  `seed_row` is computed on cal-1.0 params mislabeled as "seed-0.1".
+  The label is wrong and the comparison column is meaningless as a
+  seed-vs-calibrated contrast. **Fix for T3 (or a T2 follow-up):**
+  either (a) load the seed baseline from a frozen copy
+  (e.g. `git show 93084d8:docs/rra/portfolio_rules.yaml` piped into
+  `load_rules`), or (b) relabel the row `base (pre-T2 rules.yaml)` and
+  drop the "seed-0.1" string, or (c) hard-code a seed-0.1 rules dict
+  in the calibrator. Not blocking because the chosen-set stats
+  themselves are correct and the ACs do not require a correct seed
+  baseline — but the published calibration.md is misleading as-is.
+- **F3 (stale test, already in T3 scope):** `test_seed_rules_yaml_
+  loads_and_validates` fails asserting `version == "seed-0.1"`. T3's
+  output_files include `tests/test_rrg_portfolio.py` and T3's note
+  explicitly owns this fix. Confirmed no other engine-test fallout
+  (27/28 pass; the one failure is the version assertion only).
+- **A1 (cosmetic, carried from T1 D1):** the two per-item
+  input-validation loops in `scripts/rrg_portfolio.py:158,181` are now
+  annotated with `# justified:` (D1 closed). No further action.
+
+Verdict: APPROVED. Would deploy: YES (with F1/F2 disclosure fixes
+queued for T3 or a T2 follow-up — neither blocks the ACs). Next:
+Critic D final acceptance.
 
 ## RRG-PORT-T1 — Critic D final verification: PASS (2026-11-29)
 

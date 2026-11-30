@@ -1,6 +1,6 @@
 # RRA-PORT Rule Calibration — `portfolio_calibration.md`
 
-Generated: 2026-11-30T00:07:44 · rules version `cal-1.0` · calibrated_through `2026-11-27`
+Generated: 2026-11-30T00:19:22 · rules version `cal-1.0` · calibrated_through `2026-11-27`
 
 Internal doc. Engine: `scripts/rrg_portfolio.py` — the sweep reuses its exact metric/rules/cost/backtest machinery via the calibration hooks (no duplicated backtest code).
 
