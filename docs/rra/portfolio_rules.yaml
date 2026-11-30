@@ -1,90 +1,133 @@
 # =============================================================================
 # RRA-PORT rule book — docs/enhancements/rrg_portfolio_design.md v2.2
 # =============================================================================
-# SEED parameter set (uncalibrated design defaults).  The RRG-PORT-T2
-# calibrator overwrites this file with fitted params + a bumped `version`
-# + `calibrated_through`; downstream consumers key off `version`.
-version: seed-0.1
-calibrated_through: null          # ISO date of last calibration fit (T2 fills)
-nav_start: 100000.0               # $100k NAV convention (clean share counts)
-
+# CALIBRATED parameter set (RRG-PORT-T2 exhaustive grid, train
+# 2026-01-02..2026-08-31, validate Sep-Nov 2026).
+# Grid search details + split performance: portfolio_calibration.md.
+# Downstream consumers key off `version`.
+version: cal-1.0
+calibrated_through: '2026-11-27'
+nav_start: 100000.0
 params:
-  # ---- seats / sizing (proceeds-funded: long gross = 100% + short gross) ----
   long_seats: 10
   short_seats: 5
-  long_seat_base: 0.10            # each filled long seat = 10% + boost*#shorts
-  long_seat_per_short: 0.006      # 0.6% of NAV per filled short seat
-  short_seat_pct: 0.06            # each short seat = 6% of NAV
-
-  # ---- park / bearish-regime flag ----
-  bearish_sma_weeks: 30           # bearish = SPY close < SMA_w(SPY)
-  breadth_enabled: false          # LAGGING-breadth term OFF (trainable option)
-  breadth_lagging_threshold: 0.55 # share of universe LAGGING to flip flag
-
-  # ---- entries ----
+  long_seat_base: 0.1
+  long_seat_per_short: 0.006
+  short_seat_pct: 0.06
+  bearish_sma_weeks: 20
+  breadth_enabled: true
+  breadth_lagging_threshold: 0.55
   entries:
-    long_ratio_cross_ge100: true    # rs_ratio crosses >= 100 this week
-    long_momentum_cross_ge100: false # alt: mom cross >=100 while ratio >=100
-    short_ratio_cross_lt100: true   # rs_ratio crosses < 100 from above
-    short_momentum_cross_lt100: false # alt: mom cross <100 while ratio <100
-    long_heading_allow: [NE, SE]    # confirm filter: reject SW (↙)
-    short_heading_allow: [SW]       # confirm filter: continuation = ↙
-    min_cross_depth: 0.0            # deadband on the crossed axis (reports use 1.0)
-
-  # ---- exits ----
+    long_ratio_cross_ge100: true
+    long_momentum_cross_ge100: true
+    short_ratio_cross_lt100: true
+    short_momentum_cross_lt100: false
+    long_heading_allow:
+    - NE
+    - SE
+    short_heading_allow:
+    - SW
+    min_cross_depth: 0.0
   exits:
-    long_ratio_below100: true       # thesis exit
-    long_exit_heading: SW           # immediate exit on ↙
-    short_ratio_ge100: true         # crossed axis recovers
-    short_squeeze_heading: NE       # ↗ = squeeze -> cover
-    squeeze_weeks_m: 1              # consecutive NE weeks to trigger cover
-    rank_decay_weeks_n: 2           # consecutive weeks out of band -> exit
-    long_rank_band: 5               # long out of top-(10+5)
-    short_rank_band: 2              # short out of bottom-(5+2)
-
-  # ---- seat competition ----
+    long_ratio_below100: true
+    long_exit_heading: SW
+    short_ratio_ge100: true
+    short_squeeze_heading: NE
+    squeeze_weeks_m: 1
+    rank_decay_weeks_n: 1
+    long_rank_band: 5
+    short_rank_band: 2
   rank:
-    w_velocity: 1.0                 # score = w_v*velocity_1w + w_c*consistency
-    w_consistency: 0.0              # v1 candidate = velocity only
-    hysteresis_delta: 0.5           # challenger must outscore incumbent by δ
-
-# ---- cost model: IBKR Pro Fixed (as-of Nov 2026) ----
+    w_velocity: 0.0
+    w_consistency: 1.0
+    hysteresis_delta: 0.0
 costs:
   model: ibkr_pro_fixed
-  commission_per_share: 0.005     # USD/share, bundled (covers exch/clr/reg)
-  min_commission: 1.00            # USD per order
-  max_pct_of_trade: 0.01          # cap = 1% of trade value
-  slippage_bps: 5.0               # half-spread estimate per side (liquid ETFs)
-  short_borrow_bps_annual: 50.0   # GC liquid ETFs; HTB risk disclosed
-  # tiered alternative ($0.0035/sh min $0.35 + pass-throughs) parked, not modeled
-
-# ---- Net-call / manual regime overrides: date -> force SGOV park ----
-# (T4's overlay stanzas feed this; empty for the seed set.)
+  commission_per_share: 0.005
+  min_commission: 1.0
+  max_pct_of_trade: 0.01
+  slippage_bps: 5.0
+  short_borrow_bps_annual: 50.0
 regime_overrides: {}
-
-# ---- FAMILY map: curated near-duplicate exposures (sub-grouping of the
-# ---- analyze_rra THEME_MAP).  One name per family per book; a family may
-# ---- never sit on both sides of the book in the same week.
 families:
-  energy_broad:        [XLE, VDE, IEO]          # large-cap energy producers (XLE primary)
-  energy_ep_svcs:      [XOP, FCG, XES]          # E&P / nat-gas producers / oil services
-  broad_commodity:     [BCD, COMT, DBC, FTGC]   # diversified commodity baskets
-  ag_commodities:      [CANE, CORN, SOYB, WEAT] # softs/grains
-  precious_metals:     [GLD, SLV, GDX]          # bullion + gold miners
-  industrial_metals:   [COPX, DBB, SLX, XME]    # copper/base-metals miners + metal
-  strategic_metals:    [BATT, LIT, REMX]        # battery/lithium/strategic metals
-  clean_energy:        [ICLN, PBW, QCLN, SMOG, TAN]
-  broad_tech_growth:   [IWF, QQQ, XLK]          # mega-cap growth / Nasdaq-100 / tech
-  healthcare_broad:    [VHT, XLV]
-  biotech:             [IBB, XBI]
-  financials_broad:    [IYF, XLF]
-  banks_capital_mkts:  [IAI, KRE]
-  reits:               [IYR, SCHH]
-  industrials_infra:   [IFRA, XLI]
-  transports:          [IYT, XTN]
-  us_value_broad:      [IWD, VTV]
-  us_sm_mid_value:     [VOE, VBR]
-  us_dividend_quality: [SCHD, VIG]
-  us_small_growth:     [VBK, VOT]
-  hy_credit:           [HYG, JNK]
-  intl_developed:      [EFA, VGK, VXUS]
+  energy_broad:
+  - XLE
+  - VDE
+  - IEO
+  energy_ep_svcs:
+  - XOP
+  - FCG
+  - XES
+  broad_commodity:
+  - BCD
+  - COMT
+  - DBC
+  - FTGC
+  ag_commodities:
+  - CANE
+  - CORN
+  - SOYB
+  - WEAT
+  precious_metals:
+  - GLD
+  - SLV
+  - GDX
+  industrial_metals:
+  - COPX
+  - DBB
+  - SLX
+  - XME
+  strategic_metals:
+  - BATT
+  - LIT
+  - REMX
+  clean_energy:
+  - ICLN
+  - PBW
+  - QCLN
+  - SMOG
+  - TAN
+  broad_tech_growth:
+  - IWF
+  - QQQ
+  - XLK
+  healthcare_broad:
+  - VHT
+  - XLV
+  biotech:
+  - IBB
+  - XBI
+  financials_broad:
+  - IYF
+  - XLF
+  banks_capital_mkts:
+  - IAI
+  - KRE
+  reits:
+  - IYR
+  - SCHH
+  industrials_infra:
+  - IFRA
+  - XLI
+  transports:
+  - IYT
+  - XTN
+  us_value_broad:
+  - IWD
+  - VTV
+  us_sm_mid_value:
+  - VOE
+  - VBR
+  us_dividend_quality:
+  - SCHD
+  - VIG
+  us_small_growth:
+  - VBK
+  - VOT
+  hy_credit:
+  - HYG
+  - JNK
+  intl_developed:
+  - EFA
+  - VGK
+  - VXUS

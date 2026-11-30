@@ -5610,7 +5610,7 @@
   {
     "id": "RRG-PORT-T2",
     "title": "RRA-PORT calibration: scripts/rrg_portfolio_calibrate.py — exhaustive rule-space grid on computed RRG series Jan-2026+, train(Jan-Aug)/validate(Sep-Nov) split -> fitted portfolio_rules.yaml + portfolio_calibration.md",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-PORT-T1"
     ],

@@ -155,7 +155,7 @@ def load_rules(path: os.PathLike | str) -> dict:
     for name, members in fams.items():
         if not isinstance(members, list) or len(members) < 2:
             raise ValueError(f"family {name!r} needs >= 2 tickers")
-        for t in members:
+        for t in members:  # justified: per-item input-validation raise — vectorization cannot apply to config checks.
             if not _TICKER_RE.fullmatch(str(t)):
                 raise ValueError(f"bad ticker {t!r} in family {name!r}")
     return rules
@@ -178,7 +178,7 @@ def build_universe() -> list:
 
 
 def build_closes_sql(tickers: Sequence[str], start: str) -> str:
-    for t in tickers:
+    for t in tickers:  # justified: per-item input-validation raise — vectorization cannot apply to SQL IN-list sanitization.
         if not _TICKER_RE.fullmatch(t):
             raise ValueError(f"Invalid ticker symbol for SQL IN-list: {t!r}")
     in_list = ",".join(f"'{t}'" for t in tickers)
@@ -286,9 +286,25 @@ def build_features(frames: dict, t) -> pd.DataFrame:
     return feat.dropna(subset=["ratio", "momo"])
 
 
+def lagging_share_series(frames: dict) -> pd.Series:
+    """Share of the clean universe sitting in LAGGING per date —
+    the breadth term of the bearish-regime flag (trainable option,
+    default off per design Q3)."""
+    q = frames["quadrant"]
+    valid = q.notna().sum(axis=1).replace(0, np.nan)
+    return (q == "LAGGING").sum(axis=1) / valid
+
+
 def bearish_flags(spy_close: pd.Series, dates: Sequence, sma_w: int,
-                  overrides: Optional[dict] = None) -> pd.Series:
+                  overrides: Optional[dict] = None,
+                  lag_share: Optional[pd.Series] = None,
+                  breadth_threshold: Optional[float] = None) -> pd.Series:
     """Bearish-regime flag per eval date: SPY close < SMA_w(SPY).
+
+    Trainable breadth term (calibration hook): when ``lag_share`` and
+    ``breadth_threshold`` are supplied the flag ALSO trips when the
+    LAGGING-quadrant share of the universe is >= the threshold — OR
+    semantics, either signal parks in SGOV.
 
     ``overrides`` maps ISO-date strings -> bool (the Net-call SGOV/cash
     override stanzas; empty by default, populated by T4's overlay).
@@ -297,6 +313,9 @@ def bearish_flags(spy_close: pd.Series, dates: Sequence, sma_w: int,
     flag = pd.Series(False, index=pd.DatetimeIndex(dates))
     mech = spy_close.reindex(flag.index) < sma.reindex(flag.index)
     flag = flag | mech.fillna(False)
+    if lag_share is not None and breadth_threshold is not None:
+        breadth = lag_share.reindex(flag.index) >= breadth_threshold
+        flag = flag | breadth.fillna(False)
     if overrides:
         for d, v in overrides.items():
             flag[pd.Timestamp(d)] = bool(v)
@@ -326,6 +345,21 @@ def _score(feat_row, w_v: float, w_c: float, side: str) -> float:
         return -np.inf
     cons_col = "cons" if side == "long" else "lag_cons"
     return w_v * vel + w_c * feat_row[cons_col]
+
+
+def compute_score_frames(frames: dict, w_v: float,
+                         w_c: float) -> Dict[str, pd.DataFrame]:
+    """Vectorized rank-score frames — the frame-level twin of
+    ``_score`` (longs on consistency, shorts on the lag-consistency
+    mirror).  Non-finite velocity maps to -inf, matching ``_score``
+    exactly.  Calibration hook: a parameter sweep computes scores once
+    per combo instead of per-week ``DataFrame.apply``."""
+    vel = frames["velocity"]
+    long_s = w_v * vel + w_c * frames["consistency"]
+    short_s = w_v * vel + w_c * frames["lag_consistency"]
+    finite = np.isfinite(vel)
+    return {"long": long_s.where(finite, -np.inf),
+            "short": short_s.where(finite, -np.inf)}
 
 
 def _fill_seats(cands: list, k: int, delta: float, fam_of: dict,
@@ -378,12 +412,17 @@ def select_book(feat: pd.DataFrame, state: dict, params: dict,
     feat = feat.loc[[t for t in feat.index if t not in NO_SEAT]]
     rec = {"longs": [], "shorts": [], "exits": [], "flags": []}
 
-    score_l = feat.apply(lambda r: _score(r, rk["w_velocity"],
-                                          rk["w_consistency"], "long"),
-                         axis=1)
-    score_s = feat.apply(lambda r: _score(r, rk["w_velocity"],
-                                          rk["w_consistency"], "short"),
-                         axis=1)
+    if {"score_l", "score_s"} <= set(feat.columns):
+        # Calibration fast path: scores precomputed on the full metric
+        # frames via compute_score_frames (identical to _score).
+        score_l, score_s = feat["score_l"], feat["score_s"]
+    else:
+        score_l = feat.apply(lambda r: _score(r, rk["w_velocity"],
+                                              rk["w_consistency"], "long"),
+                             axis=1)
+        score_s = feat.apply(lambda r: _score(r, rk["w_velocity"],
+                                              rk["w_consistency"], "short"),
+                             axis=1)
 
     # Rank within each side's eligible pool (ratio>=100 longs /
     # ratio<100 shorts) for the rank-decay test.
@@ -604,7 +643,9 @@ def borrow_cost(short_notional: float, days: int, costs: dict) -> float:
 def run_backtest(df_pivot: pd.DataFrame, frames: dict,
                  eval_dates: Sequence, rules: dict,
                  nav_start: float = 100_000.0,
-                 raw_pivot: Optional[pd.DataFrame] = None) -> dict:
+                 raw_pivot: Optional[pd.DataFrame] = None,
+                 feat_map: Optional[dict] = None,
+                 score_frames: Optional[dict] = None) -> dict:
     """Walk-forward weekly rebalance over ``eval_dates``.
 
     Signal Friday-close execution: weights chosen at t earn the
@@ -612,12 +653,26 @@ def run_backtest(df_pivot: pd.DataFrame, frames: dict,
     rebalance trade notional, borrow accrues per interval on short
     notional.  Missing bars carry flat (ffill'd price, 0 interval
     return) and are flagged.
+
+    Calibration hooks (pure caches — results identical to the default
+    path): ``feat_map`` maps eval-date Timestamp -> prebuilt feature
+    frame (skips ``build_features``); ``score_frames`` supplies the
+    ``compute_score_frames`` output (skips per-week ``DataFrame.apply``
+    scoring).  The trainable breadth term engages when
+    ``params.breadth_enabled`` is true: the LAGGING-quadrant share of
+    the universe >= ``params.breadth_lagging_threshold`` also trips
+    the bearish flag (OR with the SMA term).
     """
     params, costs = rules["params"], rules["costs"]
     fam_of = family_map(rules)
     overrides = rules.get("regime_overrides") or {}
+    lag_share = (lagging_share_series(frames)
+                 if params.get("breadth_enabled") else None)
     flags_b = bearish_flags(df_pivot[BENCHMARK], eval_dates,
-                            params["bearish_sma_weeks"], overrides)
+                            params["bearish_sma_weeks"], overrides,
+                            lag_share=lag_share,
+                            breadth_threshold=params.get(
+                                "breadth_lagging_threshold", 0.55))
 
     # Raw (un-ffilled) presence mask for carry-flat flags; when not
     # supplied every held bar is treated as present.
@@ -632,7 +687,14 @@ def run_backtest(df_pivot: pd.DataFrame, frames: dict,
         t = pd.Timestamp(t)
         bearish = bool(flags_b.loc[t]) if t in flags_b.index else False
         park = "SGOV" if bearish else "SPY"
-        feat = build_features(frames, t)
+        feat = (feat_map[t] if feat_map is not None
+                else build_features(frames, t))
+        if score_frames is not None:
+            feat = feat.copy()
+            feat["score_l"] = (score_frames["long"].loc[t]
+                               .reindex(feat.index))
+            feat["score_s"] = (score_frames["short"].loc[t]
+                               .reindex(feat.index))
         state, rec = select_book(feat, state, params, fam_of)
         w_tgt = target_weights([x["ticker"] for x in rec["longs"]],
                                [x["ticker"] for x in rec["shorts"]],
@@ -970,8 +1032,8 @@ def emit_md(result: dict, rules: dict, eval_dates: Sequence,
         _stat_row("SPY 100%", st["spy_100"]),
         "",
         f"~{st['rra_130_30_net']['n_intervals']} weekly intervals — "
-        "illustrative; seed (uncalibrated) parameters until T2 "
-        "calibration lands.",
+        "illustrative; parameters per the rules file version above "
+        "(seed until T2 calibration, calibrated thereafter).",
         "",
         "## Weekly book",
         "",
@@ -994,8 +1056,9 @@ def emit_md(result: dict, rules: dict, eval_dates: Sequence,
         "",
         "- Backtest over adjusted closes; no dividends/corporate-action "
         "friction beyond the adjustment already in `weekly_close`.",
-        "- Seed parameters are the design defaults — calibration "
-        "(RRG-PORT-T2) refits on the Jan-2026+ computed series.",
+        "- Parameters come from the rules file shown above — seed "
+        "defaults were refit by the RRG-PORT-T2 calibration on the "
+        "Jan-2026+ computed series (see portfolio_calibration.md).",
         "- Short-borrow 50 bps assumes general-collateral liquidity; "
         "HTB risk disclosed, not modeled.",
         "- Flags: " + (", ".join(result["flags"]) or "none"),
