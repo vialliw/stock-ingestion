@@ -3875,3 +3875,36 @@ REV-si_hraw_review-g2. Awaiting user direction.
 
 - Read-only follow-up calculation using the same Wilder ATR(14) method as the fast-down research.
 - As of 2026-11-24: AMD close 413.27, ATR14 46.794 points (11.32%); SMH close 426.75, ATR14 30.105 points (7.05%). Current volatility is far above long-run median ATR% (AMD 4.30%, SMH 2.05%).
+
+## RRG-PORT-T2 — rule calibration shipped (2026-11-30, executor B, commit ddffbf1)
+
+- New `scripts/rrg_portfolio_calibrate.py`: exhaustive discrete grid
+  (768 combos over 9 axes — mom-cross entries L/S, heading
+  report/unfiltered, deadband {0,1.0}, rank weights
+  {(1,0),(1,0.05),(0,1)}, delta {0,0.5}, N {1,2}, M {1,2}, regime SMA
+  {20,30}) scored on the train window 2026-01-02..08-28 (35 wks) via an
+  8-worker pool (~3 min end-to-end); LAGGING-breadth term post-checked
+  on the top-50 train leaders (default-off trainable option);
+  parsimony-biased selection within a 0.10 Sharpe band.
+- Engine hooks in `scripts/rrg_portfolio.py` (additive — default path
+  verified byte-identical): `breadth_enabled`/`breadth_lagging_threshold`
+  params now wired as an OR-term into `bearish_flags`/`run_backtest`;
+  `lagging_share_series` + `compute_score_frames` helpers;
+  `feat_map`/`score_frames` caches in `run_backtest` + `select_book`
+  fast path; D1 advisory fixed (`# justified:` on the two
+  input-validation loops ~158/181); stale seed-text in `emit_md` fixed.
+- Result: train-best Sharpe 1.74 (momL=1, consistency-only rank
+  w=(0,1), dlt=0, N=1, sma=20, breadth=1, d=0.0) = chosen params
+  (eff=6). **FRAGILE — train->validate collapse: Sharpe 1.74 -> -3.02,
+  cum +8.0% -> -5.1%**; full window +0.9% vs SPY +7.4% (seed was
+  -17.8%). Honestly documented in `docs/rra/portfolio_calibration.md`.
+- `docs/rra/portfolio_rules.yaml` rewritten: `version: cal-1.0`,
+  `calibrated_through: 2026-11-27`, fitted params, IBKR costs +
+  families carried forward. `docs/rra/portfolio_calibration.md`:
+  top-15 table, chosen params, split performance, fragility notes.
+- Verify: all 5 ACs PASS. Tests: 13/13 new calibrate tests; 27/27
+  engine tests unaffected.
+- KNOWN SIDE-EFFECT (needs follow-up, file outside B's output_files):
+  `tests/test_rrg_portfolio.py::test_seed_rules_yaml_loads_and_validates`
+  fails asserting `version == "seed-0.1"` — the spec-required version
+  bump makes the assert stale; update to `cal-*`/non-seed expectation.

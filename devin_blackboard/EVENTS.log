@@ -7583,3 +7583,4 @@ Evidence map:
     "output": "No unjustified loops found. (17 files checked)\n"
   }
 ]
+[2026-11-30T00:08:26.354376+00:00] [executor] RRG-PORT-T2 blackboard: STATE.md updated (task summary + known side-effect: test_seed_rules_yaml_loads_and_validates needs version-assert update — file outside B output_files).
