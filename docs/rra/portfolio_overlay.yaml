@@ -1,0 +1,472 @@
+# Net-call overlay stanzas — distilled per .devin/skills/analyze_rra/
+# SKILL.md contract (RRG-PORT). weights = NAV fractions (long-only,
+# sum <= 1.0); residual parks SPY unless park: SGOV on an explicit
+# cash call. Append-only. nav/ret = realized equity series (T4 backfill).
+- date: '2026-05-15'
+  net_call: 'Heading data changes the trade — the ↙-bar correctly pushes every energy leader out of Overweight despite 12/12
+    streaks; hold the commodity core on trailing stops and trim into strength, don''t add. Fresh capital belongs to the ↗
+    names (CLOU/CIBR/SMH/QQQ/XLK). Trigger that flips the call: energy leaders'' first LEADING->WEAKENING crossings confirm
+    the top.'
+  weights:
+    CLOU: 0.1176
+    CIBR: 0.1176
+    SMH: 0.1176
+    QQQ: 0.1176
+    XLK: 0.1176
+    USO: 0.0588
+    XLE: 0.0588
+    XOP: 0.0588
+    FCG: 0.0588
+    COMT: 0.0588
+    DBC: 0.0588
+    WEAT: 0.0588
+  note: commodity core held on stops at half; fresh capital to up-right tech
+  nav: 100.0
+- date: '2026-05-22'
+  net_call: 'Hold the commodity core on trailing stops — every leader heads ↙, so expect stops to keep triggering — but fresh
+    capital goes to the ↗ cluster (XSW/CIBR/CLOU/IWF/ARKK), which is the earliest heading-confirmed successor. The trigger
+    that kills it: those tech probes flipping ↙, which would leave no successor regime at all.'
+  weights:
+    XSW: 0.1176
+    CIBR: 0.1176
+    CLOU: 0.1176
+    IWF: 0.1176
+    ARKK: 0.1176
+    USO: 0.0588
+    XLE: 0.0588
+    XOP: 0.0588
+    FCG: 0.0588
+    COMT: 0.0588
+    DBC: 0.0588
+    WEAT: 0.0588
+  note: same stops-hold pattern; successor probes upgraded to full
+  ret: 0.01383
+  nav: 101.383
+- date: '2026-05-29'
+  net_call: 'The successor regime is tech, not ags — XSW and ARKK confirmed IMPROVING->LEADING while SOYB/CORN broke down.
+    Rotate out of the aging energy second tier (FCG/IEO/XOP/GRID now in WEAKENING) and keep only the commodity core (USO/COMT/DBC)
+    on tight stops. The trigger that changes it: the ↗-heading growth cluster (XSW/CIBR/CLOU/ARKK) flipping ↙ would leave
+    no successor at all.'
+  weights:
+    XSW: 0.1818
+    ARKK: 0.1818
+    CIBR: 0.1818
+    CLOU: 0.1818
+    USO: 0.0909
+    COMT: 0.0909
+    DBC: 0.0909
+  note: tech successor confirmed; only the 3-name commodity core kept at half
+  ret: 0.012349
+  nav: 102.6349
+- date: '2026-06-05'
+  net_call: 'The blowoff has turned — USO and the commodity core are accelerating ↙ and all 8 crossings this week were bearish;
+    cut commodity exposure to trailing-stop runners and add nothing. The only viable successor is the decelerating-but-still-↗
+    tech cluster (CIBR/CLOU/XSW/SMH). The trigger that changes it: those headings flipping ↙ too.'
+  weights:
+    CIBR: 0.1416
+    CLOU: 0.1416
+    XSW: 0.1416
+    SMH: 0.1416
+    USO: 0.0708
+    COMT: 0.0708
+    DBC: 0.0708
+    FTGC: 0.0708
+  note: defensive week — add nothing; residual SPY
+  ret: -0.031971
+  nav: 99.3536
+- date: '2026-06-12'
+  net_call: The unwind has begun — USO is parabolic-↙ and the last energy second-tier names are confirming breakdowns; run
+    trailing stops and treat every LAGGING->WEAKENING squeeze (EEM/GRID/IWM/SLX/XTN) as a sell into strength, not a buy. The
+    successor bench narrowed to SMH (only ↗ consistent leader) plus UNG's bottoming — last week's ARKK probe failed on heading.
+  weights:
+    SMH: 0.2285
+    UNG: 0.2285
+    USO: 0.1142
+    COMT: 0.1142
+    DBC: 0.1142
+  note: narrowed successor bench; sell squeezes
+  ret: -0.006354
+  nav: 98.7223
+- date: '2026-06-19'
+  net_call: 'The commodity regime ended this week — exit remaining energy exposure into squeeze rallies rather than waiting
+    for stops; USO''s ↙ collapse at 32+ velocity will not unwind quietly. The successor is semis (SMH, the only ↗ consistent
+    leader) — not the growth style-boxes, whose probes (XSW/IWF/ARKK) all broke ↙. The trigger that changes it: SMH losing
+    its ↗ heading.'
+  weights:
+    SMH: 0.6
+  note: commodity exit wholesale; single-name successor regime
+  ret: 0.0071
+  nav: 99.4232
+- date: '2026-06-26'
+  net_call: 'The handoff is done, not mid-point — the commodity block sits in LAGGING freefall while JETS/XTN/IWM re-accelerated
+    into LEADING behind SMH; move remaining commodity profits into semis and the cyclical re-acceleration names in the Overweight
+    bucket, and sell the ↗ squeezes in the weakening list into strength. The trigger that changes it: SMH''s streak breaking
+    or JETS/XTN rolling back to ↙.'
+  weights:
+    SMH: 0.225
+    JETS: 0.225
+    XTN: 0.225
+    IWM: 0.225
+  note: handoff done — semis + cyclical re-acceleration
+  ret: -0.053398
+  nav: 94.1143
+- date: '2026-07-03'
+  net_call: 'Post-climax energy, emerging tech. Own the confirmed rotations (ARKK/AWAY/XSW crossed IMPROVING->LEADING on ↗
+    headings); hold — don''t add — SMH/XLK/QQQ while all three head ↙/↖. Trigger: the tech trio regaining ↗ heading re-opens
+    accumulation.'
+  weights:
+    ARKK: 0.2222
+    AWAY: 0.2222
+    XSW: 0.2222
+    SMH: 0.1111
+    XLK: 0.1111
+    QQQ: 0.1111
+  note: own confirmed rotations; mega-cap leaders half-held
+  ret: -0.007268
+  nav: 93.4303
+- date: '2026-07-10'
+  net_call: 'Hold the growth regime (QQQ/SMH/XLK) but stop adding — every mega-cap leader heads ↙. The credible new money
+    is CIBR (sole ↗ leader) plus the bottoming financials (XLF/IYF). Trigger: a LEADING->IMPROVING crossing in SMH or XLK
+    flips the book to defense.'
+  weights:
+    CIBR: 0.2111
+    XLF: 0.2111
+    IYF: 0.2111
+    QQQ: 0.1055
+    SMH: 0.1055
+    XLK: 0.1055
+  note: stop adding megacaps; CIBR + bottoming financials
+  ret: 0.006825
+  nav: 94.0679
+- date: '2026-07-17'
+  net_call: 'Accumulate the ↗ trio (XSW/CLOU/CIBR) — the only leadership with confirmed up-right trajectory. Hold SMH/XLK/QQQ
+    but treat rallies as trims while all three head ↙. Trigger: SMH flipping back to ↗ re-opens the mega-cap add; a CLOU/CIBR
+    break to ↙ ends the regime.'
+  weights:
+    XSW: 0.2222
+    CLOU: 0.2222
+    CIBR: 0.2222
+    SMH: 0.1111
+    XLK: 0.1111
+    QQQ: 0.1111
+  note: accumulate the up-right trio
+  ret: -0.016094
+  nav: 92.554
+- date: '2026-07-24'
+  net_call: 'The rotation is happening under the headline: overweight the confirmed financial crossings (XLF/IYF) and healthcare
+    (VHT/XLV); hold-but-trim SMH/XLK/QQQ while they head ↙. Treat the ARKK/AWAY "improving" labels as exit liquidity, not
+    entries — both are ↙ regime breaks. Trigger: XLF/IYF slipping back below 100 kills the handoff thesis.'
+  weights:
+    XLF: 0.1818
+    IYF: 0.1818
+    VHT: 0.1818
+    XLV: 0.1818
+    SMH: 0.0909
+    XLK: 0.0909
+    QQQ: 0.0909
+  note: overweight confirmed financial/healthcare crossings
+  ret: -0.029954
+  nav: 89.7817
+- date: '2026-07-31'
+  net_call: 'Stay long the ↗ leaders — CIBR/CLOU plus the confirmed financial (XLF/IYF/IAI) and healthcare (IHI/VHT/XLV) rotations.
+    Do not re-add SMH/XLK/QQQ on "accelerating" prints while all three head ↙. Trigger: SMH regaining ↗, or CIBR/CLOU losing
+    theirs, changes the call.'
+  weights:
+    CIBR: 0.1052
+    CLOU: 0.1052
+    XLF: 0.1052
+    IYF: 0.1052
+    IAI: 0.1052
+    IHI: 0.1052
+    VHT: 0.1052
+    XLV: 0.1052
+    SMH: 0.0526
+    XLK: 0.0526
+    QQQ: 0.0526
+  note: stay long up-right leaders; do-not-re-add megacaps half
+  ret: -0.000463
+  nav: 89.7401
+- date: '2026-08-07'
+  net_call: 'Rotate: exit SMH (WEAKENING, ↙) and treat QQQ''s regime break as a sell, not a dip-buy; build the successor regime
+    — ↗-bottoming metals (GDX/COPX) and healthcare (IHI/VHT/XLV). Core hold: the defensive/financial overweight bloc (XLV/VHT/IBB/KRE/DIA).
+    Trigger: GDX/COPX stalling or flipping ↙ below RS-ratio 100 cancels the metals leg.'
+  weights:
+    GDX: 0.125
+    COPX: 0.125
+    IHI: 0.125
+    VHT: 0.125
+    XLV: 0.125
+    IBB: 0.125
+    KRE: 0.125
+    DIA: 0.125
+  note: exit SMH/QQQ breaks; metals bottoming + healthcare + defensive bloc
+  ret: 0.038715
+  nav: 93.2144
+- date: '2026-08-14'
+  net_call: 'The rotation is the regime: add the confirmed crossers (IHI, VOT/VTV/VBR/CPER; XAR with the discontinuous caveat)
+    and keep building metals on ↗ strength (GDX/COPX/SLV). Sell SMH strength — accelerating ↙ is a fade, not a recovery. Trigger:
+    XAR/GDX stalling before RS-ratio 100, or XLK/CIBR flipping back ↗, pauses the trade.'
+  weights:
+    IHI: 0.1176
+    VOT: 0.1176
+    VTV: 0.1176
+    VBR: 0.1176
+    CPER: 0.1176
+    GDX: 0.1176
+    COPX: 0.1176
+    SLV: 0.1176
+    XAR: 0.0588
+  note: confirmed crossers + metals build; XAR discontinuous caveat half
+  ret: 0.004799
+  nav: 93.6617
+- date: '2026-08-21'
+  net_call: 'Rotation week. Move decisively: growth profits into metals/healthcare — GDX from max-lag to fastest-mover is
+    the single most actionable signal of the series. Note the ↙-heading bar already keeps CIBR out of Overweight (12/12 but
+    rotating toward LAGGING); if GDX''s ↗ heading stalls under ratio 100, the breakout was a squeeze.'
+  weights:
+    GDX: 0.1187
+    SLV: 0.1187
+    PALL: 0.1187
+    UNG: 0.1187
+    COPX: 0.1187
+    IHI: 0.1187
+    VHT: 0.1187
+    XLV: 0.1187
+  note: inflection — growth profits into metals/healthcare
+  ret: 0.028643
+  nav: 96.3445
+- date: '2026-08-28'
+  net_call: 'Transition confirmed: growth fading (XLK ↙; CIBR ↙ a second week and now barred from Overweight), metals + defensives
+    rising. Stay with GDX through the deceleration while its heading stays ↗; watch XLP/TLT — the late-cycle tell. Energy
+    "strength" is squeeze flow — sell it, don''t chase it.'
+  weights:
+    GDX: 0.1357
+    COPX: 0.1357
+    SLV: 0.1357
+    XLP: 0.1357
+    TLT: 0.1357
+    XLV: 0.1357
+    VHT: 0.1357
+  note: stay with GDX; metals+defensive; watch XLP/TLT added
+  ret: -0.005074
+  nav: 95.8556
+- date: '2026-09-04'
+  net_call: 'New regime confirmed: metals + healthcare + defensive, now heading-verified (↗ across the improving bench). The
+    energy WEAKENING prints are squeezes — final exits, not entries. Growth leadership is a sell list: CIBR/JETS/XSW all ↙
+    and barred from Overweight; the trigger to revisit is a heading flip back to ↗.'
+  weights:
+    GDX: 0.1187
+    SLV: 0.1187
+    GLD: 0.1187
+    VHT: 0.1187
+    XLV: 0.1187
+    IHI: 0.1187
+    XLP: 0.1187
+    TLT: 0.1187
+  note: 'new regime: metals + healthcare + defensive'
+  ret: -0.007769
+  nav: 95.1109
+- date: '2026-09-11'
+  net_call: 'This is distribution, not broadening — seven LEADING->IMPROVING breaks and a leader cohort with zero ↗ headings
+    outweigh the fat improving bench. Core stays metals/healthcare (PALL/PLTM/GLD still ↗); energy and commodity rallies are
+    exits. Trigger: if XPH/XBI flip ↙, even the defensive leadership is rolling.'
+  weights:
+    GDX: 0.1214
+    PALL: 0.1214
+    PLTM: 0.1214
+    GLD: 0.1214
+    VHT: 0.1214
+    XLV: 0.1214
+    IHI: 0.1214
+  note: distribution week — core holds, conviction reduced
+  ret: -0.026628
+  nav: 92.5783
+- date: '2026-09-18'
+  net_call: 'Metals broadening to SLV/PLTM is the one confirmed bid; the "new persistent leadership" in pharma/financials
+    is all ↙-heading — hold XBI, do not add. Clean energy stays the funded short. Trigger: a second ↙ week on XPH/XBI plus
+    failures in the ↙-heading improvers flips this to capital-preservation.'
+  weights:
+    SLV: 0.1666
+    PLTM: 0.1666
+    GLD: 0.1666
+    GDX: 0.1666
+    XBI: 0.0833
+  note: metals broadening the one confirmed bid; XBI hold-no-add
+  ret: 0.006027
+  nav: 93.1362
+- date: '2026-09-25'
+  net_call: 'Rotate out of the broken cyclicals — the ↙-heading IMPROVING names (ITB/JETS/AWAY/KRE/XRT) are supply, not a
+    bench. Core hold: metals (SLV/PLTM/GLD, all ↗) plus CLOU, the last ↗ consistent leader. Trigger: if the metals cohort''s
+    heading rolls to ↘/↖, step aside — there is no third theme underneath.'
+  weights:
+    SLV: 0.2
+    PLTM: 0.2
+    GLD: 0.2
+    CLOU: 0.2
+  note: metals core + last up-right leader; no third theme underneath
+  ret: -0.013075
+  nav: 91.9185
+- date: '2026-10-02'
+  net_call: 'Follow the confirmation, not the streaks: rotate into the energy/commodity complex (USO/COMT/DBC/FTGC — all ↗,
+    now LEADING) and fund it from the ↙-heading financial/cyclical improvers. Core hold: CLOU plus the metals watch (SLV/PLTM).
+    Trigger: if USO''s heading flips ↙ next week, this was the last squeeze — revert to metals-only.'
+  weights:
+    USO: 0.1583
+    COMT: 0.1583
+    DBC: 0.1583
+    FTGC: 0.1583
+    CLOU: 0.1583
+    SLV: 0.0791
+    PLTM: 0.0791
+  note: rotate into confirmed energy complex; metals on watch
+  ret: -0.024025
+  nav: 89.7101
+- date: '2026-10-09'
+  net_call: 'Overweight the energy/commodity complex (USO/XOP/IEO/DBC/XLE/CANE) — the only group with real ↗ velocity — alongside,
+    not instead of, the defensive spine; healthcare (VHT/XLV/IBB) stays a core hold on streaks but the ↙ headings bar new
+    adds. Sell the IWF squeeze and treat XBI/PALL-type ↙ "improvers" as exits. Trigger: LAGGING keeps climbing past ~45 or
+    CLOU/XSW break out of LEADING — that converts late-cycle watch into active de-risking.'
+  weights:
+    USO: 0.1055
+    XOP: 0.1055
+    IEO: 0.1055
+    DBC: 0.1055
+    XLE: 0.1055
+    CANE: 0.1055
+    VHT: 0.1055
+    XLV: 0.1055
+    IBB: 0.1055
+  note: energy complex overweight + defensive spine hold
+  ret: 0.013854
+  nav: 90.9529
+- date: '2026-10-16'
+  net_call: 'Late-cycle configuration confirmed: hold the energy complex (USO/XLE/VDE/FCG/CANE) but treat +29.9 as a squeeze
+    to sell into, and keep the healthcare spine on streaks while its ↙ headings bar adds. The one live probe is metals bottoming
+    — XME confirmed ↗, GLD/SLV on watch. Trigger: energy''s ↗ deceleration flipping to ↙ heading, or a 12/12 healthcare name
+    breaking to IMPROVING — either ends the current regime.'
+  weights:
+    VHT: 0.1583
+    XLV: 0.1583
+    IBB: 0.1583
+    USO: 0.0791
+    XLE: 0.0791
+    VDE: 0.0791
+    FCG: 0.0791
+    CANE: 0.0791
+    XME: 0.0791
+  note: energy = squeeze to sell into at half; healthcare spine full; XME probe
+  ret: 0.033191
+  nav: 93.9717
+- date: '2026-10-23'
+  net_call: 'The energy squeeze is done — stop trading it; the live rotation is defensive bottoming (XLP/XLU/TLT/XLB all heading
+    ↗) plus metals (XME, SLX back in LEADING). Core hold: the 12/12 defensive spine, but it is aging (all ↘/↙) — trail stops
+    rather than add. Trigger: a healthcare major''s ↘ roll converting to a quadrant break, or the five bottoming names failing
+    back to LAGGING — either flips this back to risk-off.'
+  weights:
+    XLP: 0.12
+    XLU: 0.12
+    TLT: 0.12
+    XLB: 0.12
+    XME: 0.12
+    SLX: 0.12
+    VHT: 0.06
+    XLV: 0.06
+    IBB: 0.06
+  note: defensive bottoming + metals; aging spine trailed to half
+  ret: 0.012724
+  nav: 95.1674
+- date: '2026-10-30'
+  net_call: 'Redirect the ag trade into what actually confirmed — healthcare re-accelerating ↗ (XLV/VHT/IHI), XLP''s promotion
+    to LEADING, and EM-Asia (VNM, EWZ on momentum). Energy''s heading flip to ↙ downgrades it from trim-into-strength to reduce;
+    the CORN/WEAT/COPX regime breaks do the same for ags. Trigger: CORN or WEAT re-crossing to LEADING reinstates the ag bid;
+    healthcare majors heading ↙ would break the last intact spine.'
+  weights:
+    XLV: 0.1583
+    VHT: 0.1583
+    IHI: 0.1583
+    XLP: 0.1583
+    VNM: 0.1583
+    EWZ: 0.1583
+  note: redirect into healthcare re-accel + XLP + EM-Asia; energy exits
+  ret: 0.015081
+  nav: 96.6026
+- date: '2026-11-06'
+  net_call: 'Exit the energy complex rather than sell-into-strength — a full cohort accelerating ↙ at 13-24 velocity is a
+    breakdown, not a bounce. Core hold: the ↗ healthcare cluster (IBB/VHT/XLV/IHI) plus ARKK — the one spec-growth name still
+    rotating up-right; VNM is the live probe. Trigger: healthcare streaks converting to ↘/↙ (XSW already ↘, CLOU already ↙)
+    or ARKK losing its ↗ heading — that ends the defensive-growth regime.'
+  weights:
+    IBB: 0.1636
+    VHT: 0.1636
+    XLV: 0.1636
+    IHI: 0.1636
+    ARKK: 0.1636
+    VNM: 0.0818
+  note: energy exits wholesale; healthcare cluster + ARKK; VNM probe
+  ret: 0.010165
+  nav: 97.5846
+- date: '2026-11-13'
+  net_call: 'Do not chase the metals "improvement" — GDX/SLV/PLTM/COPX are all heading ↙; the last hard-asset bid is breaking.
+    Rotate into what is actually confirming: the defensive/value cohort (healthcare XLV/VHT/IBB/IHI, VTV/VOE, XRT, INDA) plus
+    SGOV, funded by exiting energy and ags wholesale. Trigger: the ↙-heading streak names (GDX/CANE/NANR/XSW) flipping to
+    WEAKENING/LAGGING next week makes the regime change official — de-risk, don''t rotate.'
+  weights:
+    XLV: 0.1
+    VHT: 0.1
+    IBB: 0.1
+    IHI: 0.1
+    VTV: 0.1
+    VOE: 0.1
+    XRT: 0.1
+    INDA: 0.1
+    SGOV: 0.1
+  park: SGOV
+  note: defensive/value rotation PLUS SGOV — explicit cash position
+  ret: 0.00778
+  nav: 98.3438
+- date: '2026-11-20'
+  net_call: 'Rotate into the confirmed defensive rotation — TLT, XLU, XLP, HYG/JNK, UNG, SGOV — and exit the ↙-heading energy/ag
+    leadership wholesale (XLE/XOP/IEO/VDE/FCG/CANE/NANR); GDX and ARKK are broken leaders accelerating toward LAGGING — sell
+    any bounce, watch-list only. Core hold: healthcare (XLV/VHT/IBB) on streak, mind the ↘ roll. Trigger: healthcare''s ↘
+    headings flipping ↙, or TLT/XLU failing back out of LEADING — if the defensive rotation loses its bid, the next stop is
+    SGOV/cash.'
+  weights:
+    TLT: 0.095
+    XLU: 0.095
+    XLP: 0.095
+    HYG: 0.095
+    JNK: 0.095
+    UNG: 0.095
+    SGOV: 0.095
+    XLV: 0.095
+    VHT: 0.095
+    IBB: 0.095
+  park: SGOV
+  note: confirmed defensive rotation incl SGOV; healthcare on streak
+  ret: -0.037567
+  nav: 94.6493
+- date: '2026-11-27'
+  net_call: 'Hold the defensive core — TLT/XLU/XLP/HYG/JNK/UNG/SGOV, now joined by confirmed graduates SCHH/IYR/KBWP — and
+    treat their ↗-deceleration as consolidation: trim UNG/XLU into strength, don''t dump. Healthcare''s ↘→↙ flip fired last
+    week''s trigger, so XLV/VHT/IBB join the energy exit list (XLE/XOP/IEO/VDE/CANE — sell bounces; keep only SOYB/FTGC/USO),
+    and the metals/hard-asset complex is a falling knife — GDX/SLV/PLTM/GLD/LIT/ARKK/NANR are watch-or-short, never catch.
+    Trigger: TLT or XLU breaking back below ratio-100 → rotate to SGOV/cash; a board-wide ↙→↖ flattening in metals would upgrade
+    them from exit-liquidity to squeeze-watch.'
+  weights:
+    TLT: 0.0791
+    XLP: 0.0791
+    HYG: 0.0791
+    JNK: 0.0791
+    SCHH: 0.0791
+    IYR: 0.0791
+    KBWP: 0.0791
+    SOYB: 0.0791
+    FTGC: 0.0791
+    USO: 0.0791
+    SGOV: 0.0791
+    UNG: 0.0395
+    XLU: 0.0395
+  park: SGOV
+  note: defensive core + graduates; UNG/XLU trim-into-strength half
+  ret: 0.016424
+  nav: 96.2038

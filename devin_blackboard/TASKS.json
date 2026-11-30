@@ -5719,20 +5719,21 @@
     "depends_on": [],
     "role": "executor",
     "assigned_to": "orchestrator",
-    "note": "Data distillation only — no code; orchestrator/enrichment agent may run directly (summarize_rra-style), no B/C/D cycle needed. Contract = design doc Decision 1 sleeve A.",
+    "note": "Data distillation only — no code; orchestrator/enrichment agent may run directly (summarize_rra-style), no B/C/D cycle needed. Contract = design doc Decision 1 sleeve A. AC updated 2026-11-29 to the locked list-of-stanzas schema from .devin/skills/analyze_rra/SKILL.md (supersedes the pre-T3 mapping/{0.5,1.0}+cash_pct draft).",
     "input_files": [
       "docs/enhancements/rrg_portfolio_design.md",
       "docs/rra/*_analysis_report.md",
       "docs/rra/weekly_summary.md"
     ],
     "output_files": [
-      "docs/rra/portfolio_overlay.yaml"
+      "docs/rra/portfolio_overlay.yaml",
+      "docs/rra/portfolio_rules.yaml"
     ],
     "acceptance_criteria": [
       {
         "id": "RRG-PORT-T4-AC1",
-        "check": "YAML parses; stanza dates == the 29 dated reports; all tickers are universe members; weights in {0.5,1.0}; cash_pct in [0,1]",
-        "command": "python -c \"import yaml,re,glob; y=yaml.safe_load(open('docs/rra/portfolio_overlay.yaml',encoding='utf-8')); ds=sorted(re.search(r'(\\d{4}-\\d{2}-\\d{2})_analysis_report',f).group(1) for f in glob.glob('docs/rra/*_analysis_report*.md')); ks=sorted(str(k) for k in y.keys()); assert ks==ds, (len(ks),len(ds)); print(len(y),'stanzas')\""
+        "check": "YAML parses to a list of 29 stanzas; stanza dates == the 29 dated reports; every weights key is a ticker named in that week's report; weights in (0,1] NAV fractions summing <=1.0; park absent or SGOV; nav present from stanza 1 onward with ret on stanzas 2+",
+        "command": "python scripts/check_overlay.py"
       }
     ]
   },

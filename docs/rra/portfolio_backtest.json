@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-29T23:34:53",
-  "rules_version": "seed-0.1",
-  "calibrated_through": null,
+  "generated_at": "2026-11-30T00:41:17",
+  "rules_version": "cal-1.0",
+  "calibrated_through": "2026-11-27",
   "nav_start": 100000.0,
   "universe_size": 99,
   "eval_window": {
@@ -13,29 +13,29 @@
   "stats": {
     "rra_130_30_net": {
       "n_intervals": 28,
-      "cum_return": -0.2187,
-      "ann_return": -0.3677,
-      "ann_vol": 0.1325,
-      "sharpe": -3.094,
-      "max_drawdown": -0.2522,
-      "hit_rate_vs_spy": 0.321,
-      "best_week": 0.0295,
-      "worst_week": -0.0575,
-      "avg_turnover_per_rebal": 1.0906,
-      "avg_long_seats": 7.69,
-      "avg_short_seats": 4.1,
-      "cost_drag_total": 1997.54
+      "cum_return": -0.0869,
+      "ann_return": -0.1554,
+      "ann_vol": 0.0662,
+      "sharpe": -1.766,
+      "max_drawdown": -0.1039,
+      "hit_rate_vs_spy": 0.393,
+      "best_week": 0.0151,
+      "worst_week": -0.0187,
+      "avg_turnover_per_rebal": 1.5308,
+      "avg_long_seats": 5.38,
+      "avg_short_seats": 2.59,
+      "cost_drag_total": 2738.38
     },
     "rra_130_30_gross": {
       "n_intervals": 28,
-      "cum_return": -0.185,
-      "ann_return": -0.3161,
-      "ann_vol": 0.1325,
-      "sharpe": -2.793,
-      "max_drawdown": -0.2217,
-      "hit_rate_vs_spy": 0.321,
-      "best_week": 0.0299,
-      "worst_week": -0.0565
+      "cum_return": -0.0366,
+      "ann_return": -0.0669,
+      "ann_vol": 0.0666,
+      "sharpe": -1.007,
+      "max_drawdown": -0.0702,
+      "hit_rate_vs_spy": 0.464,
+      "best_week": 0.0162,
+      "worst_week": -0.0178
     },
     "spy_100": {
       "n_intervals": 28,
@@ -52,125 +52,113 @@
   "weeks": [
     {
       "date": "2026-05-15",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.91,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.78,
       "longs": [
         {
-          "ticker": "CLOU",
-          "score": 10.8568,
+          "ticker": "CANE",
+          "score": 41.6667,
           "reason": "cross"
         },
         {
           "ticker": "CIBR",
-          "score": 8.7067,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "CANE",
-          "score": 2.3415,
+          "ticker": "CLOU",
+          "score": 8.3333,
           "reason": "cross"
+        },
+        {
+          "ticker": "PBW",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         }
       ],
       "shorts": [
         {
+          "ticker": "EWC",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
           "ticker": "EWZ",
-          "score": 14.1987,
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IWD",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IYT",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "NANR",
-          "score": 8.3731,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLB",
-          "score": 7.3177,
-          "reason": "cross"
-        },
-        {
-          "ticker": "EWA",
-          "score": 6.9849,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XTN",
-          "score": 6.6893,
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [],
-      "flags": [],
+      "flags": [
+        "family_conflict_dropped_short:CORN"
+      ],
       "weights": {
-        "CLOU": 0.13,
-        "CIBR": 0.13,
         "CANE": 0.13,
-        "SPY": 0.91,
+        "CIBR": 0.13,
+        "CLOU": 0.13,
+        "PBW": 0.13,
+        "SGOV": 0.78,
+        "EWC": -0.06,
         "EWZ": -0.06,
-        "NANR": -0.06,
-        "XLB": -0.06,
-        "EWA": -0.06,
-        "XTN": -0.06
+        "IWD": -0.06,
+        "IYT": -0.06,
+        "NANR": -0.06
       },
       "costs": {
-        "commission": 16.5,
+        "commission": 20.98,
         "slippage": 80.0,
         "borrow": 2.87
       },
-      "turnover": 1.601546,
-      "nav_net": 99903.5,
+      "turnover": 1.601617,
+      "nav_net": 99899.02,
       "nav_gross": 100000.0,
       "nav_spy": 100000.0,
-      "ret_net": 0.015662,
-      "ret_gross": 0.016657,
+      "ret_net": 0.013441,
+      "ret_gross": 0.01448,
       "ret_spy": 0.008753
     },
     {
       "date": "2026-05-22",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.91,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 1.062,
       "longs": [
         {
-          "ticker": "CIBR",
-          "score": 11.3194,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CLOU",
-          "score": 11.1004,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "IWF",
-          "score": 2.5646,
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "EWZ",
-          "score": 9.4602,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWA",
-          "score": 7.9181,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLB",
-          "score": 7.0018,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "NANR",
-          "score": 6.229,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "IFRA",
-          "score": 6.5398,
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IWM",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "SCHH",
+          "score": 0.0,
           "reason": "cross"
         }
       ],
@@ -179,93 +167,42 @@
           "ticker": "CANE",
           "side": "long",
           "reason": "heading_sw"
-        }
-      ],
-      "flags": [],
-      "weights": {
-        "CIBR": 0.13,
-        "CLOU": 0.13,
-        "IWF": 0.13,
-        "SPY": 0.91,
-        "EWZ": -0.06,
-        "EWA": -0.06,
-        "XLB": -0.06,
-        "NANR": -0.06,
-        "IFRA": -0.06
-      },
-      "costs": {
-        "commission": 16.14,
-        "slippage": 20.2,
-        "borrow": 2.92
-      },
-      "turnover": 0.398276,
-      "nav_net": 101431.86,
-      "nav_gross": 101665.68,
-      "nav_spy": 100875.3,
-      "ret_net": 0.029529,
-      "ret_gross": 0.029916,
-      "ret_spy": 0.014538
-    },
-    {
-      "date": "2026-05-29",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.65,
-      "longs": [
-        {
-          "ticker": "CIBR",
-          "score": 13.1538,
-          "reason": "incumbent"
         },
         {
-          "ticker": "XSW",
-          "score": 11.2965,
-          "reason": "cross"
+          "ticker": "CIBR",
+          "side": "long",
+          "reason": "rank_decay"
         },
         {
           "ticker": "CLOU",
-          "score": 10.2073,
-          "reason": "incumbent"
+          "side": "long",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "ARKK",
-          "score": 4.2906,
-          "reason": "cross"
+          "ticker": "PBW",
+          "side": "long",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "IWF",
-          "score": 2.539,
-          "reason": "incumbent"
-        }
-      ],
-      "shorts": [
+          "ticker": "EWC",
+          "side": "short",
+          "reason": "rank_decay"
+        },
         {
           "ticker": "EWZ",
-          "score": 7.7841,
-          "reason": "incumbent"
+          "side": "short",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "EWA",
-          "score": 7.3828,
-          "reason": "incumbent"
+          "ticker": "IWD",
+          "side": "short",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "XLB",
-          "score": 7.1434,
-          "reason": "incumbent"
+          "ticker": "IYT",
+          "side": "short",
+          "reason": "rank_decay"
         },
-        {
-          "ticker": "IFRA",
-          "score": 7.0581,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VDE",
-          "score": 6.705,
-          "reason": "cross"
-        }
-      ],
-      "exits": [
         {
           "ticker": "NANR",
           "side": "short",
@@ -274,86 +211,70 @@
       ],
       "flags": [],
       "weights": {
-        "CIBR": 0.13,
-        "XSW": 0.13,
-        "CLOU": 0.13,
-        "ARKK": 0.13,
-        "IWF": 0.13,
-        "SPY": 0.65,
-        "EWZ": -0.06,
-        "EWA": -0.06,
-        "XLB": -0.06,
+        "IWF": 0.118,
+        "SGOV": 1.062,
         "IFRA": -0.06,
-        "VDE": -0.06
+        "IWM": -0.06,
+        "SCHH": -0.06
       },
       "costs": {
-        "commission": 11.54,
-        "slippage": 33.36,
-        "borrow": 3.0
+        "commission": 22.81,
+        "slippage": 71.81,
+        "borrow": 1.75
       },
-      "turnover": 0.639265,
-      "nav_net": 104382.16,
-      "nav_gross": 104707.15,
-      "nav_spy": 102341.81,
-      "ret_net": -0.041327,
-      "ret_gross": -0.040868,
-      "ret_spy": -0.025024
+      "turnover": 1.41983,
+      "nav_net": 101147.12,
+      "nav_gross": 101448.03,
+      "nav_spy": 100875.3,
+      "ret_net": 0.00167,
+      "ret_gross": 0.002623,
+      "ret_spy": 0.014538
     },
     {
-      "date": "2026-06-05",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.91,
+      "date": "2026-05-29",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 1.04,
       "longs": [
         {
-          "ticker": "CIBR",
-          "score": 11.5621,
-          "reason": "incumbent"
+          "ticker": "ARKK",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
           "ticker": "XSW",
-          "score": 8.0952,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CLOU",
-          "score": 7.6674,
-          "reason": "incumbent"
+          "score": 8.3333,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "REMX",
-          "score": 9.0725,
+          "ticker": "AMLP",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "EWA",
-          "score": 6.6803,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "WEAT",
-          "score": 7.142,
+          "ticker": "EEM",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "GRID",
-          "score": 6.7253,
+          "ticker": "SMOG",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "FCG",
-          "score": 6.6327,
+          "ticker": "VDE",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "CANE",
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "exits": [
-        {
-          "ticker": "ARKK",
-          "side": "long",
-          "reason": "ratio_below_100"
-        },
         {
           "ticker": "IWF",
           "side": "long",
@@ -363,110 +284,196 @@
           "ticker": "IFRA",
           "side": "short",
           "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWM",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SCHH",
+          "side": "short",
+          "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "CIBR": 0.13,
+        "ARKK": 0.13,
         "XSW": 0.13,
-        "CLOU": 0.13,
-        "SPY": 0.91,
-        "REMX": -0.06,
-        "EWA": -0.06,
-        "WEAT": -0.06,
-        "GRID": -0.06,
-        "FCG": -0.06
+        "SGOV": 1.04,
+        "AMLP": -0.06,
+        "EEM": -0.06,
+        "SMOG": -0.06,
+        "VDE": -0.06,
+        "CANE": -0.06
       },
       "costs": {
-        "commission": 14.42,
-        "slippage": 49.89,
-        "borrow": 2.88
+        "commission": 14.48,
+        "slippage": 44.58,
+        "borrow": 2.91
       },
-      "turnover": 0.997858,
-      "nav_net": 100004.04,
-      "nav_gross": 100427.97,
+      "turnover": 0.880549,
+      "nav_net": 101256.98,
+      "nav_gross": 101714.1,
+      "nav_spy": 102341.81,
+      "ret_net": -0.014208,
+      "ret_gross": -0.013596,
+      "ret_spy": -0.025024
+    },
+    {
+      "date": "2026-06-05",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 1.3,
+      "longs": [],
+      "shorts": [
+        {
+          "ticker": "ARKK",
+          "score": 41.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "BATT",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "FCG",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "GRID",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "SLX",
+          "score": 8.3333,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "ARKK",
+          "side": "long",
+          "reason": "ratio_below_100"
+        },
+        {
+          "ticker": "XSW",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "AMLP",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CANE",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EEM",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SMOG",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VDE",
+          "side": "short",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "SGOV": 1.3,
+        "ARKK": -0.06,
+        "BATT": -0.06,
+        "FCG": -0.06,
+        "GRID": -0.06,
+        "SLX": -0.06
+      },
+      "costs": {
+        "commission": 15.56,
+        "slippage": 54.38,
+        "borrow": 2.87
+      },
+      "turnover": 1.090438,
+      "nav_net": 99748.37,
+      "nav_gross": 100331.19,
       "nav_spy": 99780.83,
-      "ret_net": -0.013484,
-      "ret_gross": -0.012812,
+      "ret_net": -0.006232,
+      "ret_gross": -0.005502,
       "ret_spy": 0.005695
     },
     {
       "date": "2026-06-12",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.26,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.59,
       "longs": [
         {
-          "ticker": "XTN",
-          "score": 6.6744,
-          "reason": "cross"
-        },
-        {
-          "ticker": "CIBR",
-          "score": 6.0106,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SLX",
-          "score": 3.7785,
-          "reason": "cross"
-        },
-        {
           "ticker": "GRID",
-          "score": 3.3586,
+          "score": 75.0,
           "reason": "cross"
         },
         {
           "ticker": "EEM",
-          "score": 3.16,
+          "score": 58.3333,
           "reason": "cross"
         },
         {
-          "ticker": "CLOU",
-          "score": 2.1717,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XSW",
-          "score": 2.0441,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "IWM",
-          "score": 2.2752,
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XTN",
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "SLX",
+          "score": 16.6667,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "WEAT",
-          "score": 10.5476,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 7.1064,
-          "reason": "cross"
-        },
-        {
           "ticker": "BCD",
-          "score": 5.8062,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "IEO",
-          "score": 5.6135,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "REMX",
-          "score": 5.0547,
-          "reason": "incumbent"
+          "ticker": "XES",
+          "score": 8.3333,
+          "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "EWA",
+          "ticker": "ARKK",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "BATT",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "FCG",
           "side": "short",
           "reason": "rank_decay"
         },
@@ -474,600 +481,551 @@
           "ticker": "GRID",
           "side": "short",
           "reason": "ratio_recovered_100"
+        },
+        {
+          "ticker": "SLX",
+          "side": "short",
+          "reason": "ratio_recovered_100"
         }
       ],
       "flags": [],
       "weights": {
-        "XTN": 0.13,
-        "CIBR": 0.13,
-        "SLX": 0.13,
-        "GRID": 0.13,
-        "EEM": 0.13,
-        "CLOU": 0.13,
-        "XSW": 0.13,
-        "IWM": 0.13,
-        "SPY": 0.26,
-        "WEAT": -0.06,
-        "XOP": -0.06,
+        "GRID": 0.118,
+        "EEM": 0.118,
+        "IWM": 0.118,
+        "XTN": 0.118,
+        "SLX": 0.118,
+        "SGOV": 0.59,
         "BCD": -0.06,
         "IEO": -0.06,
-        "REMX": -0.06
+        "XES": -0.06
       },
       "costs": {
-        "commission": 14.54,
-        "slippage": 83.58,
-        "borrow": 2.84
+        "commission": 15.52,
+        "slippage": 89.01,
+        "borrow": 1.71
       },
-      "turnover": 1.695971,
-      "nav_net": 98557.45,
-      "nav_gross": 99141.25,
+      "turnover": 1.797843,
+      "nav_net": 99022.16,
+      "nav_gross": 99779.11,
       "nav_spy": 100349.03,
-      "ret_net": 0.001034,
-      "ret_gross": 0.002058,
+      "ret_net": 0.010626,
+      "ret_gross": 0.011699,
       "ret_spy": 0.009321
     },
     {
       "date": "2026-06-19",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.39,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.472,
       "longs": [
         {
-          "ticker": "JETS",
-          "score": 13.2942,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XTN",
-          "score": 9.4084,
+          "ticker": "GRID",
+          "score": 66.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "KRE",
-          "score": 8.5329,
-          "reason": "cross"
-        },
-        {
           "ticker": "EEM",
-          "score": 3.7846,
+          "score": 50.0,
           "reason": "incumbent"
         },
         {
           "ticker": "IWM",
-          "score": 3.4402,
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "SLX",
-          "score": 2.7714,
-          "reason": "incumbent"
+          "ticker": "IYT",
+          "score": 33.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "GRID",
-          "score": 1.5059,
-          "reason": "incumbent"
+          "ticker": "KRE",
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "JETS",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "COMT",
-          "score": 14.4698,
+          "ticker": "XSW",
+          "score": 58.3333,
           "reason": "cross"
         },
         {
-          "ticker": "WEAT",
-          "score": 9.2664,
-          "reason": "incumbent"
+          "ticker": "IWF",
+          "score": 41.6667,
+          "reason": "cross"
         },
         {
-          "ticker": "XOP",
-          "score": 8.67,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "IEO",
-          "score": 7.501,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XSW",
-          "score": 4.9685,
+          "ticker": "COMT",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "CIBR",
+          "ticker": "SLX",
           "side": "long",
-          "reason": "heading_sw"
+          "reason": "rank_decay"
         },
         {
-          "ticker": "CLOU",
+          "ticker": "XTN",
           "side": "long",
-          "reason": "heading_sw"
+          "reason": "rank_decay"
         },
         {
-          "ticker": "XSW",
-          "side": "long",
-          "reason": "ratio_below_100"
+          "ticker": "BCD",
+          "side": "short",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "REMX",
+          "ticker": "IEO",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XES",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "JETS": 0.13,
-        "XTN": 0.13,
-        "KRE": 0.13,
-        "EEM": 0.13,
-        "IWM": 0.13,
-        "SLX": 0.13,
-        "GRID": 0.13,
-        "SPY": 0.39,
-        "COMT": -0.06,
-        "WEAT": -0.06,
-        "XOP": -0.06,
-        "IEO": -0.06,
-        "XSW": -0.06
+        "GRID": 0.118,
+        "EEM": 0.118,
+        "IWM": 0.118,
+        "IYT": 0.118,
+        "KRE": 0.118,
+        "JETS": 0.118,
+        "SGOV": 0.472,
+        "XSW": -0.06,
+        "IWF": -0.06,
+        "COMT": -0.06
       },
       "costs": {
-        "commission": 19.89,
-        "slippage": 51.23,
-        "borrow": 2.84
+        "commission": 14.94,
+        "slippage": 52.24,
+        "borrow": 1.73
       },
-      "turnover": 1.039261,
-      "nav_net": 98588.25,
-      "nav_gross": 99345.32,
+      "turnover": 1.044819,
+      "nav_net": 100007.18,
+      "nav_gross": 100946.42,
       "nav_spy": 101284.37,
-      "ret_net": -0.00864,
-      "ret_gross": -0.00789,
+      "ret_net": 0.011966,
+      "ret_gross": 0.012655,
       "ret_spy": -0.02377
     },
     {
       "date": "2026-06-26",
-      "bearish": false,
+      "bearish": true,
       "park": null,
       "park_weight": 0.0,
       "longs": [
         {
-          "ticker": "JETS",
-          "score": 18.2603,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XTN",
-          "score": 11.3635,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 9.0058,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XBI",
-          "score": 8.0876,
-          "reason": "cross"
-        },
-        {
-          "ticker": "KRE",
-          "score": 7.1698,
+          "ticker": "GRID",
+          "score": 58.3333,
           "reason": "incumbent"
         },
         {
           "ticker": "EEM",
-          "score": 5.8415,
+          "score": 41.6667,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "IWM",
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
           "ticker": "EWJ",
-          "score": 6.0135,
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "IWM",
-          "score": 5.452,
-          "reason": "incumbent"
+          "ticker": "IWD",
+          "score": 33.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "SLX",
-          "score": 5.4099,
-          "reason": "incumbent"
+          "ticker": "VBR",
+          "score": 33.3333,
+          "reason": "cross"
         },
         {
           "ticker": "VXUS",
-          "score": 4.4752,
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XTN",
+          "score": 25.0,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "JETS",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "VOT",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "USO",
-          "score": 38.5866,
+          "ticker": "TAN",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "COMT",
-          "score": 17.5433,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 11.6423,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "WEAT",
-          "score": 7.7709,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "TAN",
-          "score": 6.438,
+          "ticker": "USO",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "GRID",
+          "ticker": "IYT",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "IEO",
+          "ticker": "JETS",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "KRE",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "COMT",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWF",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XSW",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "JETS": 0.13,
-        "XTN": 0.13,
-        "XPH": 0.13,
-        "XBI": 0.13,
-        "KRE": 0.13,
-        "EEM": 0.13,
-        "EWJ": 0.13,
-        "IWM": 0.13,
-        "SLX": 0.13,
-        "VXUS": 0.13,
-        "USO": -0.06,
-        "COMT": -0.06,
-        "XOP": -0.06,
-        "WEAT": -0.06,
-        "TAN": -0.06
+        "GRID": 0.112,
+        "EEM": 0.112,
+        "IWM": 0.112,
+        "EWJ": 0.112,
+        "IWD": 0.112,
+        "VBR": 0.112,
+        "VXUS": 0.112,
+        "XTN": 0.112,
+        "JETS": 0.112,
+        "VOT": 0.112,
+        "TAN": -0.06,
+        "USO": -0.06
       },
       "costs": {
-        "commission": 19.0,
-        "slippage": 64.3,
-        "borrow": 2.81
+        "commission": 19.14,
+        "slippage": 85.98,
+        "borrow": 1.16
       },
-      "turnover": 1.31687,
-      "nav_net": 97653.18,
-      "nav_gross": 98561.53,
+      "turnover": 1.700847,
+      "nav_net": 101098.71,
+      "nav_gross": 102223.86,
       "nav_spy": 98876.85,
-      "ret_net": 0.001914,
-      "ret_gross": 0.002796,
+      "ret_net": 0.000124,
+      "ret_gross": 0.001175,
       "ret_spy": 0.02166
     },
     {
       "date": "2026-07-03",
-      "bearish": false,
-      "park": null,
-      "park_weight": 0.0,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.112,
       "longs": [
         {
-          "ticker": "JETS",
-          "score": 14.5823,
+          "ticker": "GRID",
+          "score": 50.0,
           "reason": "incumbent"
         },
         {
-          "ticker": "XTN",
-          "score": 7.9394,
+          "ticker": "IWM",
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "XBI",
-          "score": 7.3222,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 6.9992,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SLX",
-          "score": 5.537,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 5.643,
-          "reason": "cross"
-        },
-        {
-          "ticker": "ARKK",
-          "score": 5.4134,
-          "reason": "cross"
-        },
-        {
-          "ticker": "KRE",
-          "score": 4.4326,
+          "ticker": "EEM",
+          "score": 33.3333,
           "reason": "incumbent"
         },
         {
           "ticker": "XSW",
-          "score": 4.1751,
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "EWJ",
-          "score": 3.0257,
+          "ticker": "XTN",
+          "score": 33.3333,
           "reason": "incumbent"
+        },
+        {
+          "ticker": "ARKK",
+          "score": 16.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "AWAY",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XBI",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "XPH",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "USO",
-          "score": 23.8835,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 13.1053,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 12.2197,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "TAN",
-          "score": 8.9917,
-          "reason": "incumbent"
+          "ticker": "ICLN",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
           "ticker": "LIT",
-          "score": 6.1111,
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [
+        {
+          "ticker": "EWJ",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWD",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "JETS",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VBR",
+          "side": "long",
+          "reason": "ratio_below_100"
+        },
+        {
+          "ticker": "VOT",
+          "side": "long",
+          "reason": "rank_decay"
+        },
         {
           "ticker": "VXUS",
           "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "WEAT",
+          "ticker": "TAN",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "USO",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "JETS": 0.13,
-        "XTN": 0.13,
-        "XBI": 0.13,
-        "XPH": 0.13,
-        "SLX": 0.13,
-        "AWAY": 0.13,
-        "ARKK": 0.13,
-        "KRE": 0.13,
-        "XSW": 0.13,
-        "EWJ": 0.13,
-        "USO": -0.06,
-        "COMT": -0.06,
-        "XOP": -0.06,
-        "TAN": -0.06,
+        "GRID": 0.112,
+        "IWM": 0.112,
+        "EEM": 0.112,
+        "XSW": 0.112,
+        "XTN": 0.112,
+        "ARKK": 0.112,
+        "AWAY": 0.112,
+        "XBI": 0.112,
+        "XPH": 0.112,
+        "SGOV": 0.112,
+        "ICLN": -0.06,
         "LIT": -0.06
       },
       "costs": {
-        "commission": 17.61,
-        "slippage": 44.4,
-        "borrow": 2.81
+        "commission": 22.17,
+        "slippage": 80.37,
+        "borrow": 1.16
       },
-      "turnover": 0.908173,
-      "nav_net": 97778.13,
-      "nav_gross": 98837.13,
+      "turnover": 1.591435,
+      "nav_net": 101008.68,
+      "nav_gross": 102343.97,
       "nav_spy": 101018.54,
-      "ret_net": -0.004119,
-      "ret_gross": -0.003456,
+      "ret_net": 0.005061,
+      "ret_gross": 0.006088,
       "ret_spy": 0.013655
     },
     {
       "date": "2026-07-10",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.26,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.448,
       "longs": [
         {
-          "ticker": "JETS",
-          "score": 8.7105,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 5.8155,
+          "ticker": "IWM",
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
           "ticker": "XSW",
-          "score": 5.4273,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XBI",
-          "score": 4.3208,
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
           "ticker": "XTN",
-          "score": 3.7093,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 3.6363,
+          "score": 33.3333,
           "reason": "incumbent"
         },
         {
           "ticker": "ARKK",
-          "score": 3.5689,
+          "score": 25.0,
           "reason": "incumbent"
         },
         {
-          "ticker": "KRE",
-          "score": 1.2886,
+          "ticker": "EEM",
+          "score": 25.0,
           "reason": "incumbent"
+        },
+        {
+          "ticker": "IBB",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "USO",
-          "score": 14.5242,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 8.2495,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 8.1635,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "LIT",
-          "score": 6.691,
-          "reason": "incumbent"
+          "ticker": "GRID",
+          "score": 16.6667,
+          "reason": "cross"
         },
         {
           "ticker": "SLX",
-          "score": 4.1442,
+          "score": 16.6667,
           "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "EWJ",
+          "ticker": "AWAY",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "GRID",
           "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "SLX",
+          "ticker": "XBI",
           "side": "long",
-          "reason": "ratio_below_100"
+          "reason": "rank_decay"
         },
         {
-          "ticker": "TAN",
+          "ticker": "XPH",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "ICLN",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "LIT",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "JETS": 0.13,
-        "XPH": 0.13,
-        "XSW": 0.13,
-        "XBI": 0.13,
-        "XTN": 0.13,
-        "AWAY": 0.13,
-        "ARKK": 0.13,
-        "KRE": 0.13,
-        "SPY": 0.26,
-        "USO": -0.06,
-        "XOP": -0.06,
-        "COMT": -0.06,
-        "LIT": -0.06,
+        "IWM": 0.112,
+        "XSW": 0.112,
+        "XTN": 0.112,
+        "ARKK": 0.112,
+        "EEM": 0.112,
+        "IBB": 0.112,
+        "SGOV": 0.448,
+        "GRID": -0.06,
         "SLX": -0.06
       },
       "costs": {
-        "commission": 13.73,
-        "slippage": 32.33,
-        "borrow": 2.8
+        "commission": 16.61,
+        "slippage": 57.69,
+        "borrow": 1.17
       },
-      "turnover": 0.664325,
-      "nav_net": 97329.32,
-      "nav_gross": 98495.54,
+      "turnover": 1.137275,
+      "nav_net": 101445.63,
+      "nav_gross": 102967.04,
       "nav_spy": 102397.95,
-      "ret_net": -0.032779,
-      "ret_gross": -0.032277,
+      "ret_net": -0.012863,
+      "ret_gross": -0.012119,
       "ret_spy": -0.015445
     },
     {
       "date": "2026-07-17",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.52,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.848,
       "longs": [
         {
           "ticker": "XSW",
-          "score": 10.216,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "JETS",
-          "score": 5.1069,
+          "score": 50.0,
           "reason": "incumbent"
         },
         {
           "ticker": "ARKK",
-          "score": 2.2474,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 2.133,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XBI",
-          "score": 2.0127,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 1.6748,
+          "score": 33.3333,
           "reason": "incumbent"
         }
       ],
       "shorts": [
         {
-          "ticker": "LIT",
-          "score": 9.5201,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "PBW",
-          "score": 7.4425,
+          "score": 8.3333,
           "reason": "cross"
-        },
-        {
-          "ticker": "USO",
-          "score": 6.2115,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 5.7164,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SLX",
-          "score": 5.2116,
-          "reason": "incumbent"
         }
       ],
       "exits": [
         {
-          "ticker": "KRE",
+          "ticker": "EEM",
+          "side": "long",
+          "reason": "heading_sw"
+        },
+        {
+          "ticker": "IBB",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWM",
           "side": "long",
           "reason": "heading_sw"
         },
@@ -1075,107 +1033,104 @@
           "ticker": "XTN",
           "side": "long",
           "reason": "heading_sw"
+        },
+        {
+          "ticker": "GRID",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SLX",
+          "side": "short",
+          "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "XSW": 0.13,
-        "JETS": 0.13,
-        "ARKK": 0.13,
-        "XPH": 0.13,
-        "XBI": 0.13,
-        "AWAY": 0.13,
-        "SPY": 0.52,
-        "LIT": -0.06,
-        "PBW": -0.06,
-        "USO": -0.06,
-        "XOP": -0.06,
-        "SLX": -0.06
+        "XSW": 0.106,
+        "ARKK": 0.106,
+        "SGOV": 0.848,
+        "PBW": -0.06
       },
       "costs": {
-        "commission": 14.29,
-        "slippage": 32.63,
-        "borrow": 2.71
+        "commission": 10.23,
+        "slippage": 51.47,
+        "borrow": 0.58
       },
-      "turnover": 0.693476,
-      "nav_net": 94092.09,
-      "nav_gross": 95316.43,
+      "turnover": 1.028625,
+      "nav_net": 100079.06,
+      "nav_gross": 101719.19,
       "nav_spy": 100816.43,
-      "ret_net": -0.030963,
-      "ret_gross": -0.030436,
+      "ret_net": -0.006404,
+      "ret_gross": -0.005782,
       "ret_spy": -0.005866
     },
     {
       "date": "2026-07-24",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.26,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.39,
       "longs": [
         {
-          "ticker": "WEAT",
-          "score": 10.6667,
-          "reason": "cross"
-        },
-        {
           "ticker": "XSW",
-          "score": 4.7563,
+          "score": 58.3333,
           "reason": "incumbent"
         },
         {
-          "ticker": "KBWP",
-          "score": 4.428,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLV",
-          "score": 4.1838,
-          "reason": "cross"
-        },
-        {
-          "ticker": "VTV",
-          "score": 2.8595,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLF",
-          "score": 1.9542,
+          "ticker": "WEAT",
+          "score": 33.3333,
           "reason": "cross"
         },
         {
           "ticker": "IAI",
-          "score": 0.5681,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "XPH",
-          "score": 0.0606,
-          "reason": "incumbent"
+          "ticker": "IYF",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "KBWP",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VHT",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VTV",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "QCLN",
-          "score": 8.5095,
-          "reason": "cross"
-        },
-        {
-          "ticker": "ARKK",
-          "score": 7.6927,
-          "reason": "cross"
-        },
-        {
-          "ticker": "LIT",
-          "score": 6.6619,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "AWAY",
-          "score": 3.6084,
+          "score": 25.0,
           "reason": "cross"
         },
         {
           "ticker": "EEM",
-          "score": 3.0161,
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "QCLN",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VBK",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "ARKK",
+          "score": 0.0,
           "reason": "cross"
         }
       ],
@@ -1186,149 +1141,118 @@
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "AWAY",
-          "side": "long",
-          "reason": "ratio_below_100"
-        },
-        {
-          "ticker": "JETS",
-          "side": "long",
-          "reason": "heading_sw"
-        },
-        {
-          "ticker": "XBI",
-          "side": "long",
-          "reason": "heading_sw"
-        },
-        {
-          "ticker": "SLX",
+          "ticker": "PBW",
           "side": "short",
           "reason": "rank_decay"
-        },
-        {
-          "ticker": "USO",
-          "side": "short",
-          "reason": "squeeze_heading_ne"
-        },
-        {
-          "ticker": "XOP",
-          "side": "short",
-          "reason": "squeeze_heading_ne"
         }
       ],
       "flags": [],
       "weights": {
-        "WEAT": 0.13,
         "XSW": 0.13,
-        "KBWP": 0.13,
-        "XLV": 0.13,
-        "VTV": 0.13,
-        "XLF": 0.13,
+        "WEAT": 0.13,
         "IAI": 0.13,
-        "XPH": 0.13,
-        "SPY": 0.26,
-        "QCLN": -0.06,
-        "ARKK": -0.06,
-        "LIT": -0.06,
+        "IYF": 0.13,
+        "KBWP": 0.13,
+        "VHT": 0.13,
+        "VTV": 0.13,
+        "SGOV": 0.39,
         "AWAY": -0.06,
-        "EEM": -0.06
+        "EEM": -0.06,
+        "QCLN": -0.06,
+        "VBK": -0.06,
+        "ARKK": -0.06
       },
       "costs": {
-        "commission": 26.47,
-        "slippage": 94.59,
-        "borrow": 2.62
+        "commission": 17.67,
+        "slippage": 86.05,
+        "borrow": 2.86
       },
-      "turnover": 2.077519,
-      "nav_net": 91057.63,
-      "nav_gross": 92415.4,
+      "turnover": 1.732536,
+      "nav_net": 99334.39,
+      "nav_gross": 101131.03,
       "nav_spy": 100225.06,
-      "ret_net": -0.001657,
-      "ret_gross": -0.000299,
+      "ret_net": -0.003673,
+      "ret_gross": -0.0026,
       "ret_spy": 0.010962
     },
     {
       "date": "2026-07-31",
-      "bearish": false,
+      "bearish": true,
       "park": null,
       "park_weight": 0.0,
       "longs": [
         {
-          "ticker": "IEO",
-          "score": 12.6181,
-          "reason": "cross"
+          "ticker": "XSW",
+          "score": 66.6667,
+          "reason": "incumbent"
         },
         {
-          "ticker": "AMLP",
-          "score": 9.0002,
+          "ticker": "AWAY",
+          "score": 33.3333,
           "reason": "cross"
         },
         {
           "ticker": "WEAT",
-          "score": 8.1303,
+          "score": 25.0,
           "reason": "incumbent"
         },
         {
-          "ticker": "XLV",
-          "score": 6.5133,
+          "ticker": "IAI",
+          "score": 16.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "SCHD",
-          "score": 6.1287,
+          "ticker": "IEO",
+          "score": 16.6667,
           "reason": "cross"
         },
         {
+          "ticker": "IYF",
+          "score": 16.6667,
+          "reason": "incumbent"
+        },
+        {
           "ticker": "KBWP",
-          "score": 5.2681,
+          "score": 16.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "XSW",
-          "score": 5.1622,
-          "reason": "incumbent"
+          "ticker": "DIA",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "VTV",
-          "score": 3.7503,
-          "reason": "incumbent"
+          "ticker": "IBB",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "XLF",
-          "score": 3.6988,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VOE",
-          "score": 3.8546,
+          "ticker": "SCHH",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "QCLN",
-          "score": 9.7535,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "ARKK",
-          "score": 6.8104,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "XTN",
-          "score": 5.2477,
+          "score": 41.6667,
           "reason": "cross"
-        },
-        {
-          "ticker": "EEM",
-          "score": 3.04,
-          "reason": "incumbent"
         }
       ],
       "exits": [
         {
-          "ticker": "XPH",
+          "ticker": "VHT",
           "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VTV",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "ARKK",
+          "side": "short",
           "reason": "rank_decay"
         },
         {
@@ -1337,130 +1261,137 @@
           "reason": "ratio_recovered_100"
         },
         {
-          "ticker": "LIT",
+          "ticker": "EEM",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "QCLN",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VBK",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "IEO": 0.124,
-        "AMLP": 0.124,
-        "WEAT": 0.124,
-        "XLV": 0.124,
-        "SCHD": 0.124,
-        "KBWP": 0.124,
-        "XSW": 0.124,
-        "VTV": 0.124,
-        "XLF": 0.124,
-        "VOE": 0.124,
-        "QCLN": -0.06,
-        "ARKK": -0.06,
-        "XTN": -0.06,
-        "EEM": -0.06
+        "XSW": 0.106,
+        "AWAY": 0.106,
+        "WEAT": 0.106,
+        "IAI": 0.106,
+        "IEO": 0.106,
+        "IYF": 0.106,
+        "KBWP": 0.106,
+        "DIA": 0.106,
+        "IBB": 0.106,
+        "SCHH": 0.106,
+        "XTN": -0.06
       },
       "costs": {
-        "commission": 18.43,
-        "slippage": 56.77,
-        "borrow": 2.09
+        "commission": 23.5,
+        "slippage": 82.74,
+        "borrow": 0.57
       },
-      "turnover": 1.250035,
-      "nav_net": 90831.51,
-      "nav_gross": 92387.75,
+      "turnover": 1.673763,
+      "nav_net": 98863.28,
+      "nav_gross": 100868.07,
       "nav_spy": 101323.72,
-      "ret_net": -0.004861,
-      "ret_gross": -0.00401,
+      "ret_net": 0.015128,
+      "ret_gross": 0.016209,
       "ret_spy": 0.035112
     },
     {
       "date": "2026-08-07",
-      "bearish": false,
-      "park": null,
-      "park_weight": 0.0,
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.112,
       "longs": [
         {
-          "ticker": "IEO",
-          "score": 8.6562,
+          "ticker": "AWAY",
+          "score": 41.6667,
           "reason": "incumbent"
         },
         {
-          "ticker": "AMLP",
-          "score": 7.0872,
+          "ticker": "IAI",
+          "score": 25.0,
           "reason": "incumbent"
         },
         {
-          "ticker": "XLV",
-          "score": 6.5513,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SCHD",
-          "score": 5.1324,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWJ",
-          "score": 4.8011,
-          "reason": "cross"
-        },
-        {
-          "ticker": "VTV",
-          "score": 4.0597,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VOE",
-          "score": 3.955,
+          "ticker": "IYF",
+          "score": 25.0,
           "reason": "incumbent"
         },
         {
           "ticker": "KBWP",
-          "score": 3.5778,
+          "score": 25.0,
           "reason": "incumbent"
         },
         {
+          "ticker": "IWD",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "VIG",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
           "ticker": "CPER",
-          "score": 4.007,
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "EWJ",
+          "score": 0.0,
           "reason": "cross"
         },
         {
           "ticker": "XLI",
-          "score": 3.6224,
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "QCLN",
-          "score": 7.7162,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "EWY",
-          "score": 6.1292,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "QQQ",
-          "score": 3.6655,
+          "score": 0.0,
           "reason": "cross"
-        },
-        {
-          "ticker": "XTN",
-          "score": 2.0349,
-          "reason": "incumbent"
         }
       ],
       "exits": [
         {
-          "ticker": "WEAT",
+          "ticker": "DIA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IBB",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IEO",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SCHH",
           "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "XLF",
+          "ticker": "WEAT",
           "side": "long",
-          "reason": "rank_decay"
+          "reason": "ratio_below_100"
         },
         {
           "ticker": "XSW",
@@ -1468,153 +1399,168 @@
           "reason": "heading_sw"
         },
         {
-          "ticker": "ARKK",
-          "side": "short",
-          "reason": "rank_decay"
-        },
-        {
-          "ticker": "EEM",
-          "side": "short",
-          "reason": "rank_decay"
-        }
-      ],
-      "flags": [],
-      "weights": {
-        "IEO": 0.124,
-        "AMLP": 0.124,
-        "XLV": 0.124,
-        "SCHD": 0.124,
-        "EWJ": 0.124,
-        "VTV": 0.124,
-        "VOE": 0.124,
-        "KBWP": 0.124,
-        "CPER": 0.124,
-        "XLI": 0.124,
-        "QCLN": -0.06,
-        "EWY": -0.06,
-        "QQQ": -0.06,
-        "XTN": -0.06
-      },
-      "costs": {
-        "commission": 20.77,
-        "slippage": 46.59,
-        "borrow": 2.08
-      },
-      "turnover": 1.031742,
-      "nav_net": 90322.59,
-      "nav_gross": 92017.25,
-      "nav_spy": 104881.43,
-      "ret_net": 0.017485,
-      "ret_gross": 0.018254,
-      "ret_spy": 0.003983
-    },
-    {
-      "date": "2026-08-14",
-      "bearish": false,
-      "park": null,
-      "park_weight": 0.0,
-      "longs": [
-        {
-          "ticker": "XAR",
-          "score": 11.2944,
-          "reason": "cross"
-        },
-        {
-          "ticker": "IHI",
-          "score": 10.8585,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLV",
-          "score": 6.3156,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "IEO",
-          "score": 4.5956,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWJ",
-          "score": 4.5318,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EFA",
-          "score": 4.495,
-          "reason": "cross"
-        },
-        {
-          "ticker": "AMLP",
-          "score": 3.8606,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SCHD",
-          "score": 3.647,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "KBWP",
-          "score": 3.5234,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLI",
-          "score": 3.4377,
-          "reason": "incumbent"
-        }
-      ],
-      "shorts": [
-        {
-          "ticker": "EWY",
-          "score": 6.4696,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "QQQ",
-          "score": 3.5393,
-          "reason": "incumbent"
-        }
-      ],
-      "exits": [
-        {
-          "ticker": "QCLN",
-          "side": "short",
-          "reason": "rank_decay"
-        },
-        {
           "ticker": "XTN",
           "side": "short",
-          "reason": "ratio_recovered_100"
+          "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "XAR": 0.112,
-        "IHI": 0.112,
-        "XLV": 0.112,
-        "IEO": 0.112,
-        "EWJ": 0.112,
-        "EFA": 0.112,
-        "AMLP": 0.112,
-        "SCHD": 0.112,
+        "AWAY": 0.112,
+        "IAI": 0.112,
+        "IYF": 0.112,
         "KBWP": 0.112,
+        "IWD": 0.112,
+        "VIG": 0.112,
+        "CPER": 0.112,
+        "EWJ": 0.112,
         "XLI": 0.112,
+        "SGOV": 0.112,
         "EWY": -0.06,
         "QQQ": -0.06
       },
       "costs": {
-        "commission": 16.79,
-        "slippage": 42.07,
-        "borrow": 1.06
+        "commission": 21.78,
+        "slippage": 75.95,
+        "borrow": 1.15
       },
-      "turnover": 0.916161,
-      "nav_net": 91843.02,
-      "nav_gross": 93696.91,
+      "turnover": 1.514948,
+      "nav_net": 100261.19,
+      "nav_gross": 102503.0,
+      "nav_spy": 104881.43,
+      "ret_net": -0.000147,
+      "ret_gross": 0.000839,
+      "ret_spy": 0.003983
+    },
+    {
+      "date": "2026-08-14",
+      "bearish": true,
+      "park": null,
+      "park_weight": 0.0,
+      "longs": [
+        {
+          "ticker": "AWAY",
+          "score": 50.0,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "VOT",
+          "score": 41.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IAI",
+          "score": 33.3333,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "XTN",
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "CPER",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "IHI",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VBR",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "VGK",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VTV",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "XAR",
+          "score": 8.3333,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [],
+      "exits": [
+        {
+          "ticker": "CPER",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWJ",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWD",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IYF",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "KBWP",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VIG",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLI",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWY",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "QQQ",
+          "side": "short",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "AWAY": 0.1,
+        "VOT": 0.1,
+        "IAI": 0.1,
+        "XTN": 0.1,
+        "CPER": 0.1,
+        "IHI": 0.1,
+        "VBR": 0.1,
+        "VGK": 0.1,
+        "VTV": 0.1,
+        "XAR": 0.1
+      },
+      "costs": {
+        "commission": 19.0,
+        "slippage": 82.75,
+        "borrow": 0.0
+      },
+      "turnover": 1.652663,
+      "nav_net": 100144.71,
+      "nav_gross": 102589.04,
       "nav_spy": 105299.19,
-      "ret_net": -0.002438,
-      "ret_gross": -0.001785,
+      "ret_net": -0.015142,
+      "ret_gross": -0.014126,
       "ret_spy": -0.01368
     },
     {
@@ -1624,113 +1570,118 @@
       "park_weight": 0.0,
       "longs": [
         {
-          "ticker": "COPX",
-          "score": 12.5706,
-          "reason": "cross"
-        },
-        {
-          "ticker": "IHI",
-          "score": 11.2911,
+          "ticker": "AWAY",
+          "score": 58.3333,
           "reason": "incumbent"
         },
         {
-          "ticker": "ITB",
-          "score": 10.1184,
-          "reason": "cross"
+          "ticker": "VOT",
+          "score": 50.0,
+          "reason": "incumbent"
         },
         {
-          "ticker": "NANR",
-          "score": 8.5526,
-          "reason": "cross"
+          "ticker": "IAI",
+          "score": 41.6667,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "IWM",
+          "score": 41.6667,
+          "reason": "momentum_cross"
         },
         {
           "ticker": "ARKK",
-          "score": 7.5733,
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "XAR",
-          "score": 6.6434,
-          "reason": "incumbent"
+          "ticker": "CANE",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "XLV",
-          "score": 5.721,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "HERO",
-          "score": 5.932,
+          "ticker": "COPX",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "EFA",
-          "score": 4.1652,
-          "reason": "incumbent"
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "XRT",
-          "score": 4.2113,
+          "ticker": "HERO",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "ITB",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "shorts": [],
       "exits": [
         {
-          "ticker": "AMLP",
-          "side": "long",
-          "reason": "ratio_below_100"
-        },
-        {
-          "ticker": "KBWP",
+          "ticker": "CPER",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "SCHD",
+          "ticker": "IHI",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "XLI",
+          "ticker": "VBR",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "EWY",
-          "side": "short",
+          "ticker": "VGK",
+          "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "QQQ",
-          "side": "short",
+          "ticker": "VTV",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XAR",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XTN",
+          "side": "long",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "COPX": 0.1,
-        "IHI": 0.1,
-        "ITB": 0.1,
-        "NANR": 0.1,
+        "AWAY": 0.1,
+        "VOT": 0.1,
+        "IAI": 0.1,
+        "IWM": 0.1,
         "ARKK": 0.1,
-        "XAR": 0.1,
-        "XLV": 0.1,
-        "HERO": 0.1,
+        "CANE": 0.1,
+        "COPX": 0.1,
         "EFA": 0.1,
-        "XRT": 0.1
+        "HERO": 0.1,
+        "ITB": 0.1
       },
       "costs": {
-        "commission": 19.17,
-        "slippage": 65.81,
+        "commission": 20.71,
+        "slippage": 69.2,
         "borrow": 0.0
       },
-      "turnover": 1.437928,
-      "nav_net": 91534.16,
-      "nav_gross": 93529.64,
+      "turnover": 1.40448,
+      "nav_net": 98538.39,
+      "nav_gross": 101139.85,
       "nav_spy": 103858.73,
-      "ret_net": -0.015945,
-      "ret_gross": -0.015016,
+      "ret_net": -0.007547,
+      "ret_gross": -0.006634,
       "ret_spy": 0.004741
     },
     {
@@ -1740,427 +1691,477 @@
       "park_weight": 0.0,
       "longs": [
         {
-          "ticker": "GDX",
-          "score": 13.9489,
+          "ticker": "AWAY",
+          "score": 66.6667,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "VOT",
+          "score": 58.3333,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "EWA",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "ITB",
-          "score": 8.9436,
-          "reason": "incumbent"
+          "ticker": "EWC",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "IHI",
-          "score": 8.0693,
-          "reason": "incumbent"
+          "ticker": "GDX",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
           "ticker": "NANR",
-          "score": 7.695,
-          "reason": "incumbent"
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "XOP",
-          "score": 8.0057,
-          "reason": "cross"
+          "ticker": "SCHD",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "COPX",
-          "score": 7.0795,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VDE",
-          "score": 6.6037,
-          "reason": "cross"
-        },
-        {
-          "ticker": "WEAT",
-          "score": 6.3419,
+          "ticker": "VXUS",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "XLB",
-          "score": 6.0765,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "EWA",
-          "score": 5.4771,
+          "ticker": "AMLP",
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "SMH",
-          "score": 6.9646,
+          "ticker": "CPER",
+          "score": 58.3333,
           "reason": "cross"
         },
         {
-          "ticker": "CPER",
-          "score": 1.458,
+          "ticker": "SMH",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [
         {
+          "ticker": "ARKK",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CANE",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "COPX",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
           "ticker": "EFA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "HERO",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IAI",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "ITB",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWM",
           "side": "long",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "GDX": 0.112,
-        "ITB": 0.112,
-        "IHI": 0.112,
-        "NANR": 0.112,
-        "XOP": 0.112,
-        "COPX": 0.112,
-        "VDE": 0.112,
-        "WEAT": 0.112,
-        "XLB": 0.112,
+        "AWAY": 0.112,
+        "VOT": 0.112,
         "EWA": 0.112,
-        "SMH": -0.06,
-        "CPER": -0.06
+        "EWC": 0.112,
+        "GDX": 0.112,
+        "NANR": 0.112,
+        "SCHD": 0.112,
+        "VXUS": 0.112,
+        "XLB": 0.112,
+        "AMLP": 0.112,
+        "CPER": -0.06,
+        "SMH": -0.06
       },
       "costs": {
-        "commission": 20.15,
-        "slippage": 64.77,
-        "borrow": 1.04
+        "commission": 25.63,
+        "slippage": 89.97,
+        "borrow": 1.12
       },
-      "turnover": 1.439572,
-      "nav_net": 89989.75,
-      "nav_gross": 92125.17,
+      "turnover": 1.842122,
+      "nav_net": 97679.15,
+      "nav_gross": 100468.86,
       "nav_spy": 104351.09,
-      "ret_net": -0.01394,
-      "ret_gross": -0.012985,
+      "ret_net": -0.007216,
+      "ret_gross": -0.006021,
       "ret_spy": 0.001092
     },
     {
       "date": "2026-09-04",
       "bearish": false,
-      "park": null,
-      "park_weight": 0.0,
+      "park": "SPY",
+      "park_weight": 0.448,
       "longs": [
         {
-          "ticker": "GDX",
-          "score": 16.0727,
+          "ticker": "AWAY",
+          "score": 75.0,
           "reason": "incumbent"
         },
         {
-          "ticker": "ITB",
-          "score": 9.1796,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CORN",
-          "score": 9.2664,
+          "ticker": "CPER",
+          "score": 25.0,
           "reason": "cross"
         },
         {
-          "ticker": "XOP",
-          "score": 7.9564,
-          "reason": "incumbent"
+          "ticker": "CORN",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "NANR",
-          "score": 7.7608,
-          "reason": "incumbent"
+          "ticker": "IEO",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "XLB",
-          "score": 6.7905,
-          "reason": "incumbent"
+          "ticker": "FCG",
+          "score": 0.0,
+          "reason": "cross"
         },
         {
-          "ticker": "VDE",
-          "score": 6.3884,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWA",
-          "score": 6.0435,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COPX",
-          "score": 5.9309,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "IHI",
-          "score": 4.3847,
-          "reason": "incumbent"
+          "ticker": "FTGC",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
           "ticker": "XAR",
-          "score": 8.3678,
+          "score": 66.6667,
           "reason": "cross"
         },
         {
           "ticker": "XLK",
-          "score": 5.0362,
+          "score": 8.3333,
           "reason": "cross"
-        },
-        {
-          "ticker": "SMH",
-          "score": 3.5455,
-          "reason": "incumbent"
         }
       ],
       "exits": [
         {
+          "ticker": "AMLP",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWC",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "GDX",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "NANR",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SCHD",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VOT",
+          "side": "long",
+          "reason": "heading_sw"
+        },
+        {
+          "ticker": "VXUS",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLB",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
           "ticker": "CPER",
           "side": "short",
           "reason": "ratio_recovered_100"
+        },
+        {
+          "ticker": "SMH",
+          "side": "short",
+          "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "GDX": 0.118,
-        "ITB": 0.118,
-        "CORN": 0.118,
-        "XOP": 0.118,
-        "NANR": 0.118,
-        "XLB": 0.118,
-        "VDE": 0.118,
-        "EWA": 0.118,
-        "COPX": 0.118,
-        "IHI": 0.118,
+        "AWAY": 0.112,
+        "CPER": 0.112,
+        "CORN": 0.112,
+        "IEO": 0.112,
+        "FCG": 0.112,
+        "FTGC": 0.112,
+        "SPY": 0.448,
         "XAR": -0.06,
-        "XLK": -0.06,
-        "SMH": -0.06
+        "XLK": -0.06
       },
       "costs": {
-        "commission": 17.41,
-        "slippage": 20.17,
-        "borrow": 1.53
+        "commission": 24.73,
+        "slippage": 110.11,
+        "borrow": 1.11
       },
-      "turnover": 0.454901,
-      "nav_net": 88697.72,
-      "nav_gross": 90928.95,
+      "turnover": 2.274156,
+      "nav_net": 96839.47,
+      "nav_gross": 99863.95,
       "nav_spy": 104465.03,
-      "ret_net": -0.019552,
-      "ret_gross": -0.019111,
+      "ret_net": -0.00827,
+      "ret_gross": -0.006866,
       "ret_spy": -0.007661
     },
     {
       "date": "2026-09-11",
       "bearish": false,
-      "park": null,
-      "park_weight": 0.0,
+      "park": "SPY",
+      "park_weight": 0.26,
       "longs": [
         {
-          "ticker": "GDX",
-          "score": 13.9677,
-          "reason": "incumbent"
+          "ticker": "AMLP",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
           "ticker": "EWZ",
-          "score": 12.1452,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "PALL",
-          "score": 11.9175,
-          "reason": "cross"
-        },
-        {
-          "ticker": "USO",
-          "score": 10.1143,
-          "reason": "cross"
-        },
-        {
-          "ticker": "CORN",
-          "score": 9.1457,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 8.3497,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 7.3422,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
           "ticker": "VDE",
-          "score": 6.7176,
-          "reason": "incumbent"
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "NANR",
-          "score": 6.235,
-          "reason": "incumbent"
+          "ticker": "WEAT",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "EWA",
-          "score": 5.0434,
-          "reason": "incumbent"
+          "ticker": "XOP",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "BCD",
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "USO",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "JETS",
-          "score": 8.4388,
+          "ticker": "CPER",
+          "score": 41.6667,
           "reason": "cross"
         },
         {
-          "ticker": "XAR",
-          "score": 7.892,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLK",
-          "score": 3.476,
-          "reason": "incumbent"
+          "ticker": "IWM",
+          "score": 0.0,
+          "reason": "cross"
         },
         {
           "ticker": "IYT",
-          "score": 3.7797,
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "JETS",
+          "score": 0.0,
           "reason": "cross"
         },
         {
           "ticker": "VOT",
-          "score": 2.5357,
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "COPX",
-          "side": "long",
-          "reason": "rank_decay"
-        },
-        {
-          "ticker": "IHI",
+          "ticker": "AWAY",
           "side": "long",
           "reason": "heading_sw"
         },
         {
-          "ticker": "ITB",
+          "ticker": "CORN",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CPER",
           "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "SMH",
+          "ticker": "FCG",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "FTGC",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IEO",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XAR",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLK",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "GDX": 0.13,
+        "AMLP": 0.13,
         "EWZ": 0.13,
         "PALL": 0.13,
-        "USO": 0.13,
-        "CORN": 0.13,
-        "XOP": 0.13,
-        "COMT": 0.13,
         "VDE": 0.13,
-        "NANR": 0.13,
-        "EWA": 0.13,
-        "JETS": -0.06,
-        "XAR": -0.06,
-        "XLK": -0.06,
+        "WEAT": 0.13,
+        "XOP": 0.13,
+        "BCD": 0.13,
+        "USO": 0.13,
+        "SPY": 0.26,
+        "CPER": -0.06,
+        "IWM": -0.06,
         "IYT": -0.06,
+        "JETS": -0.06,
         "VOT": -0.06
       },
       "costs": {
-        "commission": 21.83,
-        "slippage": 55.98,
-        "borrow": 2.5
+        "commission": 31.52,
+        "slippage": 111.34,
+        "borrow": 2.76
       },
-      "turnover": 1.288551,
-      "nav_net": 86885.72,
-      "nav_gross": 89191.23,
+      "turnover": 2.32204,
+      "nav_net": 95895.76,
+      "nav_gross": 99178.3,
       "nav_spy": 103664.78,
-      "ret_net": -0.015494,
-      "ret_gross": -0.01457,
+      "ret_net": -0.014099,
+      "ret_gross": -0.01258,
       "ret_spy": -0.000927
     },
     {
       "date": "2026-09-18",
       "bearish": false,
       "park": "SPY",
-      "park_weight": 0.39,
+      "park_weight": 0.992,
       "longs": [
         {
-          "ticker": "USO",
-          "score": 14.5799,
-          "reason": "incumbent"
+          "ticker": "BCD",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         },
         {
-          "ticker": "GDX",
-          "score": 12.2831,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 9.9713,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWZ",
-          "score": 9.6596,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "PALL",
-          "score": 9.1347,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CORN",
-          "score": 8.7928,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 7.566,
-          "reason": "incumbent"
+          "ticker": "FCG",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "JETS",
-          "score": 10.274,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XAR",
-          "score": 6.533,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "IYT",
-          "score": 5.9304,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XRT",
-          "score": 5.126,
+          "ticker": "XLB",
+          "score": 66.6667,
           "reason": "cross"
         },
         {
-          "ticker": "VOT",
-          "score": 2.8469,
-          "reason": "incumbent"
+          "ticker": "VBR",
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VIG",
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XRT",
+          "score": 8.3333,
+          "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "EWA",
+          "ticker": "AMLP",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "NANR",
+          "ticker": "BCD",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWZ",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "PALL",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "USO",
           "side": "long",
           "reason": "rank_decay"
         },
@@ -2170,112 +2171,32 @@
           "reason": "rank_decay"
         },
         {
-          "ticker": "XLK",
-          "side": "short",
+          "ticker": "WEAT",
+          "side": "long",
           "reason": "rank_decay"
-        }
-      ],
-      "flags": [],
-      "weights": {
-        "USO": 0.13,
-        "GDX": 0.13,
-        "COMT": 0.13,
-        "EWZ": 0.13,
-        "PALL": 0.13,
-        "CORN": 0.13,
-        "XOP": 0.13,
-        "SPY": 0.39,
-        "JETS": -0.06,
-        "XAR": -0.06,
-        "IYT": -0.06,
-        "XRT": -0.06,
-        "VOT": -0.06
-      },
-      "costs": {
-        "commission": 13.73,
-        "slippage": 38.92,
-        "borrow": 2.46
-      },
-      "turnover": 0.910608,
-      "nav_net": 85486.87,
-      "nav_gross": 87891.75,
-      "nav_spy": 103568.67,
-      "ret_net": -0.019497,
-      "ret_gross": -0.018853,
-      "ret_spy": 0.012682
-    },
-    {
-      "date": "2026-09-25",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.52,
-      "longs": [
-        {
-          "ticker": "USO",
-          "score": 16.7082,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 11.3651,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CORN",
-          "score": 8.0222,
-          "reason": "incumbent"
         },
         {
           "ticker": "XOP",
-          "score": 7.4889,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "GDX",
-          "score": 6.1441,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWZ",
-          "score": 4.2955,
-          "reason": "incumbent"
-        }
-      ],
-      "shorts": [
-        {
-          "ticker": "JETS",
-          "score": 11.4477,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 11.3691,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XRT",
-          "score": 7.8201,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "KRE",
-          "score": 8.2974,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XAR",
-          "score": 3.9571,
-          "reason": "incumbent"
-        }
-      ],
-      "exits": [
-        {
-          "ticker": "PALL",
           "side": "long",
-          "reason": "ratio_below_100"
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CPER",
+          "side": "short",
+          "reason": "squeeze_heading_ne"
+        },
+        {
+          "ticker": "IWM",
+          "side": "short",
+          "reason": "rank_decay"
         },
         {
           "ticker": "IYT",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "JETS",
           "side": "short",
           "reason": "rank_decay"
         },
@@ -2287,208 +2208,264 @@
       ],
       "flags": [],
       "weights": {
-        "USO": 0.13,
-        "COMT": 0.13,
-        "CORN": 0.13,
-        "XOP": 0.13,
-        "GDX": 0.13,
-        "EWZ": 0.13,
-        "SPY": 0.52,
-        "JETS": -0.06,
-        "AWAY": -0.06,
-        "XRT": -0.06,
-        "KRE": -0.06,
-        "XAR": -0.06
+        "BCD": 0.124,
+        "FCG": 0.124,
+        "SPY": 0.992,
+        "XLB": -0.06,
+        "VBR": -0.06,
+        "VIG": -0.06,
+        "XRT": -0.06
       },
       "costs": {
-        "commission": 15.59,
-        "slippage": 21.15,
-        "borrow": 2.41
+        "commission": 23.71,
+        "slippage": 109.28,
+        "borrow": 2.17
       },
-      "turnover": 0.504837,
-      "nav_net": 83783.38,
-      "nav_gross": 86234.77,
+      "turnover": 2.314906,
+      "nav_net": 94410.79,
+      "nav_gross": 97930.62,
+      "nav_spy": 103568.67,
+      "ret_net": 0.006389,
+      "ret_gross": 0.007821,
+      "ret_spy": 0.012682
+    },
+    {
+      "date": "2026-09-25",
+      "bearish": false,
+      "park": "SPY",
+      "park_weight": 1.17,
+      "longs": [
+        {
+          "ticker": "COMT",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "EWA",
+          "score": 58.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VXUS",
+          "score": 58.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "DIA",
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VOE",
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "AWAY",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "BCD",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "FCG",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VBR",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VIG",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLB",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XRT",
+          "side": "short",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "COMT": 0.13,
+        "SPY": 1.17,
+        "EWA": -0.06,
+        "VXUS": -0.06,
+        "DIA": -0.06,
+        "VOE": -0.06,
+        "AWAY": -0.06
+      },
+      "costs": {
+        "commission": 15.8,
+        "slippage": 51.47,
+        "borrow": 2.73
+      },
+      "turnover": 1.084132,
+      "nav_net": 94946.71,
+      "nav_gross": 98696.49,
       "nav_spy": 104882.16,
-      "ret_net": -0.00373,
-      "ret_gross": -0.003263,
+      "ret_net": -0.000973,
+      "ret_gross": -0.000235,
       "ret_spy": -0.002217
     },
     {
       "date": "2026-10-02",
       "bearish": false,
       "park": "SPY",
-      "park_weight": 0.52,
+      "park_weight": 0.91,
       "longs": [
         {
-          "ticker": "USO",
-          "score": 25.7824,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 14.4447,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 8.9759,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CORN",
-          "score": 6.6052,
-          "reason": "incumbent"
+          "ticker": "XLK",
+          "score": 41.6667,
+          "reason": "cross"
         },
         {
           "ticker": "PLTM",
-          "score": 5.6486,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "XLK",
-          "score": 1.4269,
-          "reason": "cross"
+          "ticker": "USO",
+          "score": 8.3333,
+          "reason": "momentum_cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "JETS",
-          "score": 12.9703,
-          "reason": "incumbent"
+          "ticker": "EWC",
+          "score": 41.6667,
+          "reason": "cross"
         },
         {
-          "ticker": "AWAY",
-          "score": 9.1591,
-          "reason": "incumbent"
+          "ticker": "IHI",
+          "score": 16.6667,
+          "reason": "cross"
         },
         {
-          "ticker": "XRT",
-          "score": 8.575,
-          "reason": "incumbent"
+          "ticker": "SCHD",
+          "score": 16.6667,
+          "reason": "cross"
         },
         {
-          "ticker": "KRE",
-          "score": 8.468,
-          "reason": "incumbent"
+          "ticker": "KBWP",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "IYF",
-          "score": 6.8015,
+          "ticker": "VTV",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "exits": [
         {
-          "ticker": "EWZ",
+          "ticker": "COMT",
           "side": "long",
-          "reason": "heading_sw"
+          "reason": "rank_decay"
         },
         {
-          "ticker": "GDX",
-          "side": "long",
-          "reason": "heading_sw"
+          "ticker": "AWAY",
+          "side": "short",
+          "reason": "rank_decay"
         },
         {
-          "ticker": "XAR",
+          "ticker": "DIA",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWA",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VOE",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VXUS",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "USO": 0.13,
-        "COMT": 0.13,
-        "XOP": 0.13,
-        "CORN": 0.13,
-        "PLTM": 0.13,
         "XLK": 0.13,
-        "SPY": 0.52,
-        "JETS": -0.06,
-        "AWAY": -0.06,
-        "XRT": -0.06,
-        "KRE": -0.06,
-        "IYF": -0.06
+        "PLTM": 0.13,
+        "USO": 0.13,
+        "SPY": 0.91,
+        "EWC": -0.06,
+        "IHI": -0.06,
+        "SCHD": -0.06,
+        "KBWP": -0.06,
+        "VTV": -0.06
       },
       "costs": {
-        "commission": 13.85,
-        "slippage": 27.1,
-        "borrow": 2.4
+        "commission": 19.13,
+        "slippage": 65.25,
+        "borrow": 2.73
       },
-      "turnover": 0.649756,
-      "nav_net": 83429.92,
-      "nav_gross": 85953.42,
+      "turnover": 1.376958,
+      "nav_net": 94769.99,
+      "nav_gross": 98673.26,
       "nav_spy": 104649.65,
-      "ret_net": 0.007772,
-      "ret_gross": 0.008292,
+      "ret_net": 0.003728,
+      "ret_gross": 0.004647,
       "ret_spy": 0.011603
     },
     {
       "date": "2026-10-09",
       "bearish": false,
       "park": "SPY",
-      "park_weight": 0.39,
+      "park_weight": 0.826,
       "longs": [
         {
-          "ticker": "USO",
-          "score": 28.6064,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 14.4475,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 11.6133,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CORN",
-          "score": 4.2124,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "FXI",
-          "score": 4.5526,
+          "ticker": "CPER",
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "XLK",
-          "score": 2.4367,
-          "reason": "incumbent"
+          "ticker": "FXI",
+          "score": 8.3333,
+          "reason": "cross"
         },
         {
-          "ticker": "CPER",
-          "score": 1.5965,
+          "ticker": "IWF",
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "XBI",
-          "score": 12.8228,
+          "ticker": "EWJ",
+          "score": 16.6667,
           "reason": "cross"
         },
         {
           "ticker": "XPH",
-          "score": 11.4673,
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "JETS",
-          "score": 10.7326,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 7.7758,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "KRE",
-          "score": 6.1184,
-          "reason": "incumbent"
+          "ticker": "XBI",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "exits": [
@@ -2496,106 +2473,11 @@
           "ticker": "PLTM",
           "side": "long",
           "reason": "ratio_below_100"
-        }
-      ],
-      "flags": [],
-      "weights": {
-        "USO": 0.13,
-        "COMT": 0.13,
-        "XOP": 0.13,
-        "CORN": 0.13,
-        "FXI": 0.13,
-        "XLK": 0.13,
-        "CPER": 0.13,
-        "SPY": 0.39,
-        "XBI": -0.06,
-        "XPH": -0.06,
-        "JETS": -0.06,
-        "AWAY": -0.06,
-        "KRE": -0.06
-      },
-      "costs": {
-        "commission": 17.19,
-        "slippage": 32.57,
-        "borrow": 2.42
-      },
-      "turnover": 0.775109,
-      "nav_net": 84028.61,
-      "nav_gross": 86666.14,
-      "nav_spy": 105863.88,
-      "ret_net": 0.006319,
-      "ret_gross": 0.00694,
-      "ret_spy": -0.019677
-    },
-    {
-      "date": "2026-10-16",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.372,
-      "longs": [
+        },
         {
           "ticker": "USO",
-          "score": 29.8738,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 12.5395,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 11.4486,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "FXI",
-          "score": 4.1891,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SLX",
-          "score": 4.5228,
-          "reason": "cross"
-        },
-        {
-          "ticker": "CPER",
-          "score": 1.1678,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SCHD",
-          "score": 1.0566,
-          "reason": "cross"
-        }
-      ],
-      "shorts": [
-        {
-          "ticker": "XBI",
-          "score": 12.3977,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 10.9087,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "JETS",
-          "score": 8.2801,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "AWAY",
-          "score": 4.0992,
-          "reason": "incumbent"
-        }
-      ],
-      "exits": [
-        {
-          "ticker": "CORN",
           "side": "long",
-          "reason": "heading_sw"
+          "reason": "rank_decay"
         },
         {
           "ticker": "XLK",
@@ -2603,108 +2485,72 @@
           "reason": "rank_decay"
         },
         {
-          "ticker": "KRE",
+          "ticker": "EWC",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IHI",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "KBWP",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "SCHD",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VTV",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "USO": 0.124,
-        "COMT": 0.124,
-        "XOP": 0.124,
-        "FXI": 0.124,
-        "SLX": 0.124,
-        "CPER": 0.124,
-        "SCHD": 0.124,
-        "SPY": 0.372,
-        "XBI": -0.06,
+        "CPER": 0.118,
+        "FXI": 0.118,
+        "IWF": 0.118,
+        "SPY": 0.826,
+        "EWJ": -0.06,
         "XPH": -0.06,
-        "JETS": -0.06,
-        "AWAY": -0.06
+        "XBI": -0.06
       },
       "costs": {
-        "commission": 16.66,
-        "slippage": 26.09,
-        "borrow": 1.95
+        "commission": 18.8,
+        "slippage": 62.52,
+        "borrow": 1.64
       },
-      "turnover": 0.617277,
-      "nav_net": 84516.87,
-      "nav_gross": 87267.63,
-      "nav_spy": 103780.79,
-      "ret_net": -0.00304,
-      "ret_gross": -0.002511,
-      "ret_spy": -0.004297
+      "turnover": 1.315551,
+      "nav_net": 95041.95,
+      "nav_gross": 99131.77,
+      "nav_spy": 105863.88,
+      "ret_net": -0.018685,
+      "ret_gross": -0.017812,
+      "ret_spy": -0.019677
     },
     {
-      "date": "2026-10-23",
+      "date": "2026-10-16",
       "bearish": false,
       "park": "SPY",
-      "park_weight": 0.248,
+      "park_weight": 0.8,
       "longs": [
         {
-          "ticker": "USO",
-          "score": 13.2703,
-          "reason": "incumbent"
+          "ticker": "SCHD",
+          "score": 50.0,
+          "reason": "cross"
         },
         {
           "ticker": "SLX",
-          "score": 5.5861,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XOP",
-          "score": 4.6323,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "COMT",
-          "score": 4.3529,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "IHI",
-          "score": 4.2934,
-          "reason": "cross"
-        },
-        {
-          "ticker": "SCHD",
-          "score": 3.0097,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWJ",
-          "score": 1.7084,
-          "reason": "cross"
-        },
-        {
-          "ticker": "IWD",
-          "score": 1.4865,
+          "score": 0.0,
           "reason": "cross"
         }
       ],
-      "shorts": [
-        {
-          "ticker": "WEAT",
-          "score": 9.0099,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XBI",
-          "score": 5.4684,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XPH",
-          "score": 5.2467,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "JETS",
-          "score": 2.0279,
-          "reason": "incumbent"
-        }
-      ],
+      "shorts": [],
       "exits": [
         {
           "ticker": "CPER",
@@ -2714,103 +2560,78 @@
         {
           "ticker": "FXI",
           "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWF",
+          "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "AWAY",
+          "ticker": "EWJ",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XBI",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XPH",
           "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "USO": 0.124,
-        "SLX": 0.124,
-        "XOP": 0.124,
-        "COMT": 0.124,
-        "IHI": 0.124,
-        "SCHD": 0.124,
-        "EWJ": 0.124,
-        "IWD": 0.124,
-        "SPY": 0.248,
-        "WEAT": -0.06,
-        "XBI": -0.06,
-        "XPH": -0.06,
-        "JETS": -0.06
+        "SCHD": 0.1,
+        "SLX": 0.1,
+        "SPY": 0.8
       },
       "costs": {
-        "commission": 16.86,
-        "slippage": 36.94,
-        "borrow": 1.94
+        "commission": 10.38,
+        "slippage": 34.97,
+        "borrow": 0.0
       },
-      "turnover": 0.877436,
-      "nav_net": 84206.18,
-      "nav_gross": 87048.53,
-      "nav_spy": 103334.8,
-      "ret_net": -0.00919,
-      "ret_gross": -0.008528,
-      "ret_spy": -0.005592
+      "turnover": 0.750354,
+      "nav_net": 93220.71,
+      "nav_gross": 97365.99,
+      "nav_spy": 103780.79,
+      "ret_net": -0.003599,
+      "ret_gross": -0.003112,
+      "ret_spy": -0.004297
     },
     {
-      "date": "2026-10-30",
+      "date": "2026-10-23",
       "bearish": false,
       "park": "SPY",
-      "park_weight": 0.318,
+      "park_weight": 0.742,
       "longs": [
         {
+          "ticker": "EWJ",
+          "score": 66.6667,
+          "reason": "cross"
+        },
+        {
           "ticker": "IHI",
-          "score": 3.8063,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLP",
-          "score": 3.7649,
-          "reason": "cross"
-        },
-        {
-          "ticker": "KBWP",
-          "score": 3.4039,
-          "reason": "cross"
-        },
-        {
-          "ticker": "VIG",
-          "score": 2.1291,
+          "score": 66.6667,
           "reason": "cross"
         },
         {
           "ticker": "IWD",
-          "score": 1.3377,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VOE",
-          "score": 1.4763,
-          "reason": "cross"
-        },
-        {
-          "ticker": "EWC",
-          "score": 1.0457,
+          "score": 66.6667,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
           "ticker": "WEAT",
-          "score": 12.8509,
-          "reason": "incumbent"
+          "score": 25.0,
+          "reason": "cross"
         }
       ],
       "exits": [
-        {
-          "ticker": "COMT",
-          "side": "long",
-          "reason": "heading_sw"
-        },
-        {
-          "ticker": "EWJ",
-          "side": "long",
-          "reason": "ratio_below_100"
-        },
         {
           "ticker": "SCHD",
           "side": "long",
@@ -2819,30 +2640,92 @@
         {
           "ticker": "SLX",
           "side": "long",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "EWJ": 0.106,
+        "IHI": 0.106,
+        "IWD": 0.106,
+        "SPY": 0.742,
+        "WEAT": -0.06
+      },
+      "costs": {
+        "commission": 7.58,
+        "slippage": 29.54,
+        "borrow": 0.53
+      },
+      "turnover": 0.636254,
+      "nav_net": 92848.14,
+      "nav_gross": 97062.99,
+      "nav_spy": 103334.8,
+      "ret_net": -0.00437,
+      "ret_gross": -0.003965,
+      "ret_spy": -0.005592
+    },
+    {
+      "date": "2026-10-30",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.318,
+      "longs": [
+        {
+          "ticker": "IHI",
+          "score": 75.0,
+          "reason": "incumbent"
+        },
+        {
+          "ticker": "VTV",
+          "score": 66.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "KBWP",
+          "score": 58.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "EWC",
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VIG",
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VOE",
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XLP",
+          "score": 8.3333,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "CORN",
+          "score": 25.0,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "EWJ",
+          "side": "long",
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "USO",
+          "ticker": "IWD",
           "side": "long",
-          "reason": "heading_sw"
+          "reason": "rank_decay"
         },
         {
-          "ticker": "XOP",
-          "side": "long",
-          "reason": "heading_sw"
-        },
-        {
-          "ticker": "JETS",
-          "side": "short",
-          "reason": "squeeze_heading_ne"
-        },
-        {
-          "ticker": "XBI",
-          "side": "short",
-          "reason": "squeeze_heading_ne"
-        },
-        {
-          "ticker": "XPH",
+          "ticker": "WEAT",
           "side": "short",
           "reason": "rank_decay"
         }
@@ -2850,198 +2733,74 @@
       "flags": [],
       "weights": {
         "IHI": 0.106,
-        "XLP": 0.106,
+        "VTV": 0.106,
         "KBWP": 0.106,
-        "VIG": 0.106,
-        "IWD": 0.106,
-        "VOE": 0.106,
         "EWC": 0.106,
-        "SPY": 0.318,
-        "WEAT": -0.06
+        "VIG": 0.106,
+        "VOE": 0.106,
+        "XLP": 0.106,
+        "SGOV": 0.318,
+        "CORN": -0.06
       },
       "costs": {
-        "commission": 18.77,
-        "slippage": 65.69,
-        "borrow": 0.48
+        "commission": 13.48,
+        "slippage": 93.63,
+        "borrow": 0.53
       },
-      "turnover": 1.576339,
-      "nav_net": 83347.87,
-      "nav_gross": 86306.18,
+      "turnover": 2.027938,
+      "nav_net": 92335.27,
+      "nav_gross": 96678.16,
       "nav_spy": 102756.91,
-      "ret_net": -0.006592,
-      "ret_gross": -0.005573,
+      "ret_net": -0.001488,
+      "ret_gross": -0.000323,
       "ret_spy": -0.027034
     },
     {
       "date": "2026-11-06",
       "bearish": true,
       "park": "SGOV",
-      "park_weight": 0.236,
+      "park_weight": 0.784,
       "longs": [
         {
           "ticker": "XBI",
-          "score": 6.6319,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLY",
-          "score": 4.7578,
+          "score": 58.3333,
           "reason": "cross"
         },
         {
           "ticker": "XLB",
-          "score": 3.5332,
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "KBWP",
-          "score": 1.7271,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLP",
-          "score": 1.6544,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VIG",
-          "score": 1.2285,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "VOE",
-          "score": 0.6704,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "EWC",
-          "score": 0.5002,
-          "reason": "incumbent"
+          "ticker": "XLY",
+          "score": 8.3333,
+          "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "WEAT",
-          "score": 11.6399,
-          "reason": "incumbent"
-        },
-        {
           "ticker": "EWZ",
-          "score": 10.5885,
+          "score": 16.6667,
           "reason": "cross"
         },
         {
           "ticker": "CPER",
-          "score": 2.5662,
+          "score": 0.0,
           "reason": "cross"
         }
       ],
       "exits": [
+        {
+          "ticker": "EWC",
+          "side": "long",
+          "reason": "rank_decay"
+        },
         {
           "ticker": "IHI",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "IWD",
-          "side": "long",
-          "reason": "rank_decay"
-        }
-      ],
-      "flags": [],
-      "weights": {
-        "XBI": 0.118,
-        "XLY": 0.118,
-        "XLB": 0.118,
-        "KBWP": 0.118,
-        "XLP": 0.118,
-        "VIG": 0.118,
-        "VOE": 0.118,
-        "EWC": 0.118,
-        "SGOV": 0.236,
-        "WEAT": -0.06,
-        "EWZ": -0.06,
-        "CPER": -0.06
-      },
-      "costs": {
-        "commission": 14.78,
-        "slippage": 53.87,
-        "borrow": 1.43
-      },
-      "turnover": 1.30234,
-      "nav_net": 82729.77,
-      "nav_gross": 85825.19,
-      "nav_spy": 99979.0,
-      "ret_net": 0.015558,
-      "ret_gross": 0.016405,
-      "ret_spy": 0.025949
-    },
-    {
-      "date": "2026-11-13",
-      "bearish": false,
-      "park": "SPY",
-      "park_weight": 0.354,
-      "longs": [
-        {
-          "ticker": "VNM",
-          "score": 5.8441,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLY",
-          "score": 4.5759,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "INDA",
-          "score": 4.6562,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XBI",
-          "score": 3.7925,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XRT",
-          "score": 2.7344,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLF",
-          "score": 2.4192,
-          "reason": "cross"
-        },
-        {
-          "ticker": "XLB",
-          "score": 0.6612,
-          "reason": "incumbent"
-        }
-      ],
-      "shorts": [
-        {
-          "ticker": "EWZ",
-          "score": 16.0387,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "WEAT",
-          "score": 4.9711,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "CPER",
-          "score": 4.4121,
-          "reason": "incumbent"
-        }
-      ],
-      "exits": [
-        {
-          "ticker": "EWC",
-          "side": "long",
-          "reason": "rank_decay"
-        },
-        {
           "ticker": "KBWP",
           "side": "long",
           "reason": "rank_decay"
@@ -3057,117 +2816,71 @@
           "reason": "rank_decay"
         },
         {
+          "ticker": "VTV",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
           "ticker": "XLP",
           "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CORN",
+          "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "VNM": 0.118,
-        "XLY": 0.118,
-        "INDA": 0.118,
-        "XBI": 0.118,
-        "XRT": 0.118,
-        "XLF": 0.118,
-        "XLB": 0.118,
-        "SPY": 0.354,
+        "XBI": 0.112,
+        "XLB": 0.112,
+        "XLY": 0.112,
+        "SGOV": 0.784,
         "EWZ": -0.06,
-        "WEAT": -0.06,
         "CPER": -0.06
       },
       "costs": {
-        "commission": 17.28,
-        "slippage": 69.77,
-        "borrow": 1.45
+        "commission": 15.74,
+        "slippage": 79.49,
+        "borrow": 1.06
       },
-      "turnover": 1.662622,
-      "nav_net": 83929.85,
-      "nav_gross": 87233.17,
-      "nav_spy": 102573.36,
-      "ret_net": -0.057525,
-      "ret_gross": -0.056471,
-      "ret_spy": -0.085581
+      "turnover": 1.726094,
+      "nav_net": 92102.62,
+      "nav_gross": 96646.98,
+      "nav_spy": 99979.0,
+      "ret_net": 0.002534,
+      "ret_gross": 0.00358,
+      "ret_spy": 0.025949
     },
     {
-      "date": "2026-11-20",
+      "date": "2026-11-13",
       "bearish": true,
-      "park": null,
-      "park_weight": 0.0,
+      "park": "SGOV",
+      "park_weight": 0.6,
       "longs": [
         {
-          "ticker": "UNG",
-          "score": 13.1087,
-          "reason": "cross"
-        },
-        {
-          "ticker": "INDA",
-          "score": 8.1249,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLU",
-          "score": 6.7535,
-          "reason": "cross"
-        },
-        {
-          "ticker": "SCHH",
-          "score": 6.455,
-          "reason": "cross"
-        },
-        {
-          "ticker": "TLT",
-          "score": 5.6871,
-          "reason": "cross"
-        },
-        {
-          "ticker": "VNM",
-          "score": 4.5555,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "ITB",
-          "score": 4.4974,
-          "reason": "cross"
-        },
-        {
-          "ticker": "HYG",
-          "score": 4.1067,
-          "reason": "cross"
-        },
-        {
-          "ticker": "CORN",
-          "score": 4.041,
+          "ticker": "XLF",
+          "score": 41.6667,
           "reason": "cross"
         },
         {
           "ticker": "XRT",
-          "score": 3.4874,
-          "reason": "incumbent"
-        }
-      ],
-      "shorts": [
-        {
-          "ticker": "GDX",
-          "score": 15.0782,
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "CLOU",
-          "score": 10.9904,
+          "ticker": "INDA",
+          "score": 8.3333,
           "reason": "cross"
         },
         {
-          "ticker": "EWZ",
-          "score": 8.039,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "ARKK",
-          "score": 7.1919,
+          "ticker": "VNM",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
+      "shorts": [],
       "exits": [
         {
           "ticker": "XBI",
@@ -3190,118 +2903,194 @@
           "reason": "rank_decay"
         },
         {
-          "ticker": "WEAT",
+          "ticker": "EWZ",
           "side": "short",
-          "reason": "squeeze_heading_ne"
+          "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "UNG": 0.124,
-        "INDA": 0.124,
-        "XLU": 0.124,
-        "SCHH": 0.124,
-        "TLT": 0.124,
-        "VNM": 0.124,
-        "ITB": 0.124,
-        "HYG": 0.124,
-        "CORN": 0.124,
-        "XRT": 0.124,
-        "GDX": -0.06,
-        "CLOU": -0.06,
-        "EWZ": -0.06,
-        "ARKK": -0.06
+        "XLF": 0.1,
+        "XRT": 0.1,
+        "INDA": 0.1,
+        "VNM": 0.1,
+        "SGOV": 0.6
       },
       "costs": {
-        "commission": 28.0,
-        "slippage": 78.87,
-        "borrow": 1.82
+        "commission": 11.73,
+        "slippage": 47.85,
+        "borrow": 0.0
       },
-      "turnover": 1.996817,
-      "nav_net": 78994.91,
-      "nav_gross": 82307.06,
+      "turnover": 1.037092,
+      "nav_net": 92276.48,
+      "nav_gross": 96992.96,
+      "nav_spy": 102573.36,
+      "ret_net": -0.013556,
+      "ret_gross": -0.01291,
+      "ret_spy": -0.085581
+    },
+    {
+      "date": "2026-11-20",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.118,
+      "longs": [
+        {
+          "ticker": "CORN",
+          "score": 75.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IYF",
+          "score": 33.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "ITB",
+          "score": 16.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "VBR",
+          "score": 16.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "HYG",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "TLT",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "UNG",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XLU",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IYR",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "CLOU",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "ARKK",
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "GDX",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "INDA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VNM",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLF",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XRT",
+          "side": "long",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "CORN": 0.118,
+        "IYF": 0.118,
+        "ITB": 0.118,
+        "VBR": 0.118,
+        "HYG": 0.118,
+        "TLT": 0.118,
+        "UNG": 0.118,
+        "XLU": 0.118,
+        "IYR": 0.118,
+        "SGOV": 0.118,
+        "CLOU": -0.06,
+        "ARKK": -0.06,
+        "GDX": -0.06
+      },
+      "costs": {
+        "commission": 26.61,
+        "slippage": 96.67,
+        "borrow": 1.57
+      },
+      "turnover": 2.12688,
+      "nav_net": 90902.29,
+      "nav_gross": 95740.74,
       "nav_spy": 93794.99,
-      "ret_net": -0.011217,
-      "ret_gross": -0.009841,
+      "ret_net": 0.004904,
+      "ret_gross": 0.006277,
       "ret_spy": 0.055827
     },
     {
       "date": "2026-11-27",
       "bearish": true,
       "park": "SGOV",
-      "park_weight": 0.13,
+      "park_weight": 0.708,
       "longs": [
         {
-          "ticker": "UNG",
-          "score": 10.597,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLU",
-          "score": 5.3719,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "SCHH",
-          "score": 4.5692,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "INDA",
-          "score": 4.1257,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "TLT",
-          "score": 2.3057,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "HYG",
-          "score": 1.7269,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "ITB",
-          "score": 1.5922,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "XLC",
-          "score": 1.4083,
-          "reason": "cross"
+          "ticker": "KBWP",
+          "score": 33.3333,
+          "reason": "momentum_cross"
         },
         {
           "ticker": "DIA",
-          "score": 0.3128,
+          "score": 16.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IYR",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "XLC",
+          "score": 8.3333,
           "reason": "cross"
         }
       ],
       "shorts": [
         {
-          "ticker": "GDX",
-          "score": 26.3681,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "ARKK",
-          "score": 12.2603,
-          "reason": "incumbent"
-        },
-        {
-          "ticker": "NANR",
-          "score": 8.1212,
+          "ticker": "XBI",
+          "score": 33.3333,
           "reason": "cross"
         },
         {
-          "ticker": "CLOU",
-          "score": 5.8787,
-          "reason": "incumbent"
+          "ticker": "EWC",
+          "score": 0.0,
+          "reason": "cross"
         },
         {
-          "ticker": "EWZ",
-          "score": 4.4052,
-          "reason": "incumbent"
+          "ticker": "NANR",
+          "score": 0.0,
+          "reason": "cross"
         }
       ],
       "exits": [
@@ -3311,47 +3100,87 @@
           "reason": "ratio_below_100"
         },
         {
-          "ticker": "VNM",
+          "ticker": "HYG",
           "side": "long",
           "reason": "rank_decay"
         },
         {
-          "ticker": "XRT",
+          "ticker": "ITB",
           "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IYF",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IYR",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "TLT",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "UNG",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VBR",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLU",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "ARKK",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "CLOU",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "GDX",
+          "side": "short",
           "reason": "rank_decay"
         }
       ],
       "flags": [],
       "weights": {
-        "UNG": 0.13,
-        "XLU": 0.13,
-        "SCHH": 0.13,
-        "INDA": 0.13,
-        "TLT": 0.13,
-        "HYG": 0.13,
-        "ITB": 0.13,
-        "XLC": 0.13,
-        "DIA": 0.13,
-        "SGOV": 0.13,
-        "GDX": -0.06,
-        "ARKK": -0.06,
-        "NANR": -0.06,
-        "CLOU": -0.06,
-        "EWZ": -0.06
+        "KBWP": 0.118,
+        "DIA": 0.118,
+        "IYR": 0.118,
+        "XLC": 0.118,
+        "SGOV": 0.708,
+        "XBI": -0.06,
+        "EWC": -0.06,
+        "NANR": -0.06
       },
       "costs": {
-        "commission": 21.11,
-        "slippage": 35.24,
+        "commission": 27.32,
+        "slippage": 104.37,
         "borrow": 0.0
       },
-      "turnover": 0.902968,
-      "nav_net": 78052.5,
-      "nav_gross": 81497.09,
+      "turnover": 2.288419,
+      "nav_net": 91216.38,
+      "nav_gross": 96341.73,
       "nav_spy": 99031.28,
       "ret_net": null,
       "ret_gross": null,
       "ret_spy": null
     }
   ],
-  "flags": []
+  "flags": [
+    "family_conflict_dropped_short:CORN"
+  ]
 }
