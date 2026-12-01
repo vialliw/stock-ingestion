@@ -4573,3 +4573,50 @@ Forward-looking notes (known, non-blocking):
   reproduces publish stats identically (park change publish-neutral).
 - Late-IPO NaN-skip verified on real data: 82/99 tickers valid at
   2015-01-02; all 17 post-2014 names absent from the feature frame.
+- **Challenger (C) review: APPROVED-WITH-ADVISORIES** — numbers, park
+  fallback, split integrity and gate all independently re-verified on
+  real data (see EVENTS.log); advisories: report could state no
+  top-15 candidate meets the gate (best +1.4pp < +2pp), bump gate is
+  advisory-only not code-enforced, relaxed-index composition bias is
+  disclosed-not-quantified. Awaiting Critic (D) final acceptance.
+
+## RRG-PORT-T6 accepted (2026-12-01, critic D) — long-window re-fit REJECTED, cal-1.0 retained
+
+Final acceptance: **PASS**. All 3 ACs verified via `poll_tasks --verify`
+(evidence map on the EVENTS.log critic entry); `check_loops --src-dir src`
+exit 0. Independently re-verified:
+
+- **rules.yaml untouched** — not in commit 9cb3f79's file list; live file
+  reads `version: cal-1.0`, `calibrated_through: 2026-11-27`, cal-1.0 params.
+- **Report complete** — `portfolio_calibration.md` has the long-window
+  protocol (train 470w / validate 123w / publish holdout 29 Fridays), the
+  rejected cal-2.0 params + split table, an explicit gate-failure decision
+  section, and the prior cal-1.0 report archived verbatim in the appendix.
+- **Publish-neutral engine change** — `portfolio_backtest.json` diff in the
+  T6 commit is exactly the `generated_at` line; stats (-8.69% / Sharpe
+  -1.766 / 28 intervals) identical. `portfolio.md` diff = timestamp + the
+  pre-IPO park-fallback methodology note.
+- **Focused tests** 46/46; scope clean (output_files + blackboard only).
+
+**What the long window taught us:** positive train (0.52) + validate (0.94)
+Sharpe over ~600 wks suggests some persistent signal edge in the rule
+family — better than cal-1.0's own train (0.17). But the May-Nov 2026
+publish regime defeated every configuration: the chosen candidate scored
+-1.95/-12.5% and even the best top-15 holdout cum (+1.4pp vs baseline)
+missed the +2pp bump gate. The mechanical book remains a **tracked
+baseline, not a proven alpha source** — the edge is regime-conditional and
+the current regime does not pay for it.
+
+**Forward-looking notes (non-blocking):**
+
+- *A2 process hazard (D concurs):* the calibrator's bump gate is
+  advisory-only — a write-path run without `--md-only` rewrites rules.yaml
+  even on gate failure (report WARNING only). Next re-fit should
+  auto-`--md-only` on gate failure or require a `--force-bump` flag. No new
+  task filed; flag for whoever next touches `rrg_portfolio_calibrate.py`.
+- *A3:* relaxed clean index (min_valid=50/99) thins the early-window
+  universe — composition bias disclosed, not quantified.
+- *A4:* park fallback checks SGOV at rebalance date t only; a missing t+1
+  bar flat-carries one week (pre-existing missing-bar semantics).
+- *A5:* the 623rd obs (2026-12-04) scores only in `full`, not holdout —
+  harmless.
