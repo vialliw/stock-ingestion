@@ -5885,5 +5885,43 @@
         "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
       }
     ]
+  },
+  {
+    "id": "RRG-EDGE-T2",
+    "title": "RRA composite-signal study: LAGGING->IMPROVING and other key transitions conditioned on heading (NE/↗) and velocity magnitude quantiles — the early-rotation-with-thrust hypothesis; reuse rra_signal_study machinery incl. Newey-West inference",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "RRG-EDGE-T1"
+    ],
+    "input_files": [
+      "scripts/rra_signal_study.py",
+      "scripts/rrg_portfolio.py",
+      "docs/rra/rra_signal_efficacy.md"
+    ],
+    "output_files": [
+      "scripts/rra_signal_study.py",
+      "tests/test_rra_signal_study.py",
+      "docs/rra/rra_signal_efficacy_composites.md"
+    ],
+    "note": "User hypothesis: crossing LAGGING->IMPROVING with ↗ heading AND high velocity is the early-rotation entry. Plain transition (T1): no edge (1w +0.10%/t0.96, 4w +0.04%/t0.19, 13w -0.43%/t-0.99, n=1438). Composite untested. At a LAGGING->IMPROVING cross dm>0 is mechanical but dr can be negative — ↗ requires both axes improving; velocity magnitude isolates thrust. Frame as a SMALL PRE-REGISTERED hypothesis family (~15-20 rows), not fishing: multiple-testing bar should reflect that.",
+    "acceptance_criteria": [
+      {
+        "id": "RRG-EDGE-T2-AC1",
+        "check": "docs/rra/rra_signal_efficacy_composites.md exists with NW-corrected results for the composite family: LAGGING->IMPROVING × heading NE × velocity quantile (top-50%/25%/10%), same composite for IMPROVING->LEADING (control), velocity-tercile splits of the plain LAGGING->IMPROVING transition, and a low-velocity negative control",
+        "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_composites.md',encoding='utf-8').read(); need=['LAGGING','IMPROVING','velocity','NW','control']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('composite report sections ok')\""
+      },
+      {
+        "id": "RRG-EDGE-T2-AC2",
+        "check": "Report includes user-format lines for the headline composite (PnL x% in y weeks vs p% holding SPY), a verdict per composite with event counts (flag n<100 as low-power), and honest treatment of the velocity quantile definition (cross-sectional vs pooled, stated)",
+        "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_composites.md',encoding='utf-8').read(); assert 'PnL of' in r and 'holding SPY' in r and 'verdict' in r.lower(); print('format ok')\""
+      },
+      {
+        "id": "RRG-EDGE-T2-AC3",
+        "check": "Tests pass including composite-mask unit tests (synthetic frames)",
+        "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
+      }
+    ]
   }
 ]
