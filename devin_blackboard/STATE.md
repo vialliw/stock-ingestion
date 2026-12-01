@@ -4702,3 +4702,31 @@ Docs-only change; publish artifacts untouched.
   clause). No dedicated task filed — neither is a real defect.
 - **Verdict: RRG-PORT-T7 ACCEPTED.** All acceptance criteria satisfied
   with concrete evidence; publish scope clean.
+
+## RRG-EDGE-T1 done (executor, 2026-12-01) — signal-efficacy event study
+
+`python scripts/rra_signal_study.py` → `docs/rra/rra_signal_efficacy.md`.
+774 relaxed-index weeks (2012-02-10→2026-12-04), 71,111 valid
+ticker-weeks, 99-ETF universe, verbatim compute_rrg (min_valid=0.5 → 50).
+
+**Answer: no RRA metric family shows exploitable predictive edge.**
+
+- Baseline (all ticker-weeks) itself trails SPY: 1w mean exc −0.09%
+  (t=−8.88), 4w −0.37% (t=−17.19) — equal-weight universe drag vs
+  cap-weighted SPY. Raw negative t on any signal is therefore NOT
+  evidence of signal quality; the report adds a signal-vs-baseline
+  differential (Δexc, Welch Δt) to every table.
+- Quadrant residence (the basic test): LEADING 1w exc −0.08% vs base
+  −0.09% (Δt=+0.65, n=23,280) → no edge. LAGGING Δt=−0.42, IMPROVING
+  Δt=−1.13, WEAKENING Δt=+1.27 — all no edge.
+- Golden cross IMPROVING→LEADING: 4w −0.54% (t=−3.50, n=1,196) but
+  Δ=−0.17% vs baseline → no edge. rs_ratio ↑100 4w Δt=−0.80 → no edge.
+- Best 4w differential anywhere: WEAKENING→WEAKENING Δ=+0.23%
+  (Δt=2.63) — below the ~3.5 multiple-testing bar. Negative
+  differentials only: residence/IMPROVING Δ=−0.23% (Δt=−4.41),
+  rs_ratio ↓100 Δ=−0.29% (Δt=−2.88), fresh-LEADING lead_w 1–2 1w
+  Δ=−0.10% (Δt=−2.18) — mild SHORT-side, not portfolio-grade.
+- Consistent with cal-1.0 and cal-2.0 both losing to SPY at book level.
+- Tests: tests/test_rra_signal_study.py 15/15 (synthetic frames, no
+  Flight). --verify 3/3 PASS; check_loops exit 0. Next: challenger C /
+  critic D review.
