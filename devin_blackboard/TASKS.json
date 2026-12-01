@@ -5755,5 +5755,50 @@
       "remote:README.md"
     ],
     "acceptance_criteria": "Remote REPORT_INDEX.md links report/portfolio.html after the next auto_index run; README weekly-reports section mentions the portfolio page."
+  },
+  {
+    "id": "RRG-PORT-T6",
+    "title": "RRA-PORT long-window re-calibration: make eval start configurable (--eval-start), re-run the rule grid on ~2015+ weekly data across multiple regimes, compare vs cal-1.0, and bump rules to cal-2.0 only if the long-window fit demonstrably improves holdout results",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "done",
+    "depends_on": [
+      "RRG-PORT-T2"
+    ],
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "scripts/rrg_portfolio.py",
+      "scripts/rrg_portfolio_calibrate.py",
+      "docs/rra/portfolio_rules.yaml",
+      "docs/rra/portfolio_calibration.md"
+    ],
+    "output_files": [
+      "scripts/rrg_portfolio_calibrate.py",
+      "scripts/rrg_portfolio.py",
+      "tests/test_rrg_portfolio_calibrate.py",
+      "tests/test_rrg_portfolio.py",
+      "docs/rra/portfolio_rules.yaml",
+      "docs/rra/portfolio_calibration.md",
+      "docs/rra/portfolio_backtest.json",
+      "docs/rra/portfolio.md"
+    ],
+    "note": "Motivation: cal-1.0 fit on ~48 weekly obs (Jan-2026+) is low-power; net -8.69% vs SPY -0.97% on the publish window. weekly_close spans 2010-2026; a ~2015 eval start gives ~600 obs across 2018 vol shock, 2020 crash/recovery, 2022 bear, 2023-24 rally. Publish window (2026-05-15..2026-11-27) becomes a true holdout.",
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T6-AC1",
+        "check": "--eval-start flag exists on rrg_portfolio_calibrate.py; a long-window grid run (eval start 2015 or earlier, or earliest feasible) completes and the calibration report documents: long-window chosen params, train/validate split, publish-window (2026-05-15+) holdout stats, and a side-by-side vs cal-1.0",
+        "command": "python -c \"import re; s=open('scripts/rrg_portfolio_calibrate.py',encoding='utf-8').read(); assert '--eval-start' in s; r=open('docs/rra/portfolio_calibration.md',encoding='utf-8').read(); assert 'cal-2.0' in r or 'rejected' in r.lower(); assert 'cal-1.0' in r\""
+      },
+      {
+        "id": "RRG-PORT-T6-AC2",
+        "check": "Pre-SGOV park handled: when the park ticker (SGOV) has no price for a bearish week before 2020-06, the engine falls back to SPY (or explicitly documents another rule); pytest passes including a unit test covering pre-SGOV weeks",
+        "command": "python -m pytest tests/test_rrg_portfolio.py tests/test_rrg_portfolio_calibrate.py -x -q"
+      },
+      {
+        "id": "RRG-PORT-T6-AC3",
+        "check": "Decision recorded: rules.yaml version is cal-2.0 with long-window params (only if the report shows the long-window pick improved publish-window holdout net return vs cal-1.0), OR version stays cal-1.0 with the rejection rationale written into portfolio_calibration.md",
+        "command": "python -c \"import yaml; r=yaml.safe_load(open('docs/rra/portfolio_rules.yaml',encoding='utf-8')); v=r['version']; assert v in ('cal-1.0','cal-2.0'), v; print(v)\""
+      }
+    ]
   }
 ]

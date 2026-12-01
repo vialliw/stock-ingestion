@@ -13,13 +13,27 @@ space, parsimony-biased, train/validate split reported").
   sweep is a parameter scan through its calibration hooks
   (``feat_map`` / ``score_frames`` / breadth term), not a second
   implementation.
-* **Evaluation window:** 2026-01-02 -> latest clean weekly date
-  (~48 weekly obs, computed from ``weekly_close`` only — Jan–Apr has
-  no prompt JSONs, which the design explicitly allows).
-* **Split:** train = Jan–Aug 2026, validate = Sep–Nov 2026.  The grid
-  is scored on TRAIN only; the validate window is a holdout reported
-  for the top-k + the chosen set — the fit's fragility is the point of
-  the exercise.
+* **Evaluation window:** ``--eval-start`` (default 2026-01-02) ->
+  latest clean weekly date.  RRG-PORT-T6 added the flag for the
+  long-window re-fit: ``--eval-start 2015-01-02`` evaluates ~620
+  weekly obs across the 2018 vol shock, 2020 crash/recovery, 2022
+  bear and 2023–24 rally.
+* **Clean index (long window):** the calibrator passes
+  ``min_valid = ceil(MIN_VALID_FRAC * universe)`` to the engine's
+  ``compute_metric_frames`` — a week is an eval date iff at least half
+  the 99-ticker universe has valid metrics.  Without it the verbatim
+  all-tickers mask would start the window at ~2021 (SGOV's 2020-06
+  IPO + 34-week metric warm-up would void every earlier date).  The
+  verbatim mask still governs ``--check-metrics`` / ``--rebuild``.
+* **Split:** train = eval-start -> ``--train-end``; validate =
+  ``--train-end`` -> ``--val-end``; publish holdout = report Fridays
+  after ``--val-end`` (2026-05-15+ when val-end is 2026-05-08 — the
+  29-week publish window then never touches either scoring window).
+  The grid is scored on TRAIN only; validate + holdout are reported
+  for the top-k + the chosen set + the cal-1.0 baseline.
+* **Pre-SGOV park:** the engine falls back to SPY for bearish weeks
+  before SGOV's first quote (2020-06-05) — flagged
+  ``park_fallback:SGOV->SPY``.
 * **Objective:** net-of-cost Sharpe of the weekly series (IBKR Pro
   Fixed cost model, same as the engine), tiebroken by |maxDD| sanity
   then turnover.  Excess-vs-SPY Sharpe is reported alongside.
@@ -49,13 +63,15 @@ space, parsimony-biased, train/validate split reported").
 CLI::
 
     python scripts/rrg_portfolio_calibrate.py [--n-jobs N] [--top-k K]
-        [--train-end YYYY-MM-DD] [--rules PATH] [--no-write]
-        [--max-combos N]
+        [--eval-start YYYY-MM-DD] [--train-end YYYY-MM-DD]
+        [--val-end YYYY-MM-DD] [--rules PATH] [--no-write]
+        [--md-only] [--version V] [--max-combos N]
 
-~48 weekly observations is a tiny sample — results are illustrative;
-re-fit cadence is quarterly per the design.
+~48 weekly observations (the default 2026 window) is a tiny sample —
+results are illustrative; re-fit cadence is quarterly per the design.
 
-Author: stock-ingestion RRG-PORT-T2
+Author: stock-ingestion RRG-PORT-T2 / RRG-PORT-T6 (--eval-start,
+relaxed clean index, publish-window holdout, cal-1.0 baseline)
 =============================================================================
 """
 
@@ -98,6 +114,15 @@ BREADTH_RECHECK_TOP = 50               # train leaders re-scored with breadth on
 SHARPE_TIE_BAND = 0.10                 # parsimony band around best train Sharpe
 TOP_K = 15                             # rows shown / re-scored on validate+full
 VERSION = "cal-1.0"
+# Long-window (RRG-PORT-T6): a week counts as an eval date when at
+# least this share of the universe has valid metrics — late-IPO names
+# (SGOV 2020-06, thematic ETFs 2014-2020) are NaN-skipped per date by
+# build_features instead of voiding every early date.
+MIN_VALID_FRAC = 0.50
+# cal-2.0 gate: bump only when the long-window pick beats cal-1.0 on
+# the publish-window holdout net cum by at least this margin AND does
+# not post a worse holdout Sharpe.
+HOLDOUT_BUMP_MARGIN = 0.02
 
 # Frozen seed-0.1 rule book — verbatim copy of
 # docs/rra/portfolio_rules.yaml at the T1 impl commit (git show
@@ -401,20 +426,26 @@ def choose(rows_sorted: Sequence[dict],
 
 def write_rules_yaml(path: os.PathLike | str, base_rules: dict,
                      chosen: dict, calibrated_through: str,
-                     version: str) -> dict:
+                     version: str,
+                     window_desc: Optional[str] = None) -> dict:
     """Rewrite the rule book: fitted params + version +
     calibrated_through; costs block + families + regime_overrides
-    carried forward verbatim from ``base_rules``."""
+    carried forward verbatim from ``base_rules``.
+
+    ``window_desc`` is the one-line train/validate window string
+    embedded in the header comment (default: the original T2 window)."""
     rules = combo_to_rules(base_rules, chosen)
     rules["version"] = version
     rules["calibrated_through"] = calibrated_through
     p = rules["params"]
+    if window_desc is None:
+        window_desc = (f"train 2026-01-02..{TRAIN_END.isoformat()}, "
+                       "validate Sep-Nov 2026")
     header = (
         "# =============================================================================\n"
         "# RRA-PORT rule book — docs/enhancements/rrg_portfolio_design.md v2.2\n"
         "# =============================================================================\n"
-        f"# CALIBRATED parameter set (RRG-PORT-T2 exhaustive grid, train\n"
-        f"# 2026-01-02..{TRAIN_END.isoformat()}, validate Sep-Nov 2026).\n"
+        f"# CALIBRATED parameter set (exhaustive grid — {window_desc}).\n"
         "# Grid search details + split performance: portfolio_calibration.md.\n"
         "# Downstream consumers key off `version`.\n"
     )
@@ -431,17 +462,29 @@ def _fmt_params_block(rules: dict) -> str:
         default_flow_style=False) + "```"
 
 
-def _row_line(rank: int, row: dict) -> str:
+def _fmt_cell(s: dict, key: str, pct: bool = False) -> str:
+    if not s or key not in s:
+        return "—"
+    v = s[key]
+    return f"{v:.1%}" if pct else f"{v:.2f}"
+
+
+def _row_line(rank: int, row: dict, has_holdout: bool = False) -> str:
     tr = row["stats"]
     va = row.get("validate") or {}
     fu = row.get("full") or {}
-    return (f"| {rank} | `{combo_label(row['combo'])}` "
+    line = (f"| {rank} | `{combo_label(row['combo'])}` "
             f"| {row['eff']} | {tr['sharpe']:.2f} | {tr['cum_return']:.1%} "
             f"| {tr['max_drawdown']:.1%} | {tr['avg_turnover_per_rebal']:.0%} "
-            f"| {va.get('sharpe', float('nan')):.2f} "
-            f"| {va.get('cum_return', float('nan')):.1%} "
-            f"| {fu.get('sharpe', float('nan')):.2f} "
-            f"| {fu.get('cum_return', float('nan')):.1%} |")
+            f"| {_fmt_cell(va, 'sharpe')} "
+            f"| {_fmt_cell(va, 'cum_return', pct=True)} "
+            f"| {_fmt_cell(fu, 'sharpe')} "
+            f"| {_fmt_cell(fu, 'cum_return', pct=True)} |")
+    if has_holdout:
+        ho = row.get("holdout") or {}
+        line += (f" {_fmt_cell(ho, 'sharpe')} "
+                 f"| {_fmt_cell(ho, 'cum_return', pct=True)} |")
+    return line
 
 
 def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
@@ -453,7 +496,7 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "# RRA-PORT Rule Calibration — `portfolio_calibration.md`",
         "",
         f"Generated: {datetime.now().isoformat(timespec='seconds')} · "
-        f"rules version `{ctx['version']}` · "
+        f"{ctx.get('version_desc') or 'rules version `' + ctx['version'] + '`'} · "
         f"calibrated_through `{ctx['calibrated_through']}`",
         "",
         "Internal doc. Engine: `scripts/rrg_portfolio.py` — the sweep "
@@ -464,12 +507,22 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "",
         f"- Evaluation window: **{ctx['eval_first']} → {ctx['eval_last']}** "
         f"({ctx['n_eval']} weekly obs, {ctx['n_eval'] - 1} intervals) — "
-        "metrics computed from `weekly_close` only (Jan–Apr has no "
-        "prompt JSONs; allowed by design §Decision 2).",
+        "metrics computed from `weekly_close` only (prompt JSONs cover "
+        "only the publish window; allowed by design §Decision 2).",
         f"- **Train** {ctx['train_first']} → {ctx['train_last']} "
         f"({ctx['n_train']} wks) · **validate** {ctx['val_first']} → "
         f"{ctx['val_last']} ({ctx['n_val']} wks). Grid scored on train "
         "only; validate is a holdout.",
+        f"- **Publish holdout:** {ctx['hold_desc']}",
+        f"- Clean index: **≥{ctx['min_valid']} of {ctx['n_universe']} "
+        "tickers** with valid metrics (relaxed mask — late-IPO names "
+        "carry NaN metrics and are skipped per date by "
+        "`build_features`; without it SGOV's 2020-06 IPO would push "
+        "the index start to ~2021).",
+        "- **Pre-SGOV park:** bearish weeks before SGOV's first quote "
+        "(2020-06-05) park the residual in SPY — engine flag "
+        "`park_fallback:SGOV->SPY` (else the residual would silently "
+        "flat-line at 0 via carry-flat).",
         "- Objective: **net-of-cost Sharpe** (weekly, IBKR Pro Fixed "
         "costs), tiebreak |maxDD| then turnover; excess-vs-SPY Sharpe "
         "reported alongside.",
@@ -512,13 +565,52 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         f"## Top-{len(top)} by objective (train)",
         "",
         "| # | params | eff | train Sharpe | train cum | maxDD | "
-        "turn | val Sharpe | val cum | full Sharpe | full cum |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "turn | val Sharpe | val cum | full Sharpe | full cum |"
+        + (" hold Sharpe | hold cum |" if ctx["has_holdout"] else ""),
+        "|---|---|---|---|---|---|---|---|---|---|---|"
+        + ("---|---|" if ctx["has_holdout"] else ""),
     ]
     for i, r in enumerate(top):  # justified: ≤top-k markdown row assembly — string formatting per record.
-        lines.append(_row_line(i + 1, r))
+        lines.append(_row_line(i + 1, r, has_holdout=ctx["has_holdout"]))
     tr, va, fu = (chosen["stats"], chosen.get("validate") or {},
                   chosen.get("full") or {})
+    ho = chosen.get("holdout") or {}
+    base = ctx["baseline"]
+    split_rows = [
+        _split_row(f"chosen `{ctx['version']}`", "train", tr),
+        _split_row(f"chosen `{ctx['version']}`", "validate", va),
+        _split_row(f"chosen `{ctx['version']}`", "full", fu),
+    ]
+    if ctx["has_holdout"]:
+        split_rows.append(
+            _split_row(f"chosen `{ctx['version']}`", "holdout", ho))
+    split_rows += [
+        _split_row(ctx["baseline_label"], "train",
+                   base.get("train") or {}),
+        _split_row(ctx["baseline_label"], "validate",
+                   base.get("validate") or {}),
+        _split_row(ctx["baseline_label"], "full", base.get("full") or {}),
+    ]
+    if ctx["has_holdout"]:
+        split_rows.append(_split_row(ctx["baseline_label"], "holdout",
+                                     base.get("holdout") or {}))
+    split_rows += [
+        _split_row(ctx["seed_label"], "train", seed["stats"]),
+        _split_row(ctx["seed_label"], "validate",
+                   seed.get("validate") or {}),
+        _split_row(ctx["seed_label"], "full", seed.get("full") or {}),
+    ]
+    if ctx["has_holdout"]:
+        split_rows.append(_split_row(ctx["seed_label"], "holdout",
+                                     seed.get("holdout") or {}))
+    split_rows += [
+        _split_row("SPY 100%", "train", spy["train"]),
+        _split_row("SPY 100%", "validate", spy["validate"]),
+        _split_row("SPY 100%", "full", spy["full"]),
+    ]
+    if ctx["has_holdout"]:
+        split_rows.append(_split_row("SPY 100%", "holdout",
+                                     spy["holdout"]))
     lines += [
         "",
         f"## Chosen parameters — `{ctx['version']}`",
@@ -535,16 +627,15 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "| series | window | Sharpe | cum | ann | vol | maxDD | "
         "hit vs SPY | turnover | cost drag |",
         "|---|---|---|---|---|---|---|---|---|---|",
-        _split_row("chosen", "train", tr),
-        _split_row("chosen", "validate", va),
-        _split_row("chosen", "full", fu),
-        _split_row(ctx["seed_label"], "train", seed["stats"]),
-        _split_row(ctx["seed_label"], "validate",
-                   seed.get("validate") or {}),
-        _split_row(ctx["seed_label"], "full", seed.get("full") or {}),
-        _split_row("SPY 100%", "train", spy["train"]),
-        _split_row("SPY 100%", "validate", spy["validate"]),
-        _split_row("SPY 100%", "full", spy["full"]),
+    ]
+    lines += split_rows
+    lines += [
+        "",
+        "## Publish-window holdout & decision",
+        "",
+    ]
+    lines += ctx["decision"]
+    lines += [
         "",
         "## Fragility & overfit framing",
         "",
@@ -555,8 +646,9 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "## Caveats",
         "",
         f"- ~{ctx['n_eval']} weekly observations total "
-        f"(train {ctx['n_train']}, validate {ctx['n_val']}) — a tiny "
-        "sample; every number above is illustrative, not a forecast.",
+        f"(train {ctx['n_train']}, validate {ctx['n_val']}"
+        + (f", holdout {ctx['n_hold']}" if ctx["has_holdout"] else "")
+        + ") — every number above is illustrative, not a forecast.",
         "- Same-bar Friday-close execution (lookahead-free, mildly "
         "optimistic vs Monday execution — disclosed in the design).",
         "- Breadth term uses OR semantics with the SMA flag (either "
@@ -568,6 +660,24 @@ def write_calibration_md(path: os.PathLike | str, ctx: dict) -> None:
         "degradation) per design; `version` bumps each re-fit.",
         "",
     ]
+    # Extend, don't erase (RRG-PORT-T6): the previous report is
+    # archived verbatim under an appendix so earlier calibration
+    # narratives survive a re-fit.  A nested prior appendix is
+    # trimmed to keep the file bounded (older runs live in git).
+    p = Path(path)
+    prior = p.read_text(encoding="utf-8").strip() if p.exists() else ""
+    if prior:
+        marker = "## Appendix — prior calibration report"
+        if marker in prior:
+            prior = prior[: prior.index(marker)].rstrip()
+        lines += [
+            "---",
+            "",
+            "## Appendix — prior calibration report (archived verbatim)",
+            "",
+            prior,
+            "",
+        ]
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -611,7 +721,7 @@ def _fragility_notes(chosen: dict, rows_sorted: Sequence[dict],
         notes.append(
             f"- Top-{len(top)} cohort mean train→validate Sharpe "
             f"decay: {float(np.mean(decays)):+.2f} — the grid's best "
-            "regions are partly noise-mined, as expected at ~48 obs.")
+            "regions are partly noise-mined.")
     for window in ("train", "validate"):
         s = spy[window]
         notes.append(
@@ -680,8 +790,16 @@ def main(argv: Optional[list] = None) -> int:
                     "portfolio_rules.yaml + portfolio_calibration.md.")
     parser.add_argument("--rules", default=str(rp.DEFAULT_RULES_PATH),
                         help="seed rules YAML (costs/families carried forward)")
+    parser.add_argument("--eval-start", default=EVAL_START.isoformat(),
+                        help="first eval date YYYY-MM-DD — RRG-PORT-T6 "
+                             "long-window runs use 2015-01-02 "
+                             f"(default {EVAL_START.isoformat()})")
     parser.add_argument("--train-end", default=TRAIN_END.isoformat(),
                         help="last date of the train window (validate = after)")
+    parser.add_argument("--val-end", default=None,
+                        help="last date of the validate window — report "
+                             "Fridays after this are the publish holdout, "
+                             "reported but never scored on")
     parser.add_argument("--n-jobs", type=int,
                         default=min(8, os.cpu_count() or 4),
                         help="worker processes for the grid (1 = sequential)")
@@ -689,35 +807,61 @@ def main(argv: Optional[list] = None) -> int:
                         help="rows reported + re-scored on validate/full")
     parser.add_argument("--max-combos", type=int, default=None,
                         help="truncate the grid (smoke runs only)")
+    parser.add_argument("--version", default=VERSION,
+                        help="version label written to rules.yaml on the "
+                             f"write path (default {VERSION})")
+    parser.add_argument("--md-only", action="store_true",
+                        help="write portfolio_calibration.md only; leave "
+                             "rules.yaml untouched (rejected-bump path)")
     parser.add_argument("--no-write", action="store_true",
                         help="score + print; do not rewrite artifacts")
     args = parser.parse_args(argv)
 
+    eval_start = date.fromisoformat(args.eval_start)
     train_end = date.fromisoformat(args.train_end)
+    val_end = date.fromisoformat(args.val_end) if args.val_end else None
     base_rules = rp.load_rules(args.rules)
-    base_version = base_rules.get("version")
+    base_version = str(base_rules.get("version") or "base")
     # F2: the seed baseline is scored on the FROZEN seed-0.1 rules —
     # base_rules is the fitted cal-* set once T2 has run, not a seed.
     seed_rules = load_seed_rules()
     seed_label = str(seed_rules.get("version") or "seed-0.1")
 
-    print("RRA-PORT-T2 calibration")
+    print("RRA-PORT-T2/T6 calibration")
     print(f"  base rules: {args.rules} (version {base_version})")
     print(f"  seed baseline: frozen SEED_01_YAML ({seed_label})")
-    df, pivot, raw_pivot = rp._load_prices(EVAL_START)
+    df, pivot, raw_pivot = rp._load_prices(eval_start)
     universe = rp.build_universe()
+    # T6: relaxed clean index — a week needs >= MIN_VALID_FRAC of the
+    # universe with valid metrics; without it SGOV's 2020-06 IPO would
+    # hold the all-tickers mask hostage until ~2021.
+    min_valid = int(np.ceil(MIN_VALID_FRAC * len(universe)))
     frames = rp.compute_metric_frames(
-        pivot, universe, rp.BENCHMARK, RRG_PRESETS["ETFs"]["period"])
-    all_eval = [d for d in frames["dates"] if d.date() >= EVAL_START]
+        pivot, universe, rp.BENCHMARK, RRG_PRESETS["ETFs"]["period"],
+        min_valid=min_valid)
+    all_eval = [d for d in frames["dates"] if d.date() >= eval_start]
     train_dates = [d for d in all_eval if d.date() <= train_end]
-    val_dates = [d for d in all_eval if d.date() > train_end]
+    val_cut = val_end if val_end is not None else date.max
+    val_dates = [d for d in all_eval
+                 if train_end < d.date() <= val_cut]
+    # Publish holdout: the dated report Fridays after --val-end (the
+    # committed backtest's exact window, apples-to-apples vs cal-1.0) —
+    # falling back to every eval date after val_end when no reports
+    # land there.
+    hold_dates = []
+    if val_end is not None:
+        hold_dates = [pd.Timestamp(d) for d in rp.report_dates()
+                      if d > val_end and pd.Timestamp(d) in frames["dates"]]
+        if not hold_dates:
+            hold_dates = [d for d in all_eval if d.date() > val_end]
     if len(train_dates) < 5 or len(val_dates) < 2:
         raise ValueError(
             f"split too small: {len(train_dates)} train / "
             f"{len(val_dates)} validate eval dates")
     print(f"  eval window: {all_eval[0].date()} -> {all_eval[-1].date()} "
-          f"({len(all_eval)} wks) | train {len(train_dates)} "
-          f"| validate {len(val_dates)}")
+          f"({len(all_eval)} wks, min_valid={min_valid}/"
+          f"{len(universe)}) | train {len(train_dates)} "
+          f"| validate {len(val_dates)} | holdout {len(hold_dates)}")
 
     combos = grid_combos()
     if args.max_combos:
@@ -745,40 +889,99 @@ def main(argv: Optional[list] = None) -> int:
     rows = rank_rows(rows + brows)
     chosen, near = choose(rows)
 
-    # Re-score top-k + chosen + seed on validate and full windows.
+    # Re-score top-k + chosen + seed + the cal-1.0 baseline on the
+    # validate / holdout / full windows.
     ctx_val = _make_ctx(pivot, frames, raw_pivot, base_rules, val_dates)
-    ctx_full = _make_ctx(pivot, frames, raw_pivot, base_rules, all_eval)
-    windows = {"validate": ctx_val, "full": ctx_full}
+    windows = {"validate": ctx_val}
+    if hold_dates:
+        windows["holdout"] = _make_ctx(pivot, frames, raw_pivot,
+                                       base_rules, hold_dates)
+    windows["full"] = _make_ctx(pivot, frames, raw_pivot, base_rules,
+                                all_eval)
     top = rows[: args.top_k]
     seen = set()
-    for r in top:  # justified: ≤top-k rows; each re-score is a full backtest on two more windows.
+    for r in top:  # justified: ≤top-k rows; each re-score is a full backtest per window.
         _rescore(r, windows)
         seen.add(id(r))
     if id(chosen) not in seen:
         _rescore(chosen, windows)
     seed_eval = {}
-    for name, ctx in windows.items():  # justified: 2 windows; seed baseline re-scored per window.
+    for name, ctx in windows.items():  # justified: ≤3 windows; seed baseline re-scored per window.
         out = _eval_rules(seed_rules, ctx)
         seed_eval[name] = out["stats"]
         seed_eval[f"{name}_spy"] = out["spy"]
-    out = _eval_rules(seed_rules,
-                      _make_ctx(pivot, frames, raw_pivot, base_rules,
-                                train_dates))
+    ctx_train = _make_ctx(pivot, frames, raw_pivot, base_rules,
+                          train_dates)
+    out = _eval_rules(seed_rules, ctx_train)
     seed_row = {"stats": out["stats"], "validate": seed_eval["validate"],
                 "full": seed_eval["full"]}
     spy = {"train": out["spy"], "validate": seed_eval["validate_spy"],
            "full": seed_eval["full_spy"]}
+    # cal-1.0 baseline: the CURRENT rules.yaml scored on every window —
+    # the side-by-side the cal-2.0 gate compares against.  Its
+    # regime_overrides apply only on publish dates, so the holdout row
+    # reproduces the committed backtest's book.
+    base_eval = {"train": _eval_rules(base_rules, ctx_train)["stats"]}
+    for name, ctx in windows.items():  # justified: ≤3 windows; baseline re-scored per window.
+        base_eval[name] = _eval_rules(base_rules, ctx)["stats"]
+    if hold_dates:
+        seed_row["holdout"] = seed_eval["holdout"]
+        spy["holdout"] = seed_eval["holdout_spy"]
 
     calibrated_through = str(all_eval[-1].date())
     fitted_rules = combo_to_rules(base_rules, chosen["combo"])
-    fitted_rules["version"] = VERSION
+    fitted_rules["version"] = args.version
     fitted_rules["calibrated_through"] = calibrated_through
+
+    # ---- cal-2.0 gate: publish-holdout comparison vs cal-1.0 ----
+    decision = ["- No `--val-end` supplied — this run uses the "
+                "two-way train/validate split; no publish holdout "
+                "window was scored."]
+    if hold_dates:
+        ch, ba = chosen["holdout"], base_eval["holdout"]
+        d_cum = ch["cum_return"] - ba["cum_return"]
+        d_shp = ch["sharpe"] - ba["sharpe"]
+        gate_met = d_cum >= HOLDOUT_BUMP_MARGIN and d_shp >= 0.0
+        if args.no_write:
+            outcome = "dry run — artifacts unchanged"
+        elif args.md_only:
+            outcome = (f"**{base_version} retained** — rules.yaml "
+                       "left unchanged; this report records the "
+                       "rejected long-window candidate"
+                       + (" (gate not met)" if not gate_met
+                          else " (retained despite gate — see notes)"))
+        else:
+            outcome = (f"**rules.yaml rewritten to `{args.version}`**"
+                       + (" — publish-holdout gate met"
+                          if gate_met else
+                          " — WARNING: written although the gate was "
+                          "not met"))
+        decision = [
+            f"Holdout = **{hold_dates[0].date()} → "
+            f"{hold_dates[-1].date()}** ({len(hold_dates)} wks) — the "
+            "dated report Fridays after `--val-end` (the published "
+            "backtest window). It enters neither the train scoring "
+            "nor the validate re-score; it is reported post-hoc only.",
+            "",
+            f"- chosen `{args.version}`: Sharpe {ch['sharpe']:.2f}, "
+            f"net cum {ch['cum_return']:.1%}, maxDD "
+            f"{ch['max_drawdown']:.1%}.",
+            f"- `{base_version}` baseline: Sharpe {ba['sharpe']:.2f}, "
+            f"net cum {ba['cum_return']:.1%}, maxDD "
+            f"{ba['max_drawdown']:.1%}.",
+            f"- Δ vs baseline: cum {d_cum:+.1%}, Sharpe {d_shp:+.2f} "
+            f"— bump gate Δcum ≥ {HOLDOUT_BUMP_MARGIN:.0%} and "
+            f"ΔSharpe ≥ 0 → **{'MET' if gate_met else 'NOT MET'}**.",
+            f"- **Outcome:** {outcome}.",
+        ]
 
     ctx = {
         "rows_sorted": rows, "top": top, "chosen": chosen,
         "seed": seed_row, "seed_label": seed_label,
+        "baseline": base_eval,
+        "baseline_label": f"`{base_version}` (current rules)",
         "spy": spy, "fitted_rules": fitted_rules,
-        "version": VERSION, "calibrated_through": calibrated_through,
+        "version": args.version, "calibrated_through": calibrated_through,
         "eval_first": str(all_eval[0].date()),
         "eval_last": calibrated_through, "n_eval": len(all_eval),
         "train_first": str(train_dates[0].date()),
@@ -786,6 +989,18 @@ def main(argv: Optional[list] = None) -> int:
         "n_train": len(train_dates),
         "val_first": str(val_dates[0].date()),
         "val_last": str(val_dates[-1].date()), "n_val": len(val_dates),
+        "has_holdout": bool(hold_dates), "n_hold": len(hold_dates),
+        "version_desc": (
+            f"rules version `{args.version}`" if not (
+                args.no_write or args.md_only) else
+            f"candidate `{args.version}` — rules.yaml left at "
+            f"`{base_version}`"),
+        "hold_desc": (f"{hold_dates[0].date()} → "
+                      f"{hold_dates[-1].date()} ({len(hold_dates)} "
+                      "report Fridays)" if hold_dates else
+                      "none — no `--val-end` supplied"),
+        "min_valid": min_valid, "n_universe": len(universe),
+        "decision": decision,
         "best_sharpe": rows[0]["stats"]["sharpe"], "n_near": len(near),
         "n_grid": len(combos) + len(bcombos),
         "notes": _fragility_notes(chosen, rows, top, spy),
@@ -804,15 +1019,33 @@ def main(argv: Optional[list] = None) -> int:
     if chosen.get("validate"):
         print(f"  valid  sharpe {chosen['validate']['sharpe']:.2f} "
               f"cum {chosen['validate']['cum_return']:.1%}")
+    if chosen.get("holdout"):
+        bh = base_eval["holdout"]
+        print(f"  holdout sharpe {chosen['holdout']['sharpe']:.2f} "
+              f"cum {chosen['holdout']['cum_return']:.1%}  "
+              f"(baseline {base_version}: sharpe {bh['sharpe']:.2f} "
+              f"cum {bh['cum_return']:.1%})")
     if chosen.get("full"):
         print(f"  full   sharpe {chosen['full']['sharpe']:.2f} "
               f"cum {chosen['full']['cum_return']:.1%}")
 
     if not args.no_write:
-        write_rules_yaml(args.rules, base_rules, chosen["combo"],
-                         calibrated_through, VERSION)
+        window_desc = (
+            f"train {train_dates[0].date()}..{train_dates[-1].date()}"
+            f" ({len(train_dates)} wks), validate "
+            f"{val_dates[0].date()}..{val_dates[-1].date()}"
+            f" ({len(val_dates)} wks)"
+            + (f", publish holdout {hold_dates[0].date()}.."
+               f"{hold_dates[-1].date()} ({len(hold_dates)} wks)"
+               if hold_dates else ""))
+        if not args.md_only:
+            write_rules_yaml(args.rules, base_rules, chosen["combo"],
+                             calibrated_through, args.version,
+                             window_desc=window_desc)
+            print(f"\nwrote {args.rules}")
+        else:
+            print(f"\n[md-only] {args.rules} left unchanged")
         write_calibration_md(CALIBRATION_MD, ctx)
-        print(f"\nwrote {args.rules}")
         print(f"wrote {CALIBRATION_MD}")
     else:
         print("\n[no-write] artifacts unchanged")

@@ -1,6 +1,6 @@
 # RRA Portfolio Backtest — 130/30 RRG rules book
 
-Generated: 2026-11-30T00:41:17 · rules version `cal-1.0` · calibrated_through: 2026-11-27
+Generated: 2026-12-01T09:09:52 · rules version `cal-1.0` · calibrated_through: 2026-11-27
 
 ## Methodology
 
@@ -8,7 +8,7 @@ Generated: 2026-11-30T00:41:17 · rules version `cal-1.0` · calibrated_through:
 - 10 long seats × 10% base + 0.6%×#shorts each (proceeds-funded: long gross = 100% + short gross); 5 short seats × 6%.
 - Long entry: `rs_ratio` cross ≥100 (+momentum-cross alt); exits: ratio <100 / heading ↙ / rank decay 1w. Shorts mirror.
 - Rank score = 0.0·velocity + 1.0·consistency; incumbent hysteresis δ = 0.0; one name per ETF family per book, family never both sides.
-- Unfilled long seats park in SPY (SGOV when bearish: SPY < 20w SMA).
+- Unfilled long seats park in SPY (SGOV when bearish: SPY < 20w SMA; SGOV pre-IPO weeks fall back to SPY).
 - Costs (IBKR Pro Fixed): $0.005/sh min $1.0 cap 1% of trade + 5.0 bps slippage + 50.0 bps/yr short borrow. Headline = net-of-cost.
 - Universe: 99 ETFs (the dashboard preset); Close = adjusted total-return from `weekly_close`.
 

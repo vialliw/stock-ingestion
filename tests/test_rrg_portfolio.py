@@ -519,6 +519,79 @@ def test_backtest_bearish_week_parks_sgov():
     assert res["weeks"][1]["park"] == "SGOV"
 
 
+def test_backtest_pre_sgov_bearish_week_parks_spy():
+    """RRG-PORT-T6: SGOV first prices 2020-06-05 — a bearish week with
+    no SGOV quote falls back to parking the residual in SPY (flagged),
+    instead of silently flat-lining it at 0 via carry_flat."""
+    pivot, frames, eval_dates, rules = _synthetic_backtest_inputs()
+    # SGOV pre-IPO on the 2nd eval date; quoted again on the 3rd.
+    pivot.loc[eval_dates[1], "SGOV"] = np.nan
+    rules["regime_overrides"] = {
+        str(pd.Timestamp(eval_dates[1]).date()): True,
+        str(pd.Timestamp(eval_dates[2]).date()): True,
+    }
+    res = rp.run_backtest(pivot, frames, eval_dates, rules)
+    wk = res["weeks"]
+    assert wk[0]["park"] == "SPY"
+    # bearish + no SGOV quote -> residual parks SPY, flagged
+    assert wk[1]["bearish"] and wk[1]["park"] == "SPY"
+    assert wk[1]["weights"].get("SGOV", 0.0) == 0.0
+    assert wk[1]["weights"]["SPY"] == pytest.approx(1.0)
+    assert "park_fallback:SGOV->SPY" in wk[1]["flags"]
+    # the parked NAV earns the SPY interval return, not a flat carry
+    assert wk[1]["ret_gross"] == pytest.approx(wk[1]["ret_spy"], abs=1e-6)
+    # once SGOV quotes again, a bearish week parks SGOV as before
+    assert wk[2]["bearish"] and wk[2]["park"] == "SGOV"
+    assert "park_fallback:SGOV->SPY" in res["flags"]
+
+
+def test_backtest_nan_metric_ticker_never_seated():
+    """Pre-IPO thematic tickers carry NaN metrics on early dates —
+    build_features drops them, so they can never take a seat (nor a
+    weight) on a week they did not yet trade."""
+    pivot, frames, eval_dates, rules = _synthetic_backtest_inputs(
+        tickers=("AAA", "NEW"))
+    # NEW has no metrics at all (pre-IPO); AAA crosses in week 0.
+    for c in ("ratio", "momo", "ratio_prev", "momo_prev", "dr", "dm",
+              "velocity", "lead_w", "lag_w", "consistency",
+              "lag_consistency", "angle"):
+        frames[c]["NEW"] = np.nan
+    for c in ("heading", "quadrant", "quadrant_prev", "vel_dir"):
+        frames[c]["NEW"] = None
+    frames["ratio"].loc[eval_dates[0], "AAA"] = 101.0
+    frames["ratio_prev"].loc[eval_dates[0], "AAA"] = 99.0
+    res = rp.run_backtest(pivot, frames, eval_dates, rules)
+    for w in res["weeks"]:
+        assert "NEW" not in w["weights"]
+        assert all(x["ticker"] != "NEW"
+                   for x in w["longs"] + w["shorts"])
+
+
+def test_metric_frames_min_valid_relaxes_clean_index():
+    """The min_valid hook keeps a week when >=N universe tickers have
+    valid metrics — the strict all-tickers mask would otherwise void
+    every date before a late-IPO ticker (e.g. SGOV 2020-06) warms up."""
+    idx = pd.date_range("2014-01-03", periods=80, freq="W-FRI")
+    spy = pd.Series(np.linspace(300, 360, len(idx)), index=idx)
+    aaa = pd.Series(np.linspace(100, 150, len(idx)), index=idx)
+    bbb = pd.Series(np.nan, index=idx)
+    bbb.iloc[-40:] = np.linspace(50.0, 80.0, 40)  # IPOs mid-window
+    pivot = pd.DataFrame({"AAA": aaa, "BBB": bbb, "SPY": spy})
+    strict = rp.compute_metric_frames(pivot, ["AAA", "BBB"], "SPY", 14)
+    relaxed = rp.compute_metric_frames(pivot, ["AAA", "BBB"], "SPY", 14,
+                                       min_valid=1)
+    # relaxed index is a superset — BBB's warm-up no longer voids AAA's
+    assert len(relaxed["dates"]) > len(strict["dates"])
+    assert set(strict["dates"]) <= set(relaxed["dates"])
+    early = relaxed["dates"][0]
+    assert early not in set(strict["dates"])
+    # on an early relaxed date the pre-IPO ticker is metric-NaN and
+    # build_features drops it — the NaN-skip contract seat selection
+    # relies on
+    feat = rp.build_features(relaxed, early)
+    assert "AAA" in feat.index and "BBB" not in feat.index
+
+
 def test_backtest_carry_flat_flag():
     pivot, frames, eval_dates, rules = _synthetic_backtest_inputs()
     raw = pivot.copy()

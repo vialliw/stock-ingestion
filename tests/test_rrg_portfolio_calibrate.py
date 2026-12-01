@@ -365,3 +365,41 @@ def test_breadth_hook_flips_flag_only_when_enabled():
     res_on = rp.run_backtest(pivot, frames, eval_dates, rules)
     assert all(w["bearish"] for w in res_on["weeks"])
     assert all(w["park"] == "SGOV" for w in res_on["weeks"])
+
+
+# ------------------------------------------------------------------
+# RRG-PORT-T6 — long-window plumbing (eval-start / holdout / version)
+# ------------------------------------------------------------------
+
+
+def test_row_line_holdout_columns():
+    """The top-k row gains two holdout cells only when a holdout
+    window exists (publish Fridays after --val-end)."""
+    row = {"combo": _full_combo(), "eff": 0,
+           "stats": {"sharpe": 1.0, "cum_return": 0.10,
+                     "max_drawdown": -0.05,
+                     "avg_turnover_per_rebal": 0.5},
+           "holdout": {"sharpe": -0.5, "cum_return": -0.02}}
+    line = rc._row_line(1, row, has_holdout=True)
+    assert line.count("|") == 14          # 13 cols incl. 2 holdout
+    assert "-0.50" in line and "-2.0%" in line
+    plain = rc._row_line(1, row)
+    assert plain.count("|") == 12         # holdout cells absent
+
+
+def test_write_rules_yaml_window_desc(tmp_path):
+    """The header records the actual train/validate window (the
+    long-window re-fit must not claim the 2026 T2 window)."""
+    base = _base_rules()
+    out = tmp_path / "portfolio_rules.yaml"
+    rc.write_rules_yaml(out, base, _full_combo(), "2026-12-04",
+                        "cal-2.0",
+                        window_desc="train 2015-01-02..2023-12-29 "
+                                    "(469 wks), validate 2024-01-05.."
+                                    "2026-05-08 (122 wks)")
+    text = out.read_text(encoding="utf-8")
+    assert "train 2015-01-02..2023-12-29" in text.split("\n")[3]
+    loaded = yaml.safe_load(text)
+    assert loaded["version"] == "cal-2.0"
+    assert loaded["calibrated_through"] == "2026-12-04"
+    rp.load_rules(out)

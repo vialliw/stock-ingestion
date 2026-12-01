@@ -23,7 +23,9 @@ confirmed"):
   short seat = 6% of NAV; unfilled short seats = 0; unfilled long
   seats are parked in SPY — or SGOV when the bearish-regime flag is on
   (SPY close < 30w SMA, ``w`` + Net-call override dates trainable via
-  ``regime_overrides`` in the rules file).
+  ``regime_overrides`` in the rules file).  Pre-IPO fallback: SGOV
+  first prices 2020-06-05 — a bearish week with no SGOV quote parks
+  the residual in SPY instead (flagged ``park_fallback:SGOV->SPY``).
 * **Rules** — long entry on ``rs_ratio`` crossing ≥100 (alt:
   ``rs_momentum`` cross while ratio ≥100); exits on ratio <100 /
   heading ↙ (SW) / rank decay out of top-(10+band) for N weeks;
@@ -209,7 +211,8 @@ def fetch_closes(tickers: Sequence[str], start: str,
 
 
 def compute_metric_frames(df_pivot: pd.DataFrame, tickers: Sequence[str],
-                          benchmark: str, period: int) -> dict:
+                          benchmark: str, period: int,
+                          min_valid: Optional[int] = None) -> dict:
     """Replicate every prompt-JSON metric as a per-week frame on the
     clean (all-tickers-valid) weekly index.
 
@@ -217,9 +220,23 @@ def compute_metric_frames(df_pivot: pd.DataFrame, tickers: Sequence[str],
     then derives velocity/heading/quadrant/deltas/lead_w/lag_w/
     consistency with the same formulas ``gen_ai_prompt`` applies to
     ``clean_ratio``/``clean_momo`` — vectorized over all weeks.
+
+    ``min_valid`` (RRG-PORT-T6 calibration hook, default strict): when
+    an int is given the date index is relaxed — a week is kept iff at
+    least ``min_valid`` universe tickers have finite ratio AND momentum,
+    instead of the verbatim all-tickers mask.  Late-IPO tickers then
+    carry NaN metric rows on early dates; ``build_features`` drops them
+    per date so they can never take a seat they did not exist for.
+    Per-ticker metric VALUES are unchanged (same formulas, same lookback
+    windows) — only the date index widens.
     """
     rrg = compute_rrg(df_pivot, tickers, benchmark, period)
-    cr, cm = rrg["clean_ratio"], rrg["clean_momo"]
+    if min_valid is None:
+        cr, cm = rrg["clean_ratio"], rrg["clean_momo"]
+    else:
+        ok = rrg["rs_ratio"].notna() & rrg["rs_momentum"].notna()
+        mask = ok.sum(axis=1) >= int(min_valid)
+        cr, cm = rrg["rs_ratio"][mask], rrg["rs_momentum"][mask]
 
     dr, dm = cr.diff(), cm.diff()
     velocity = np.sqrt(dr**2 + dm**2)
@@ -652,7 +669,9 @@ def run_backtest(df_pivot: pd.DataFrame, frames: dict,
     t→t+1 interval; costs (commission + slippage) are charged on the
     rebalance trade notional, borrow accrues per interval on short
     notional.  Missing bars carry flat (ffill'd price, 0 interval
-    return) and are flagged.
+    return) and are flagged.  Bearish weeks park the residual in SGOV;
+    when SGOV has no quote at t (pre its 2020-06-05 first price) the
+    residual parks in SPY instead — flagged ``park_fallback:SGOV->SPY``.
 
     Calibration hooks (pure caches — results identical to the default
     path): ``feat_map`` maps eval-date Timestamp -> prebuilt feature
@@ -687,6 +706,17 @@ def run_backtest(df_pivot: pd.DataFrame, frames: dict,
         t = pd.Timestamp(t)
         bearish = bool(flags_b.loc[t]) if t in flags_b.index else False
         park = "SGOV" if bearish else "SPY"
+        # Pre-IPO park fallback (RRG-PORT-T6): SGOV only prices from
+        # 2020-06-05 — on a bearish week with no SGOV quote the residual
+        # cannot actually be parked, and the interval math would
+        # silently flat-line it at 0 via carry_flat.  Fall back to SPY
+        # for that week (documented rule) and flag it.
+        park_fallback = False
+        if park == "SGOV" and (
+                "SGOV" not in df_pivot.columns
+                or t not in df_pivot.index
+                or not np.isfinite(df_pivot.loc[t, "SGOV"])):
+            park, park_fallback = "SPY", True
         feat = (feat_map[t] if feat_map is not None
                 else build_features(frames, t))
         if score_frames is not None:
@@ -728,6 +758,8 @@ def run_backtest(df_pivot: pd.DataFrame, frames: dict,
               "turnover": round(turnover / nav_net, 6),
               "nav_net": None, "nav_gross": None, "nav_spy": None,
               "ret_net": None, "ret_gross": None, "ret_spy": None}
+        if park_fallback:
+            wk["flags"].append("park_fallback:SGOV->SPY")
 
         # NAV snapshot at the rebalance date (post-cost for net).
         wk["nav_gross"], wk["nav_net"], wk["nav_spy"] = (
@@ -1010,7 +1042,8 @@ def emit_md(result: dict, rules: dict, eval_dates: Sequence,
         f"hysteresis δ = {p['rank']['hysteresis_delta']}; "
         "one name per ETF family per book, family never both sides.",
         f"- Unfilled long seats park in SPY (SGOV when bearish: SPY < "
-        f"{p['bearish_sma_weeks']}w SMA).",
+        f"{p['bearish_sma_weeks']}w SMA; SGOV pre-IPO weeks fall back "
+        "to SPY).",
         "- Costs (IBKR Pro Fixed): "
         f"${rules['costs']['commission_per_share']}/sh min "
         f"${rules['costs']['min_commission']} cap "
