@@ -5923,5 +5923,44 @@
         "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
       }
     ]
+  },
+  {
+    "id": "RRG-EDGE-T3",
+    "title": "RRA overextension/fade study: rs_ratio extreme levels, rolling-over-extended-leader composites, lag_w mirror buckets — test whether fading overextended rotations has short edge, with explicit borrow/turnover cost interpretation",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "RRG-EDGE-T2"
+    ],
+    "input_files": [
+      "scripts/rra_signal_study.py",
+      "scripts/rrg_portfolio.py",
+      "docs/rra/rra_signal_efficacy.md",
+      "docs/rra/rra_signal_efficacy_composites.md"
+    ],
+    "output_files": [
+      "scripts/rra_signal_study.py",
+      "tests/test_rra_signal_study.py",
+      "docs/rra/rra_signal_efficacy_fade.md"
+    ],
+    "note": "User hypothesis: fade overextended rotations (e.g. long-time LEADING -> short). T1 already answered the naive version: lead_w 7+ residence is baseline-adjusted POSITIVE (+0.79%/13w NW 1.93) — momentum persists, no signal-specific fade edge. Sharper untested variants: distance-conditioned stretch (rs_ratio LEVEL, not time), rolling-over composites, lag_w mirror. Carry forward all inference machinery: weekly cross-sectional differentials, contiguous + gap-aware NW, <30% coverage rule, paired contrasts.",
+    "acceptance_criteria": [
+      {
+        "id": "RRG-EDGE-T3-AC1",
+        "check": "docs/rra/rra_signal_efficacy_fade.md exists with NW-corrected results for the fade family: rs_ratio level buckets (>102/105/110 and mirror <98/95/90), lead_w 7+ x heading composites (rolling-over SE/SW/NW vs persistent NE), lag_w buckets (1-2/3-6/7+), and stretch-x-rollover composites (rs_ratio>105 x heading SW)",
+        "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_fade.md',encoding='utf-8').read(); need=['rs_ratio','lead_w','lag_w','NW','heading']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('fade report sections ok')\""
+      },
+      {
+        "id": "RRG-EDGE-T3-AC2",
+        "check": "Report includes user-format lines for headline rows, verdict per row, an explicit short-economics section (required magnitude to overcome 50bps/yr borrow + round-trip transaction costs at the tested horizons), and an overall verdict on the fade hypothesis",
+        "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_fade.md',encoding='utf-8').read(); assert 'PnL of' in r and 'holding SPY' in r; assert 'borrow' in r.lower(); assert 'verdict' in r.lower(); print('format ok')\""
+      },
+      {
+        "id": "RRG-EDGE-T3-AC3",
+        "check": "Tests pass including new fade-mask unit tests",
+        "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
+      }
+    ]
   }
 ]
