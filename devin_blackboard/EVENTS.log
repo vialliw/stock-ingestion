@@ -7953,3 +7953,4 @@ Evidence map:
     "output": "..................................                                       [100%]\n34 passed in 5.43s\n"
   }
 ]
+[executor] RRG-EDGE-T3 blackboard STATE updated after executor completion: fade/overextension report generated and verified 3/3; pytest 34/34; check_loops exit 0. Headline outcomes: upper-stretch momentum positive at 13w in every bucket; exact lead7xSE/SW rollover baseline-adjusted +0.54%/13w NW +1.53 (not a fade); rs_ratio>=105xSW +1.22%/13w NW +1.79 and SW-minus-notSW +1.65% NW 3.12/3.19 below strict bar but anti-fade; lower mirror shows downward persistence, not mean-reversion; max |effective NW| 2.63; short break-even 0.1196/0.1484/0.2347% at 1/4/13w, only weak >=110 1w magnitude clear; verdicts fade/short DEAD and mirror/long DEAD. Next Challenger C review.

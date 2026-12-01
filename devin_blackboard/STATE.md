@@ -1,6 +1,55 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (Critic D: RRG-EDGE-T2 FINAL ACCEPTANCE PASS — composite-signal study accepted; final conclusion below)
+Last Updated: 2026-12-01 (executor: RRG-EDGE-T3 fade study implementation complete; next Challenger C review)
 Current Branch: main
+
+## RRG-EDGE-T3 Executor completion (2026-12-01) — fade/overextension study ready for Challenger C
+
+Implemented the pre-registered 18-construct fade family in
+`scripts/rra_signal_study.py` and generated
+`docs/rra/rra_signal_efficacy_fade.md` end-to-end on the real 99-ETF universe
+(2012-02-10 → 2026-12-04, 774 metric weeks, 71,111 valid ticker-weeks).
+All 54 signal×horizon rows have finite effective inference; minimum row n is
+1,503 and there are zero n<100 LOW-POWER rows. Inference carries forward the
+weekly cross-sectional differential, contiguous NW, exact-calendar pair/
+conservative gap-aware NW, and paired-contrast machinery.
+
+- `python scripts/poll_tasks.py --verify RRG-EDGE-T3` — **3/3 PASS**.
+- `python -m pytest tests/test_rra_signal_study.py -x -q` — **34/34 PASS**
+  (new synthetic unit coverage for rs_ratio level buckets, lead_w×heading
+  composites, lag_w masks, stretch/oversold composites, and study structure).
+- `python scripts/check_loops.py --src-dir src` — **exit 0**, 17 files.
+- Headline user-format rows: exact lead_w7+×SE/SW 13w PnL **+3.23%** vs
+  **+4.11%** holding SPY (raw excess -0.88%), but baseline-adjusted wkΔ is
+  **+0.54%** with NW **+1.53** — positive, not a fade. rs_ratio≥105×SW 13w
+  PnL **+3.74%** vs **+4.58%** SPY; baseline-adjusted wkΔ **+1.22%**, NW
+  **+1.79** — anti-fade. Extreme upper stretch rs_ratio≥110 13w wkΔ
+  **+0.67%**, NW +0.78.
+- Level answer: every upper-stretch bucket is baseline-adjusted positive at
+  13w (+0.34/+0.32/+0.33/+0.67% for 100–102/102–105/105–110/≥110); the only
+  negative extreme-stretch readings are small short-horizon values (≥110:
+  -0.13% 1w NW -1.55; -0.14% 4w NW -0.49). Momentum persists; ordering is not
+  strictly monotone, but no overextension sign-flip appears.
+- Rolling-over answer: lead7×SE/SW is positive vs baseline at all horizons;
+  the paired rollover-minus-persistent-NE contrast is negative but not
+  significant (-0.08/-0.29/-0.28% at 1/4/13w). rollover is worse than
+  continued NE leadership, yet still not a negative baseline-adjusted short.
+- Mirror answer: lower-discount buckets at 13w are +0.29/-0.04/-0.74/-0.59%;
+  extreme-minus-mild discount contrasts are negative at every horizon, so the
+  evidence is downward persistence rather than oversold mean-reversion.
+  lag_w7+ 13w wkΔ -0.18% NW -0.47; oversold≤95×NE 13w wkΔ -0.46% NW -1.06.
+- Multiple testing: no pre-registered fade row clears strict |NW|≥3.4;
+  maximum |effective NW| is **2.63**. The strongest anti-fade attribution,
+  stretch SW-minus-not-SW 13w, is positive +1.65% with contiguous NW 3.12 and
+  gap-aware 3.12/3.19 — close but below the bar and opposite the fade.
+- Short economics: representative break-even capture is **0.1196% / 0.1484% /
+  0.2347%** for 1/4/13w using 50bps/yr borrow plus 11bps round-trip
+  commission+slippage. Only one pre-registered short row clears even that
+  magnitude screen while ignoring significance: rs_ratio≥110 1w capture 0.13%
+  vs 0.1196%, statistically weak (NW -1.55). Overall verdicts:
+  **fade/short overextension DEAD**; **mirror/long mean-reversion DEAD**.
+
+Status: executor done and blackboard updated; next Challenger C independent
+review, then Critic D acceptance.
 
 ## RRG-EDGE-T2 — Critic D FINAL ACCEPTANCE: PASS (2026-12-01)
 
