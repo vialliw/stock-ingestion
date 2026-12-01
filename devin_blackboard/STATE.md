@@ -4640,3 +4640,65 @@ the current regime does not pay for it.
 - **Tests:** 59/59 focused; check_loops exit 0; AC1/AC2/AC3 all PASS.
 - Status: **done** — awaiting challenger (C) review if required by the
   orchestrator.
+
+## RRG-PORT-T7 challenger review (2026-12-01, C) — APPROVED-WITH-ADVISORIES
+
+Independently re-verified: `--verify` 3/3 PASS; longwindow JSON stats ==
+T6 report chosen `full` row (0.481/67.04%/-27.7%/$34,380);
+candidate_rules_cal2.yaml params identical to the report's embedded yaml
+block (7 deltas vs rules.yaml, costs/families/regime_overrides verbatim);
+HTML = 623 rows, exactly 29 report links on exactly the 29 publish
+Fridays, reportless weeks plain dates, title/lede mark it companion;
+publish engine path defaults strict (pipeline calls bare `--rebuild`);
+publish files clean in git; 59/59 focused; check_loops exit 0.
+
+Advisories (non-blocking): A1 — AC1's verify command is vacuous
+(`or abs(cum)>0` passes for any nonzero cum); numbers verified by hand.
+A2 — `render()` emits the `{lede_html}` template line unconditionally →
+next publish render gains one blank line (+1 byte) — cosmetic, fix by
+emitting the line only when lede is set. A3 — longwindow .md methodology
+still says "rebalance over the dated RRA report weeks" (publish template
+carryover). Next: Critic D final acceptance.
+
+## Idea-3 SPY-core satellite design drafted (2026-12-01, orchestrator, sibling session)
+
+Polished the user's third portfolio idea into
+`docs/enhancements/rrg_portfolio_spy_core_design.md` (PROPOSAL v0.1,
+awaiting user review): SPY core 60–80% guaranteed floor, 3-seat long
+satellite equal-splitting `(1−c)+short_gross`, ≤2 short seats
+proceeds-funded. Sizing maps onto existing rules params — no new engine
+sizing code needed. Includes a §6 persistence-study decision gate
+recommended before implementation, and 5 open questions for the user.
+Docs-only change; publish artifacts untouched.
+
+## RRG-PORT-T7 accepted (critic D, 2026-12-01) — FINAL ACCEPTANCE
+
+- **--verify:** 3/3 PASS (re-run by D); AC3 focused suite 59/59.
+- **AC1 (manual, since the check command is vacuous per C-A1):**
+  `portfolio_longwindow.json` = `cal-2.0-candidate`,
+  2015-01-02..2026-12-04, 623 wks / 622 intervals; net cum **0.6704**,
+  Sharpe **0.481**, ann 4.4%, vol 16.1%, maxDD **-27.69%**, hit 46.8%,
+  turn 59.1%, cost drag **$34,380.06** — field-for-field equal to the
+  chosen cal-2.0 `full` row at `docs/rra/portfolio_calibration.md:101`
+  (0.48 / 67.0% / -27.7% / $34,380). SPY row matches :113 (0.82 / 333%).
+- **HTML:** 149,925 B; title marks it the long-window companion; lede
+  blockquote present; spans 2015-01-02..2026-12-04; net+gross+SPY stats
+  rows; exactly 29 report links, set-equal to the 29 publish weeks —
+  the other 594 Fridays degrade to plain dates.
+- **AC2 publish artifacts untouched:** `portfolio_backtest.json`
+  cal-1.0 / 29 wks / net cum -0.0869; `portfolio.md` header cal-1.0 /
+  calibrated_through 2026-11-27; `portfolio.html` publish title with 29
+  links; git clean on all tracked publish files.
+- **check_loops:** `python scripts/check_loops.py --src-dir src` → exit 0
+  (17 files).
+- **Advisory judgment:** A2 (unconditional `{lede_html}` template line →
+  +1 blank line in the next publish render) and A3 (longwindow `.md:7`
+  still says "rebalance over the dated RRA report weeks") are both
+  **cosmetic** — the publish HTML is gitignored/weekly-regenerated and
+  the longwindow md is a local companion whose JSON/HTML are truthful.
+  **Forward note:** bundle A2+A3 into a micro polish task the next time
+  `rrg_portfolio_html.py` or the md template is touched (emit the lede
+  line only when lede is set; parametrize the methodology rebalance
+  clause). No dedicated task filed — neither is a real defect.
+- **Verdict: RRG-PORT-T7 ACCEPTED.** All acceptance criteria satisfied
+  with concrete evidence; publish scope clean.
