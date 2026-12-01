@@ -1,6 +1,125 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (executor B: RRG-EDGE-T2 narrow REWORK complete — sparse-event gap-aware inference + direct thrust-vs-drift contrasts added; status done, awaiting Challenger C re-review)
+Last Updated: 2026-12-01 (Critic D: RRG-EDGE-T2 FINAL ACCEPTANCE PASS — composite-signal study accepted; final conclusion below)
 Current Branch: main
+
+## RRG-EDGE-T2 — Critic D FINAL ACCEPTANCE: PASS (2026-12-01)
+
+**CRITIC-D verdict: ACCEPTED.** Final acceptance re-ran every acceptance
+criterion and the mandatory hygiene checks in the critic session:
+
+- `python scripts/poll_tasks.py --verify RRG-EDGE-T2` — **ALL PASS, 3/3**:
+  AC1 composite report sections present (`composite report sections ok`);
+  AC2 user-format/verdict/quantile disclosure present (`format ok`);
+  AC3 `python -m pytest tests/test_rra_signal_study.py -x -q` **29/29 PASS**
+  in 11.50s.
+- `python scripts/check_loops.py --src-dir src` — **exit 0**; no unjustified
+  loops in 17 files.
+- Spot verification of `docs/rra/rra_signal_efficacy_composites.md`:
+  user-format PnL-vs-SPY lines are present (4 occurrences, including headline
+  LAGGING→IMPROVING × NE × top-25% 4w `+0.60%` vs SPY `+1.03%`); the
+  `Verdicts per composite` section covers all 15 constructs with per-horizon
+  event counts; parsed table minimum n is 112, so no current row requires an
+  n<100 LOW-POWER flag, while the report explicitly states the n<100 rule;
+  pooled full-sample event-velocity quantiles and the cross-sectional
+  alternative are both disclosed; no affirmative `SHORT edge`/`LONG edge` or
+  `clears the bar` claims occur; the sole `confirmed short` phrase is negated.
+- Verdict/table consistency independently parsed: 45 pre-registered rows,
+  maximum |effective NW| **2.86**; 9 paired contrasts, maximum |effective NW|
+  **2.88**. Golden-cross top-10% 13w is n=112, wkΔ **-5.85%**, contiguous NW
+  **-3.39**, but gap-aware NW **-1.91/-2.92** on only 83/774 event-weeks —
+  large negative candidate with fragile sparse-event inference, not a
+  confirmed short.
+- Scope: implementation commits `0733a62`/`a2fb641` touch only declared
+  output files (`scripts/rra_signal_study.py`,
+  `tests/test_rra_signal_study.py`,
+  `docs/rra/rra_signal_efficacy_composites.md`) plus blackboard files; no
+  `src/` edits. Working tree was clean before C/D blackboard verdict edits
+  and is expected clean after this blackboard commit.
+
+**FINAL SCIENTIFIC CONCLUSION for the user:**
+
+1. **The early-rotation-with-thrust hypothesis is dead as framed.** High
+   velocity does not rescue LAGGING→IMPROVING: the top-25% pooled-velocity
+   composite is only +0.60% over 4w versus +1.03% holding SPY, with weekly
+   baseline-adjusted differential -0.29% and effective NW about -0.6; by 13w
+   high velocity actively hurts (top-25% wkΔ -1.58%; top-10% wkΔ -3.75%).
+2. **Thrust beats drift at zero horizons robustly.** Direct same-week paired
+   thrust-minus-drift contrasts are negative at the economically relevant
+   4w/13w horizons — thrust entries underperform drift entries by roughly
+   0.8–7.0% per horizon depending on quantile/horizon (e.g. top25−bottom50
+   13w -2.96%, top10−bottom50 13w -6.96%); the small positive 1w contrasts
+   are not robust or significant.
+3. **After exact-calendar gap-aware inference, nothing long or short in the
+   composite family is significant.** No pre-registered composite row clears
+   |NW t|≥3.3 in either direction (max effective 2.86), and no paired
+   thrust-vs-drift contrast clears it (max effective 2.88). The golden-cross
+   high-velocity control is a large negative candidate but its inference is
+   fragile because events are sparse, so it is not a confirmed short. This
+   completes the evidence that RRA signals have no harvestable predictive
+   edge in this construction.
+
+Carried non-blocking advisory: `_effective_composite_nw` currently falls back
+to contiguous NW if a future sparse row's pair-normalized statistic is NaN
+(`scripts/rra_signal_study.py:1040-1044`). No current row is affected; future
+sparse rows should preferably become inconclusive rather than revert to the
+compressed statistic.
+
+Status: **RRG-EDGE-T2 accepted.**
+
+## RRG-EDGE-T2 — Challenger C re-review: APPROVED-WITH-ADVISORIES (2026-12-01)
+
+**CHALLENGER-C verdict: APPROVED-WITH-ADVISORIES** (HEAD `a2fb641`;
+implementation `0733a62`). Trusted nothing: independently reloaded the
+real Flight-backed data, rebuilt metric/forward frames, reconstructed
+pooled-quantile masks, recomputed weekly cross-sectional differentials,
+and direct-enumerated exact-calendar covariance pairs.
+
+1. **RESOLVED — golden-cross sparse inference.** Metric calendar is
+   exactly 774 contiguous 7-day weeks. IMPROVING→LEADING × NE × pooled
+   top-10% velocity 13w independently reproduced: q90=8.127369, n=112,
+   83/774 event-weeks (10.7235%), wkΔ **-5.8516885%**, contiguous NW
+   **-3.386084**, exact-calendar pair-normalized NW **-1.906484** and
+   conservative `/n` NW **-2.921355** — matching the reported
+   -1.91/-2.92. Direct pair enumeration matched the implementation;
+   missing weeks are not fabricated and only exact-distance pairs enter
+   each autocovariance.
+2. **RESOLVED — direct paired thrust-vs-drift contrasts.** Independently
+   reconstructed L2I q50=3.072839/q75=4.956867. top25−bottom50 13w:
+   114 shared weeks, mean **-2.961480%**, contiguous NW **-3.378995**,
+   gap pair/cons **-2.239499/-2.436755** (report -2.96%, -3.38,
+   -2.24/-2.44). Also reproduced top50−bottom50 4w (-0.809304%,
+   -2.030835, -2.105282/-1.935009) and top10−bottom50 13w
+   (-6.960310%, -3.717942, -2.877791/-3.139871).
+3. **RESOLVED — wording/verdict.** In-memory regeneration is
+   byte-identical to `docs/rra/rra_signal_efficacy_composites.md`
+   (sha256 prefix `65462dd776c9c6db`, 29,486 chars). Zero affirmative
+   `SHORT edge`/`LONG edge` or `clears the bar` claims; the only
+   "confirmed short" phrase is explicitly negated ("not a confirmed
+   short-side result"). Verdict remains **DEAD as framed** and the
+   golden-cross control is a large negative candidate with fragile/
+   inconclusive sparse-event inference.
+4. **RESOLVED — sparse rule and no-bar-clearance claims.** Parsed all
+   45 pre-registered rows plus 9 paired contrasts: max |effective NW|
+   **2.86** and **2.88**, exactly matching the report. Strict `<30%`
+   behavior verified at actual near rows (27.4/28.0% sparse use
+   pair-normalized; 34.0% dense uses contiguous) and synthetically at
+   0.299999 vs 0.30. Both contiguous and both gap-aware variants are
+   tabled for every row.
+5. **Hygiene PASS.** `python -m pytest tests/test_rra_signal_study.py
+   -q` **29/29** in 11.61s; `python scripts/check_loops.py --src-dir
+   src` exit **0** (17 files); pre-review worktree clean. Commit
+   `0733a62` touches exactly the declared output files plus blackboard;
+   no `src/` edits.
+
+**Non-blocking advisory:** `_effective_composite_nw` falls back to
+contiguous NW if a sparse row's pair-normalized statistic is NaN
+(`scripts/rra_signal_study.py:1040-1044`). No current row is affected,
+but future sparse rows should preferably become inconclusive rather
+than revert to compressed inference. Pair-normalized gap covariance is
+inherently unstable when exact-distance pair counts are tiny; the
+report already discloses this and tables the conservative variant.
+
+Status: C re-review complete; next Critic D final acceptance.
 
 ## RRG-EDGE-T2 rework done (executor B, 2026-12-01) — gap-aware inference + direct contrasts
 
