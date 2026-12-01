@@ -4620,3 +4620,23 @@ the current regime does not pay for it.
   bar flat-carries one week (pre-existing missing-bar semantics).
 - *A5:* the 623rd obs (2026-12-04) scores only in `full`, not holdout —
   harmless.
+
+## RRG-PORT-T7 done (executor) — long-window cal-2.0 companion page built
+
+- **New artifacts:** `docs/rra/candidate_rules_cal2.yaml` (rejected T6
+  candidate: momL=0 momS=0 hd=report d=1.0 w=(1,0) dlt=0 N=2 M=1 sma=30
+  br=0; costs/families/regime_overrides verbatim from the cal-1.0 book),
+  `docs/rra/portfolio_longwindow.json` + `.md` + `.html` (local
+  companion — `docs/rra/*.html` is gitignored, NOT publish-allowlisted).
+- **Backtest:** 2015-01-02 → 2026-12-04, 623 wks / 622 intervals on the
+  relaxed index (min_valid=50/99); net cum **+67.04%**, Sharpe **0.481**,
+  maxDD -27.7%, cost drag $34,380 — reproduces T6's full-window numbers
+  (0.48 / +67.0%) exactly.
+- **Engine/renderer hooks:** `--min-valid` + `--out-stem` on
+  `rrg_portfolio.py --rebuild`; `--no-overlay`/`--title`/`--lede` on
+  `rrg_portfolio_html.py`; report links now degrade to a plain date for
+  the ~594 reportless weeks. Bare `--rebuild` publish path stays
+  byte-compatible (publish JSON verified: cal-1.0 / 29 wk / -8.69%).
+- **Tests:** 59/59 focused; check_loops exit 0; AC1/AC2/AC3 all PASS.
+- Status: **done** — awaiting challenger (C) review if required by the
+  orchestrator.
