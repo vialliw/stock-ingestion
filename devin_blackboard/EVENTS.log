@@ -7709,3 +7709,7 @@ Verdict APPROVED-WITH-ADVISORIES — AC1/AC2/AC3 all satisfied with evidence. Ne
 (6) SCOPE CLEAN: commit 9cb3f79 touches only output_files + devin_blackboard; tree clean except uncommitted blackboard edits.
 (7) A2 ADVISORY JUDGMENT: concur it is a real process hazard, not a T6 defect — the bump gate is advisory-only; a write-path calibrator run without --md-only would rewrite rules.yaml even on gate failure (report WARNING only). Recorded as forward-looking note in STATE.md: next re-fit should auto-md-only on gate failure or require --force-bump. No new task filed.
 Verdict PASS — RRG-PORT-T6 stands done. Long-window re-fit REJECTED, cal-1.0 retained.
+
+[orchestrator] registered RRG-PORT-T7 (long-window backtest companion page portfolio_longwindow.html for cal-2.0 candidate params; publish artifacts stay cal-1.0) — user request.
+
+[2026-12-01T09:45:37.988077+00:00] [executor] claimed RRG-PORT-T7

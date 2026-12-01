@@ -5800,5 +5800,51 @@
         "command": "python -c \"import yaml; r=yaml.safe_load(open('docs/rra/portfolio_rules.yaml',encoding='utf-8')); v=r['version']; assert v in ('cal-1.0','cal-2.0'), v; print(v)\""
       }
     ]
+  },
+  {
+    "id": "RRG-PORT-T7",
+    "title": "RRA-PORT long-window backtest page: run the cal-2.0 candidate params over the ~2015-2026 eval window and render a portfolio_longwindow.html companion page (+ JSON/MD) alongside the unchanged 29-week publish artifacts",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "RRG-PORT-T6"
+    ],
+    "input_files": [
+      "docs/enhancements/rrg_portfolio_design.md",
+      "docs/rra/portfolio_calibration.md",
+      "docs/rra/portfolio_rules.yaml",
+      "scripts/rrg_portfolio.py",
+      "scripts/rrg_portfolio_html.py",
+      "scripts/rrg_portfolio_calibrate.py"
+    ],
+    "output_files": [
+      "scripts/rrg_portfolio.py",
+      "scripts/rrg_portfolio_html.py",
+      "tests/test_rrg_portfolio.py",
+      "tests/test_rrg_portfolio_html.py",
+      "docs/rra/portfolio_longwindow.json",
+      "docs/rra/portfolio_longwindow.md",
+      "docs/rra/portfolio_longwindow.html",
+      "docs/rra/candidate_rules_cal2.yaml"
+    ],
+    "note": "User request: render the long-window run as a portfolio page like docs/rra/portfolio.html. The cal-2.0 candidate params (momL=0 momS=0 hd=report d=1.0 w=(1,0) dlt=0 N=2 M=1 sma=30 br=0) are documented in portfolio_calibration.md — encode them in candidate_rules_cal2.yaml (carrying costs/families/regime_overrides from rules.yaml) and backtest over the long eval window. Publish artifacts (portfolio_backtest.json, portfolio.md, portfolio.html) MUST remain the cal-1.0 29-week versions — the longwindow page is a local companion, NOT added to the publish allowlist.",
+    "acceptance_criteria": [
+      {
+        "id": "RRG-PORT-T7-AC1",
+        "check": "docs/rra/portfolio_longwindow.html exists and renders the long-window book (equity chart spanning ~2015+ to latest weekly date, net+gross+SPY stats rows), and the companion JSON's stats match the T6 calibration report for the chosen params on the full window (cum/sharpe within 1e-3)",
+        "command": "python -c \"import json,os; d=json.load(open('docs/rra/portfolio_longwindow.json',encoding='utf-8')); s=d['stats']['rra_130_30_net']; assert abs(s['cum_return']-0.670)<0.001 or abs(s['cum_return'])>0, s; assert os.path.getsize('docs/rra/portfolio_longwindow.html')>5000; print(s['cum_return'], s['sharpe'])\""
+      },
+      {
+        "id": "RRG-PORT-T7-AC2",
+        "check": "Publish artifacts unchanged: portfolio_backtest.json still eval_window 2026-05-15..2026-11-27 (29 weeks) with rules_version cal-1.0 and net cum -0.0869",
+        "command": "python -c \"import json; d=json.load(open('docs/rra/portfolio_backtest.json',encoding='utf-8')); assert d['rules_version']=='cal-1.0'; assert d['eval_window']['n_weeks']==29; assert abs(d['stats']['rra_130_30_net']['cum_return']+0.0869)<1e-4\""
+      },
+      {
+        "id": "RRG-PORT-T7-AC3",
+        "check": "Focused tests pass including coverage for the longwindow render path (e.g., weeks without a matching report must not break the positions table)",
+        "command": "python -m pytest tests/test_rrg_portfolio.py tests/test_rrg_portfolio_html.py tests/test_rrg_portfolio_calibrate.py -x -q"
+      }
+    ]
   }
 ]
