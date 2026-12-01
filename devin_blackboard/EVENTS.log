@@ -7879,3 +7879,39 @@ Evidence map:
     "output": "..........................                                               [100%]\n26 passed in 3.32s\n"
   }
 ]
+
+[2026-12-01T11:48:44+00:00] [challenger] RRG-EDGE-T2 review: REJECTED — narrow inferential/wording rework required; core masks/tables/hygiene pass and primary DEAD-as-framed verdict is supported. Independently reloaded real data and reproduced IMPROVING->LEADING x NE x pooled top-10% velocity 13w exactly: n=112, wkDelta -5.8517%, naive weekly t=-3.523, contiguous NW(13)=-3.386. Multiple-testing bar is consistent/conservative (reported 3.3 vs exact two-sided Bonferroni z about 3.261 for 45 cells), so nominal clearance is real under the stated method. BLOCKING caveat: events are extremely sparse/clustered — 112 events in only 83 event-weeks over 774 calendar weeks, 63 singleton weeks, mean calendar gap 9.0 index weeks (median 4.5, max 56), only 29% adjacent — so contiguous 'NW lag 13' is not 13 calendar weeks. Exact-calendar pair sensitivity drops NW to -1.91 (pair-normalized) or -2.92 (conservative /n denominator), below the bar; contiguous lag sensitivity is boundary-fragile (lag1 -3.20, lag12 -3.32, lag13 -3.39). Therefore the report must not call this a robust SHORT edge/cleared bar without a composite-specific gap-aware sensitivity; downgrade to large negative candidate/fragile inference and preferably expose effective event-week n. Control logic: bottom-50% positive vs baseline is not itself the right thrust contradiction; direct same-week high-minus-low contrasts are the correct test. Independently computed top50-bottom50 4w -0.81%, contiguous NW -2.03; top25-bottom50 13w -2.96%, contiguous NW -3.38 but gap-aware only about -2.24/-2.44 — stronger against thrust, yet also not robust at the strict bar after spacing sensitivity. Velocity quantiles: pooled-over-events implemented exactly as specced/disclosed; split-half drift modest and ad-hoc expanding-past-events sensitivity left economics essentially unchanged (I2L q90 13w wkDelta -5.86%, NW -3.11; L2I q75 13w -1.65%, NW -2.36), so look-ahead does not rescue the hypothesis. Positive rows are controls/low-velocity or sub-conventional 1w readings; no hidden positive high-thrust evidence. Hygiene: pytest 26/26, check_loops exit 0, --composites --no-write reproduces headline, commit scope clean. Required rework: inference/verdict wording + sensitivity/direct-contrast reporting only; primary dead-as-framed conclusion stands.
+
+[orchestrator] RRG-EDGE-T2 reopened per C narrow rejection (sparse-event NW fragility on golden-cross control row; gap-aware sensitivity + direct thrust-vs-drift contrasts required).
+
+[2026-12-01T12:07:34.937742+00:00] [executor] completed RRG-EDGE-T2 -> REWORK after C narrow rejection complete. verify 3/3 PASS; pytest tests/test_rra_signal_study.py 29/29 pass (new exact sparse-calendar gap-aware NW synthetic test + paired thrust-vs-drift contrast test); check_loops --src-dir src exit 0. End-to-end --composites regenerated docs/rra/rra_signal_efficacy_composites.md. Key gap-aware inference: IMPROVING->LEADING x NE x pooled top-10% velocity 13w n=112 in 83/774 event-weeks, wkDelta -5.85%, contiguous NW -3.39 but exact-calendar NW -1.91 pair-normalized / -2.92 conservative; report now calls it a large negative candidate with fragile/inconclusive sparse-event inference, not a SHORT edge/bar-clearing row. Exact-calendar pair+conservative NW tabled for every composite row; sparse inferential wording rule = coverage <30% of metric calendar. Direct paired thrust-minus-drift contrasts: top50-bottom50 4w -0.81%, contiguous NW -2.03, gap NW -2.11/-1.94; top25-bottom50 13w -2.96%, contiguous NW -3.38, gap NW -2.24/-2.44; top10-bottom50 13w -6.96%, contiguous NW -3.72, gap NW -2.88/-3.14. Report explicitly states no pre-registered composite row clears |NW|>=3.3 after gap-aware inference (max effective 2.86) and no paired contrast clears it (max effective 2.88); overall verdict remains DEAD as framed. Pooled full-sample quantile look-ahead caveat retained with C expanding-past sensitivity disclosure.
+Evidence map:
+[
+  {
+    "id": "RRG-EDGE-T2-AC1",
+    "check": "docs/rra/rra_signal_efficacy_composites.md exists with NW-corrected results for the composite family: LAGGING->IMPROVING \u00d7 heading NE \u00d7 velocity quantile (top-50%/25%/10%), same composite for IMPROVING->LEADING (control), velocity-tercile splits of the plain LAGGING->IMPROVING transition, and a low-velocity negative control",
+    "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_composites.md',encoding='utf-8').read(); need=['LAGGING','IMPROVING','velocity','NW','control']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('composite report sections ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "composite report sections ok\n"
+  },
+  {
+    "id": "RRG-EDGE-T2-AC2",
+    "check": "Report includes user-format lines for the headline composite (PnL x% in y weeks vs p% holding SPY), a verdict per composite with event counts (flag n<100 as low-power), and honest treatment of the velocity quantile definition (cross-sectional vs pooled, stated)",
+    "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_composites.md',encoding='utf-8').read(); assert 'PnL of' in r and 'holding SPY' in r and 'verdict' in r.lower(); print('format ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "format ok\n"
+  },
+  {
+    "id": "RRG-EDGE-T2-AC3",
+    "check": "Tests pass including composite-mask unit tests (synthetic frames)",
+    "command": "python -m pytest tests/test_rra_signal_study.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ".............................                                            [100%]\n29 passed in 8.94s\n"
+  }
+]

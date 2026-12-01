@@ -287,6 +287,50 @@ class TestClusterRobustStats:
         assert out["lrv"] == pytest.approx(0.000025)
         assert out["nw_t"] == pytest.approx(11.313708498984761)
 
+    def test_gap_aware_newey_west_exact_calendar_sparse_series(self):
+        # Observations at calendar positions 0/1/3/6.  Exact-calendar lag 1
+        # uses only pair (0,1); lag 2 only pair (1,2); lag 3 has two pairs.
+        # Compressing those same observations into contiguous time would
+        # use different, nearer pairs and overstates the statistic here.
+        cal = pd.date_range("2024-01-05", periods=8, freq="7D")
+        idx = cal[[0, 1, 3, 6]]
+        x = pd.Series([1.0, 1.0, 2.0, 2.0], index=idx)
+        out = rs.gap_aware_newey_west_mean_t(x, cal, lag=3)
+        assert out["n_weeks"] == 4
+        assert out["mean"] == pytest.approx(1.5)
+        assert out["pair_lrv"] == pytest.approx(0.375)
+        assert out["conservative_lrv"] == pytest.approx(0.28125)
+        assert out["pair_nw_t"] == pytest.approx(4.898979485566357)
+        assert out["conservative_nw_t"] == pytest.approx(5.656854249492381)
+        contiguous = rs.newey_west_mean_t(x, lag=3)
+        assert contiguous["nw_t"] == pytest.approx(6.92820323027551)
+        assert out["pair_nw_t"] != pytest.approx(contiguous["nw_t"])
+
+    def test_paired_thrust_drift_contrast_cancels_baseline(self):
+        idx = DATES[:4]
+        exc = pd.DataFrame(
+            {"AAA": [0.05, 0.03, 0.04, 0.04],
+             "BBB": [0.01, 0.02, 0.02, 0.02],
+             "CCC": [0.00, 0.00, 0.00, 0.00]},
+            index=idx)
+        cols = exc.columns
+        high = pd.DataFrame(False, index=idx, columns=cols)
+        low = pd.DataFrame(False, index=idx, columns=cols)
+        base = pd.DataFrame(True, index=idx, columns=cols)
+        high["AAA"] = True
+        low.loc[[idx[0], idx[3]], "BBB"] = True
+        out = rs.paired_differential_contrast(
+            high, low, base, exc, horizon=1, calendar_index=idx)
+        # Only weeks 1 and 4 have both masks.  Within each week the common
+        # baseline mean cancels exactly, leaving AAA-BBB: .04 and .02.
+        assert out["shared_weeks"] == 2
+        assert list(out["series"].index) == [idx[0], idx[3]]
+        assert out["series"].iloc[0] == pytest.approx(0.04)
+        assert out["series"].iloc[1] == pytest.approx(0.02)
+        assert out["mean"] == pytest.approx(0.03)
+        assert out["coverage"] == pytest.approx(0.5)
+        assert "pair_nw_t" in out and "conservative_nw_t" in out
+
     def test_dir_label_uses_baseline_differential_not_raw_t(self):
         base = {"n": 100, "exc_mean": 0.0, "exc_std": 0.01}
         s = {"n": 100, "exc_mean": -0.01, "exc_std": 0.01,
@@ -321,6 +365,21 @@ class TestClusterRobustStats:
         assert "mild negative differential" in words
         assert "not harvestable after costs" in words
         assert "SHORT edge" not in words
+
+    def test_sparse_contiguous_significance_is_fragile_candidate_not_edge(self):
+        s = {"n": 112, "exc_mean": -0.05, "exc_std": 0.01,
+             "cluster": {"mean": -0.0585, "naive_t": -3.5,
+                         "nw_t": -3.39, "lag": 13,
+                         "pair_nw_t": -1.91,
+                         "conservative_nw_t": -2.92,
+                         "n_weeks": 83, "calendar_weeks": 774,
+                         "coverage": 83 / 774}}
+        b = {"n": 1000, "exc_mean": 0.0, "exc_std": 0.01}
+        words = rs._composite_edge_word(s, b, rs.COMPOSITE_EDGE_T_BAR)
+        assert "large negative candidate" in words
+        assert "fragile/inconclusive sparse-event inference" in words
+        assert "SHORT edge" not in words
+        assert "-1.91" in words and "-2.92" in words
 
 
 class TestRunStudy:
@@ -450,6 +509,9 @@ class TestCompositeMasks:
         total_masks = sum(len(v) for v in study["families"].values())
         assert total_masks == 15
         assert "pooled_quantiles" in study["meta"]["LAGGING→IMPROVING"]
+        assert set(study["direct_contrasts"]) == {
+            "top-50%", "top-25%", "top-10%"}
+        assert "coverage" in study["direct_contrasts"]["top-50%"][1]
 
     def test_decision_row_does_not_hide_significant_negative_control(self):
         def stat(nw, mean):

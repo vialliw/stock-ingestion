@@ -100,6 +100,11 @@ COMPOSITE_OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / \
 # horizon cells and is deliberately conservative.
 COMPOSITE_EDGE_T_BAR = 3.3
 LOW_POWER_N = 100
+# Calendar-gap-aware inference is mandatory in composite verdict wording
+# when event-week observations occupy less than this share of the metric
+# calendar.  At/above it the contiguous approximation is used in wording;
+# both statistics are still tabled for every composite row.
+SPARSE_COVERAGE_THRESHOLD = 0.30
 
 
 # ------------------------------------------------------------------
@@ -444,13 +449,127 @@ def newey_west_mean_t(series, lag: int) -> dict:
             "nw_t": nw_t, "lag": int(max_lag), "lrv": lrv}
 
 
+def gap_aware_newey_west_mean_t(series, calendar_index, lag: int) -> dict:
+    """Calendar-gap-aware Newey-West inference for an irregular series.
+
+    ``series`` contains observations only at event weeks.  Rather than
+    compressing those observations into adjacent time steps, autocovariance
+    lag ``ell`` is formed only from observation pairs exactly ``ell`` weeks
+    apart on ``calendar_index``.  Two denominator variants are reported:
+
+    * ``pair`` — pair-normalized covariance, dividing each lag sum by the
+      number of valid exact-calendar pairs at that lag;
+    * ``conservative`` — the conventional ``/ n`` denominator, which treats
+      unavailable pairs as contributing zero.
+
+    The mean and standard-error scaling still use the number of observed
+    event weeks ``n``.  Missing calendar weeks therefore widen the spacing
+    of covariance pairs instead of being fabricated as zero observations.
+    """
+    xs = pd.Series(series).dropna().astype(float)
+    x = xs.to_numpy()
+    n = int(x.size)
+    empty = {"n_weeks": n, "mean": np.nan,
+             "pair_nw_t": np.nan, "pair_lrv": np.nan,
+             "conservative_nw_t": np.nan, "conservative_lrv": np.nan,
+             "lag": int(lag)}
+    if n == 0:
+        return empty
+    mean = float(x.mean())
+    empty["mean"] = mean
+    if n < 2:
+        return empty
+
+    cal = pd.Index(calendar_index)
+    positions = cal.get_indexer(xs.index)
+    if np.any(positions < 0):
+        raise ValueError("series index is not a subset of calendar_index")
+    if len(np.unique(positions)) != n:
+        raise ValueError("series index must be unique on the calendar")
+
+    z = x - mean
+    gamma0 = float(np.dot(z, z) / n)
+    pair_lrv = gamma0
+    conservative_lrv = gamma0
+    max_lag = min(int(lag), n - 1)
+    offsets = positions[:, None] - positions[None, :]
+    products = z[:, None] * z[None, :]
+    # range() is an exempt small parameter loop: at most 13 covariance
+    # lags.  Each lag uses vectorized matrix extraction over the small
+    # weekly-observation array; there is no per-data-cell Python loop.
+    for ell in range(1, max_lag + 1):
+        exact_pairs = np.triu(np.abs(offsets) == ell, k=1)
+        pair_count = int(exact_pairs.sum())
+        pair_sum = float(products[exact_pairs].sum())
+        pair_gamma = pair_sum / pair_count if pair_count else 0.0
+        conservative_gamma = pair_sum / n
+        weight = 1.0 - ell / (max_lag + 1.0)
+        pair_lrv += 2.0 * weight * pair_gamma
+        conservative_lrv += 2.0 * weight * conservative_gamma
+
+    pair_t = mean / math.sqrt(pair_lrv / n) if pair_lrv > 0 else np.nan
+    cons_t = mean / math.sqrt(conservative_lrv / n) \
+        if conservative_lrv > 0 else np.nan
+    return {"n_weeks": n, "mean": mean,
+            "pair_nw_t": pair_t, "pair_lrv": pair_lrv,
+            "conservative_nw_t": cons_t,
+            "conservative_lrv": conservative_lrv,
+            "lag": int(max_lag)}
+
+
 def cluster_stats(mask: pd.DataFrame, base_mask: pd.DataFrame,
-                  exc: pd.DataFrame, horizon: int) -> dict:
-    """Convenience wrapper used by the study: weekly differential series
-    plus Newey-West inference at lag ~= the horizon length."""
+                  exc: pd.DataFrame, horizon: int,
+                  calendar_index=None) -> dict:
+    """Weekly differential series plus Newey-West inference.
+
+    When ``calendar_index`` is supplied, also compute exact-calendar
+    gap-aware NW sensitivities and event-week coverage.  The contiguous
+    statistic remains unchanged for comparability with the original
+    RRG-EDGE-T1 machinery.
+    """
     series = weekly_differential_series(mask, base_mask, exc)
     out = newey_west_mean_t(series, lag=horizon)
     out["series"] = series
+    if calendar_index is not None:
+        cal_len = len(pd.Index(calendar_index))
+        gap = gap_aware_newey_west_mean_t(series, calendar_index,
+                                          lag=horizon)
+        out.update(gap)
+        out["calendar_weeks"] = int(cal_len)
+        out["coverage"] = float(len(series) / cal_len) if cal_len else np.nan
+    return out
+
+
+def paired_differential_contrast(high_mask: pd.DataFrame,
+                                 low_mask: pd.DataFrame,
+                                 base_mask: pd.DataFrame,
+                                 exc: pd.DataFrame,
+                                 horizon: int,
+                                 calendar_index=None) -> dict:
+    """Paired weekly high-minus-low thrust contrast.
+
+    First compute each mask's weekly signal-minus-baseline differential,
+    then subtract the low-velocity series from the high-velocity series on
+    weeks where BOTH are observable.  Because the same week's baseline mean
+    appears in both terms it cancels exactly; this is therefore the direct
+    cross-sectional high-thrust-minus-low-thrust contrast rather than two
+    separate each-vs-baseline tests.
+    """
+    high = weekly_differential_series(high_mask, base_mask, exc)
+    low = weekly_differential_series(low_mask, base_mask, exc)
+    both = pd.concat([high.rename("high"), low.rename("low")],
+                     axis=1, join="inner").dropna()
+    series = both["high"] - both["low"]
+    out = newey_west_mean_t(series, lag=horizon)
+    out["series"] = series
+    out["shared_weeks"] = int(len(series))
+    if calendar_index is not None:
+        cal_len = len(pd.Index(calendar_index))
+        gap = gap_aware_newey_west_mean_t(series, calendar_index,
+                                          lag=horizon)
+        out.update(gap)
+        out["calendar_weeks"] = int(cal_len)
+        out["coverage"] = float(len(series) / cal_len) if cal_len else np.nan
     return out
 
 
@@ -502,11 +621,34 @@ def run_composite_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
             hs = {}
             for h, (ret, exc) in fwd.items():
                 stats = summarize(m, ret, exc)
-                stats["cluster"] = cluster_stats(m, base, exc, h)
+                stats["cluster"] = cluster_stats(
+                    m, base, exc, h, calendar_index=m.index)
                 hs[h] = stats
             families[fam][sig] = hs
+
+    headline = families["LAGGING→IMPROVING headline composites"]
+    decomp = families["LAGGING→IMPROVING velocity decomposition"]
+    bottom_name = ("LAGGING→IMPROVING × NE × velocity bottom-50% pooled "
+                   "(negative control)")
+    contrast_names = {
+        "top-50%": "LAGGING→IMPROVING × NE × velocity top-50% pooled",
+        "top-25%": "LAGGING→IMPROVING × NE × velocity top-25% pooled",
+        "top-10%": "LAGGING→IMPROVING × NE × velocity top-10% pooled",
+    }
+    direct_contrasts = {}
+    # justified: fixed 3 thrust levels x 3 horizons; each contrast uses
+    # vectorized weekly cross-sectional reductions. The loops enumerate
+    # report parameters only, never ticker/week cells.
+    for label, sig in contrast_names.items():
+        direct_contrasts[label] = {}
+        for h, (_, exc) in fwd.items():
+            direct_contrasts[label][h] = paired_differential_contrast(
+                masks["LAGGING→IMPROVING headline composites"][sig],
+                masks["LAGGING→IMPROVING velocity decomposition"][bottom_name],
+                base, exc, h, calendar_index=base.index)
     return {"baseline": baseline, "families": families, "masks": masks,
-            "baseline_mask": base, "meta": meta}
+            "baseline_mask": base, "meta": meta,
+            "direct_contrasts": direct_contrasts}
 
 
 # ------------------------------------------------------------------
@@ -752,7 +894,8 @@ def _period_text(h: int) -> str:
 
 
 def _pnl_answer_line(label: str, s: dict, b: dict, h: int,
-                     bar: float = EDGE_T_BAR) -> str:
+                     bar: float = EDGE_T_BAR,
+                     composite: bool = False) -> str:
     """Answer in the user's explicit PnL-vs-SPY format, then add the
     baseline-adjusted read.  SPY's same-event mean is backed out as
     mean absolute return minus mean excess return (identical event set)."""
@@ -760,15 +903,22 @@ def _pnl_answer_line(label: str, s: dict, b: dict, h: int,
     d_evt, _ = _diff(s, b)
     cl = _cluster(s)
     lag = cl.get("lag", h)
+    if composite:
+        stat_txt = (f"naive wk t={_num(cl['naive_t'])}, "
+                    + _composite_inference_text(cl))
+        verdict = _composite_edge_word(s, b, bar)
+    else:
+        stat_txt = (f"naive wk t={_num(cl['naive_t'])}, "
+                    f"NW({int(lag)}) t={_num(cl['nw_t'])}")
+        verdict = _edge_word(s, b, bar)
     return (
         f"- **{label}, {h}w:** PnL of {_pct(s['ret_mean'])} in "
         f"{_period_text(h)} vs {_pct(spy_same)} in same period holding "
         f"SPY (raw excess {_pct(s['exc_mean'])}). Baseline-adjusted: "
         f"random-universe baseline excess {_pct(b['exc_mean'])}, event "
         f"differential {_pct(d_evt)}, weekly-cluster differential "
-        f"{_pct(cl['mean'])} (naive wk t={_num(cl['naive_t'])}, "
-        f"NW({int(lag)}) t={_num(cl['nw_t'])}) → "
-        f"{_edge_word(s, b, bar)}.")
+        f"{_pct(cl['mean'])} ({stat_txt}) → "
+        f"{verdict}.")
 
 
 def _scan_all_rows(fams: dict, baseline: dict, horizons=HORIZONS,
@@ -838,11 +988,19 @@ def _overall_scan_text(rows: list) -> list:
 
 def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
                            baseline: dict, horizons=HORIZONS) -> list:
-    """Markdown rows for composite signals, with explicit low-power flags."""
+    """Markdown rows for composite signals, with explicit low-power flags.
+
+    ``NW contig`` is the original compressed-event-week statistic;
+    ``NW gap pair`` / ``NW gap cons`` are exact-calendar sensitivities.
+    They are tabled for every composite row so sparse rows cannot rely on
+    the contiguous approximation by omission.
+    """
     lines = [
         "| signal | h | n | power | mean ret | med ret | mean exc | med exc "
-        "| hit% | raw t | Δexc | evt Δt | wkΔ | wk naive t | NW t | dir |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| hit% | raw t | Δexc | evt Δt | wkΔ | wk naive t | NW contig t "
+        "| NW gap pair t | NW gap cons t | event wks | cal cov | dir |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---"
+        "|---|---|---|---|",
     ]
     for sig, hs in sig_stats.items():
         for h in horizons:  # constant tuple — fixed report horizons.
@@ -857,8 +1015,89 @@ def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
                 f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} "
                 f"| {_pct(d)} | {_num(dt)} | {_pct(cl['mean'])} "
                 f"| {_num(cl['naive_t'])} | {_num(cl['nw_t'])} "
+                f"| {_num(cl.get('pair_nw_t'))} "
+                f"| {_num(cl.get('conservative_nw_t'))} "
+                f"| {cl.get('n_weeks', 0)}/{cl.get('calendar_weeks', 0)} "
+                f"| {_pct_plain(cl.get('coverage'), 1)} "
                 f"| {_dir_label(s, d)} |")
     return lines
+
+
+def _is_sparse_cluster(cl: dict) -> bool:
+    """Whether exact-calendar gap-aware NW is the inferential statistic."""
+    cov = cl.get("coverage", 1.0)
+    return (not np.isnan(cov)) and cov < SPARSE_COVERAGE_THRESHOLD
+
+
+def _effective_composite_nw(cl: dict) -> float:
+    """NW statistic used in composite verdict wording.
+
+    Sparse-event rows (<30% calendar coverage) use the pair-normalized
+    exact-calendar statistic as primary evidence; denser rows use the
+    contiguous statistic.  The conservative exact-calendar variant remains
+    tabled as a sensitivity for every row.
+    """
+    if _is_sparse_cluster(cl):
+        gap_t = cl.get("pair_nw_t", np.nan)
+        if not np.isnan(gap_t):
+            return gap_t
+    return cl.get("nw_t", np.nan)
+
+
+def _composite_inference_text(cl: dict) -> str:
+    """Compact contiguous + exact-calendar statistic text."""
+    event_txt = (f"event-weeks {cl.get('n_weeks', 0)}/"
+                 f"{cl.get('calendar_weeks', 0)} "
+                 f"({_pct_plain(cl.get('coverage'), 1)} of calendar)")
+    return (f"contiguous NW t={_num(cl.get('nw_t'))}, gap-aware NW "
+            f"t={_num(cl.get('pair_nw_t'))} pair-normalized / "
+            f"{_num(cl.get('conservative_nw_t'))} conservative; "
+            + event_txt)
+
+
+def _composite_edge_word(s: dict, b: dict, bar: float = COMPOSITE_EDGE_T_BAR) -> str:
+    """Composite verdict phrase using gap-aware inference on sparse rows.
+
+    This intentionally differs from the denser T1 signal catalogue: when a
+    composite occupies only a small fraction of the calendar, a contiguous
+    NW lag is not a lag in calendar weeks.  A contiguously significant row
+    whose exact-calendar statistic falls back below the strict bar is a
+    candidate with fragile sparse-event inference, never an affirmed edge.
+    """
+    if s["n"] < MIN_N_REPORT or np.isnan(s["exc_mean"]):
+        return "inconclusive (thin n)"
+    cl = _cluster(s)
+    d = cl.get("mean", np.nan)
+    contiguous_nw = cl.get("nw_t", np.nan)
+    nw = _effective_composite_nw(cl)
+    lag = cl.get("lag", 0)
+    if np.isnan(d) or np.isnan(nw):
+        return "inconclusive (insufficient independent weekly observations)"
+    stat = (f"wkΔ={_pct(d)}, " + _composite_inference_text(cl))
+    sparse = _is_sparse_cluster(cl)
+    contiguous_clears = ((d > 0 and contiguous_nw >= bar) or
+                         (d < 0 and contiguous_nw <= -bar))
+    effective_clears = ((d > 0 and nw >= bar) or
+                        (d < 0 and nw <= -bar))
+    if sparse and contiguous_clears and not effective_clears:
+        direction = "positive" if d > 0 else "negative"
+        return (f"large {direction} candidate with fragile/inconclusive "
+                "sparse-event inference — the contiguous NW statistic "
+                "compresses missing calendar weeks and does not establish "
+                f"an edge after exact-calendar sensitivity ({stat})")
+    if d > 0 and nw >= bar:
+        return (f"LONG edge vs baseline — significant after NW + "
+                f"multiple-testing bar ({stat})")
+    if d < 0 and nw <= -bar:
+        return (f"SHORT edge vs baseline — significant after NW + "
+                f"multiple-testing bar ({stat})")
+    if d > 0 and nw >= CONVENTIONAL_T_BAR:
+        return ("inconclusive-but-positive — survives NW at conventional "
+                f"5% but not the multiple-testing bar ({stat})")
+    if d < 0 and nw <= -CONVENTIONAL_T_BAR:
+        return ("mild negative differential, not harvestable after costs "
+                f"({stat})")
+    return f"no edge confirmed vs baseline ({stat})"
 
 
 def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
@@ -872,41 +1111,52 @@ def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
     presentation choice rather than evidence suppression.
     """
     rows = [r for r in _horizon_rows(hs, baseline)
-            if not np.isnan(r["cluster"].get("nw_t", np.nan))]
+            if not np.isnan(_effective_composite_nw(r["cluster"]))]
     if not rows:
         rows = _horizon_rows(hs, baseline)
     pos_confirmed = [r for r in rows
                      if r["cluster"].get("mean", 0) > 0
-                     and r["cluster"]["nw_t"] >= COMPOSITE_EDGE_T_BAR]
+                     and _effective_composite_nw(r["cluster"]) >=
+                     COMPOSITE_EDGE_T_BAR]
     if pos_confirmed:
-        return max(pos_confirmed, key=lambda r: r["cluster"]["nw_t"])
+        return max(pos_confirmed,
+                   key=lambda r: _effective_composite_nw(r["cluster"]))
     neg_confirmed = [r for r in rows
                      if r["cluster"].get("mean", 0) < 0
-                     and r["cluster"]["nw_t"] <= -COMPOSITE_EDGE_T_BAR]
+                     and _effective_composite_nw(r["cluster"]) <=
+                     -COMPOSITE_EDGE_T_BAR]
     if neg_confirmed:
-        return min(neg_confirmed, key=lambda r: r["cluster"]["nw_t"])
+        return min(neg_confirmed,
+                   key=lambda r: _effective_composite_nw(r["cluster"]))
     pos_conventional = [r for r in rows
                         if r["cluster"].get("mean", 0) > 0
-                        and r["cluster"]["nw_t"] >= CONVENTIONAL_T_BAR]
+                        and _effective_composite_nw(r["cluster"]) >=
+                        CONVENTIONAL_T_BAR]
     if pos_conventional:
-        return max(pos_conventional, key=lambda r: r["cluster"]["nw_t"])
-    return max(rows, key=lambda r: abs(r["cluster"].get("nw_t", 0.0))
-               if not np.isnan(r["cluster"].get("nw_t", np.nan)) else -1.0)
+        return max(pos_conventional,
+                   key=lambda r: _effective_composite_nw(r["cluster"]))
+    return max(rows,
+               key=lambda r: abs(_effective_composite_nw(r["cluster"]))
+               if not np.isnan(_effective_composite_nw(r["cluster"]))
+               else -1.0)
 
 
 def _composite_verdict_line(sig: str, hs: Dict[int, dict],
                             baseline: dict) -> str:
     """One all-horizon verdict line for a pre-registered composite."""
     row = _decision_row(hs, baseline)
-    verdict = _edge_word(row["s"], baseline[row["h"]],
-                         COMPOSITE_EDGE_T_BAR)
+    verdict = _composite_edge_word(row["s"], baseline[row["h"]],
+                                   COMPOSITE_EDGE_T_BAR)
     details = []
     for r in sorted(_horizon_rows(hs, baseline), key=lambda x: x["h"]):
         cl = r["cluster"]
         low = " LOW-POWER" if r["s"]["n"] < LOW_POWER_N else ""
         details.append(
             f"{r['h']}w: n={r['s']['n']}{low}, wkΔ {_pct(cl['mean'])}, "
-            f"NW({int(cl.get('lag', r['h']))}) t={_num(cl['nw_t'])}")
+            f"contig NW t={_num(cl['nw_t'])}, gap NW "
+            f"{_num(cl.get('pair_nw_t'))}/"
+            f"{_num(cl.get('conservative_nw_t'))}, cov "
+            f"{_pct_plain(cl.get('coverage'), 1)}")
     return (f"- **{sig}** — decision scan {row['h']}w; "
             f"{verdict}. " + "; ".join(details) + ".")
 
@@ -916,7 +1166,8 @@ def _wk_mean(hs: Dict[int, dict], h: int) -> float:
 
 
 def _overall_composite_verdict(fams: dict, baseline: dict,
-                               horizons=HORIZONS) -> str:
+                               horizons=HORIZONS,
+                               direct_contrasts: Optional[dict] = None) -> str:
     """Data-driven but pre-specified verdict logic for the hypothesis.
 
     ``edge`` requires BOTH (a) a positive headline thrust row clearing the
@@ -938,13 +1189,15 @@ def _overall_composite_verdict(fams: dict, baseline: dict,
     for name in top_names:
         rows.extend(_horizon_rows(headline[name], baseline))
     finite_rows = [r for r in rows
-                   if not np.isnan(r["cluster"].get("nw_t", np.nan))]
+                   if not np.isnan(_effective_composite_nw(r["cluster"]))]
     pos_rows = [r for r in finite_rows if r["cluster"].get("mean", 0) > 0]
     confirmed = [r for r in pos_rows
-                 if r["cluster"]["nw_t"] >= COMPOSITE_EDGE_T_BAR]
+                 if _effective_composite_nw(r["cluster"]) >=
+                 COMPOSITE_EDGE_T_BAR]
     conventional = [r for r in pos_rows
-                    if r["cluster"]["nw_t"] >= CONVENTIONAL_T_BAR]
-    best_pos = max(pos_rows, key=lambda r: r["cluster"]["nw_t"],
+                    if _effective_composite_nw(r["cluster"]) >=
+                    CONVENTIONAL_T_BAR]
+    best_pos = max(pos_rows, key=lambda r: _effective_composite_nw(r["cluster"]),
                    default=None)
 
     contrast_hits = 0
@@ -956,11 +1209,17 @@ def _overall_composite_verdict(fams: dict, baseline: dict,
     high_name = "LAGGING→IMPROVING velocity tercile high (all headings)"
     top50_name = top_names[0]
     for h in horizons:  # constant tuple — fixed report horizons.
-        a = _wk_mean(headline[top50_name], h)
-        b = _wk_mean(decomp[bottom_name], h)
-        if not np.isnan(a) and not np.isnan(b):
-            contrast_total += 1
-            contrast_hits += int(a > b)
+        if direct_contrasts and "top-50%" in direct_contrasts:
+            contrast_mean = direct_contrasts["top-50%"][h].get("mean", np.nan)
+            if not np.isnan(contrast_mean):
+                contrast_total += 1
+                contrast_hits += int(contrast_mean > 0)
+        else:
+            a = _wk_mean(headline[top50_name], h)
+            b = _wk_mean(decomp[bottom_name], h)
+            if not np.isnan(a) and not np.isnan(b):
+                contrast_total += 1
+                contrast_hits += int(a > b)
         lo = _wk_mean(decomp[low_name], h)
         mid = _wk_mean(decomp[mid_name], h)
         hi = _wk_mean(decomp[high_name], h)
@@ -973,9 +1232,11 @@ def _overall_composite_verdict(fams: dict, baseline: dict,
     else:
         best_txt = (f"best positive headline scan {best_pos['h']}w: "
                     f"wkΔ {_pct(best_pos['cluster']['mean'])}, "
-                    f"NW t={_num(best_pos['cluster']['nw_t'])}, "
+                    f"effective NW t="
+                    f"{_num(_effective_composite_nw(best_pos['cluster']))}, "
                     f"n={best_pos['s']['n']}")
-    attr_txt = (f"thrust top-50% beats bottom-50% drift control in "
+    attr_txt = (f"paired direct thrust-minus-drift contrast (top-50% minus "
+                f"bottom-50%) is positive in "
                 f"{contrast_hits}/{contrast_total} horizons; strict "
                 f"low<mid<high tercile monotonicity in "
                 f"{mono_hits}/{mono_total} horizons")
@@ -1028,11 +1289,34 @@ def _quantile_text(qs: dict) -> str:
             f"q67={_num(qs.get(2.0 / 3.0), 3)}")
 
 
+def _direct_contrast_table(contrasts: dict, horizons=HORIZONS) -> list:
+    """Markdown table for paired high-thrust-minus-bottom-50% contrasts."""
+    lines = [
+        "| contrast | h | shared wks | cal cov | mean weekly contrast "
+        "| contiguous NW t | gap-aware pair NW t | gap-aware cons NW t |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    # .items() is an exempt mapping iteration: exactly three fixed thrust
+    # labels, not a data-cell loop.
+    for label, hs in contrasts.items():
+        for h in horizons:  # constant tuple — fixed report horizons.
+            c = hs[h]
+            lines.append(
+                f"| {label} minus bottom-50% | {h}w | "
+                f"{c.get('shared_weeks', 0)}/{c.get('calendar_weeks', 0)} "
+                f"| {_pct_plain(c.get('coverage'), 1)} "
+                f"| {_pct(c.get('mean'))} | {_num(c.get('nw_t'))} "
+                f"| {_num(c.get('pair_nw_t'))} "
+                f"| {_num(c.get('conservative_nw_t'))} |")
+    return lines
+
+
 def render_composites_report(frames: dict, study: dict,
                              universe: Sequence[str],
                              horizons=HORIZONS) -> str:
     """Render the RRG-EDGE-T2 composite-signal efficacy report."""
     baseline, fams, meta = study["baseline"], study["families"], study["meta"]
+    direct_contrasts = study.get("direct_contrasts", {})
     d = frames["dates"]
     n_pool = int(baseline_mask(frames).to_numpy().sum())
     scan_rows = _scan_all_rows(fams, baseline, horizons)
@@ -1051,38 +1335,90 @@ def render_composites_report(frames: dict, study: dict,
         s = controls[name][13]
         cl = _cluster(s)
         return (f"{name.split('velocity ')[-1].replace(' pooled', '')}: "
-                f"wkΔ {_pct(cl['mean'])}, NW t={_num(cl['nw_t'])}, "
-                f"n={s['n']}")
+                f"wkΔ {_pct(cl['mean'])}, contiguous NW "
+                f"t={_num(cl['nw_t'])}, gap-aware NW "
+                f"t={_num(cl.get('pair_nw_t'))}/"
+                f"{_num(cl.get('conservative_nw_t'))}, n={s['n']}, "
+                f"event-weeks {cl.get('n_weeks', 0)}/"
+                f"{cl.get('calendar_weeks', 0)}")
 
+    ctrl10_13 = _cluster(controls[ctrl10][13])
     golden_control_read = (
         "**Golden-cross control read:** conditioning on NE+velocity does "
         "not rescue IMPROVING→LEADING. At 13w the control differentials "
         "are negative throughout — " + "; ".join(
             ctrl13txt(x) for x in (ctrl50, ctrl25, ctrl10)) +
-        ". The top-10% control is a negative differential that clears "
-        "the short-side multiple-testing bar, but it is evidence AGAINST "
-        "thrust-conditioned golden-cross buying, not evidence for the "
-        "early-rotation hypothesis.")
+        ". The top-10% control is a **large negative candidate with "
+        "fragile/inconclusive sparse-event inference**: its contiguous "
+        f"NW t={_num(ctrl10_13['nw_t'])} compresses missing calendar "
+        "weeks, while exact-calendar gap-aware NW is only "
+        f"{_num(ctrl10_13.get('pair_nw_t'))} pair-normalized / "
+        f"{_num(ctrl10_13.get('conservative_nw_t'))} conservative — "
+        f"below the |NW t|≥{COMPOSITE_EDGE_T_BAR:.1f} bar. It is evidence "
+        "AGAINST thrust-conditioned golden-cross buying, not evidence for "
+        "the early-rotation hypothesis, and it is not a confirmed "
+        "short-side result.")
+
+    effective_rows = []
+    for row in scan_rows:
+        eff = _effective_composite_nw(row["cluster"])
+        if not np.isnan(eff):
+            effective_rows.append((row, eff))
+    clearing_rows = [(r, eff) for r, eff in effective_rows
+                     if abs(eff) >= COMPOSITE_EDGE_T_BAR]
+    max_eff = max((abs(eff) for _, eff in effective_rows), default=np.nan)
+    contrast_stats = []
+    # .items() is an exempt mapping iteration over exactly three fixed
+    # thrust labels x three fixed horizons.
+    for label, hs in direct_contrasts.items():
+        for h in horizons:  # constant tuple — fixed report horizons.
+            c = hs[h]
+            eff = _effective_composite_nw(c)
+            if not np.isnan(eff):
+                contrast_stats.append((label, h, eff))
+    clearing_contrasts = [x for x in contrast_stats
+                          if abs(x[2]) >= COMPOSITE_EDGE_T_BAR]
+    max_contrast_eff = max((abs(x[2]) for x in contrast_stats),
+                           default=np.nan)
+    if clearing_rows:
+        multiple_testing_read = (
+            f"**Multiple-testing outcome:** {len(clearing_rows)} "
+            "pre-registered composite rows clear the strict bar after "
+            "sparse-row exact-calendar inference.")
+    else:
+        multiple_testing_read = (
+            "**Multiple-testing outcome:** after exact-calendar gap-aware "
+            "inference on sparse rows (<30% calendar coverage), **no "
+            "pre-registered composite row clears the strict "
+            f"|NW t|≥{COMPOSITE_EDGE_T_BAR:.1f} bar in either direction** "
+            f"(maximum |effective NW t|={_num(max_eff)}).")
+    if not clearing_contrasts:
+        multiple_testing_read += (
+            " The paired thrust-minus-drift contrasts also remain below "
+            f"the bar (maximum |effective NW t|={_num(max_contrast_eff)}).")
 
     summary_lines = [
         "## Summary answer — headline composites in PnL-vs-SPY format",
         "",
         _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-25%",
                          headline[top25][4], baseline[4], 4,
-                         COMPOSITE_EDGE_T_BAR),
+                         COMPOSITE_EDGE_T_BAR, composite=True),
         _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-50%",
                          headline[top50][4], baseline[4], 4,
-                         COMPOSITE_EDGE_T_BAR),
+                         COMPOSITE_EDGE_T_BAR, composite=True),
         _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-10%",
                          headline[top10][4], baseline[4], 4,
-                         COMPOSITE_EDGE_T_BAR),
+                         COMPOSITE_EDGE_T_BAR, composite=True),
         _pnl_answer_line("golden-cross control IMPROVING→LEADING × NE × velocity top-25%",
                          controls[ctrl25][4], baseline[4], 4,
-                         COMPOSITE_EDGE_T_BAR),
+                         COMPOSITE_EDGE_T_BAR, composite=True),
         "",
         "## Overall verdict on the early-rotation-with-thrust hypothesis",
         "",
-        _overall_composite_verdict(fams, baseline, horizons),
+        _overall_composite_verdict(fams, baseline, horizons,
+                                   direct_contrasts),
+        "",
+        multiple_testing_read,
         "",
         golden_control_read,
         "",
@@ -1145,10 +1481,20 @@ def render_composites_report(frames: dict, study: dict,
         f"({_quantile_text(il_meta['pooled_quantiles'])}).",
         f"- Cross-sectional alternative: {meta['cross_sectional_definition']}.",
         "",
-        "**Inference:** exactly the same machinery as RRG-EDGE-T1 — weekly "
-        "cross-sectional mean signal-minus-baseline differentials, then "
-        "Newey-West t statistics with lag equal to the horizon. The "
-        "multiple-testing bar used here is **|NW t|≥"
+        "**Inference:** exactly the same base machinery as RRG-EDGE-T1 — "
+        "weekly cross-sectional mean signal-minus-baseline differentials, "
+        "then Newey-West t statistics with lag equal to the horizon. This "
+        "revision tables **both** the original contiguous-event-week NW "
+        "statistic and exact-calendar gap-aware NW statistics for every "
+        "composite row. The gap-aware calculation forms each autocovariance "
+        "only from observation pairs exactly that many calendar weeks apart; "
+        "the primary sparse-row sensitivity divides by the number of valid "
+        "pairs (pair-normalized), and the conservative sensitivity divides "
+        "by total observed event-weeks `n`. Inferential wording uses the "
+        "pair-normalized gap-aware statistic whenever event-week coverage "
+        f"is <{SPARSE_COVERAGE_THRESHOLD:.0%} of the metric calendar; "
+        "denser rows use the contiguous statistic. The multiple-testing "
+        "bar used here is **|NW t|≥"
         f"{COMPOSITE_EDGE_T_BAR:.1f}** (strict end of the requested "
         "~3.0-3.3 range for this small family; 15 constructs × 3 horizons "
         "= 45 inferable cells). Rows with n<100 events are explicitly "
@@ -1194,6 +1540,21 @@ def render_composites_report(frames: dict, study: dict,
 
     L += [
         "",
+        "## Direct thrust-vs-drift contrasts",
+        "",
+        "These rows pair only weeks where BOTH the high-thrust mask and the "
+        "bottom-50% drift control have observations, then subtract the two "
+        "weekly baseline-adjusted differential series. Because the same-week "
+        "baseline cancels, the mean is the direct cross-sectional high-"
+        "thrust-minus-low-thrust contrast. Positive values support thrust; "
+        "negative values mean thrust underperformed drift directly. These "
+        "are attribution diagnostics, not additional independent hypotheses.",
+        "",
+    ]
+    L += _direct_contrast_table(direct_contrasts, horizons)
+
+    L += [
+        "",
         "## Verdicts per composite",
         "",
     ]
@@ -1216,16 +1577,22 @@ def render_composites_report(frames: dict, study: dict,
         "- **Clustering carry-over:** event overlap, same-week cross-asset "
         "correlation, and autocorrelated overlapping returns are only "
         "partially corrected by weekly aggregation + Newey-West.",
-        "- **Sparse-event NW approximation:** weeks with no events are "
-        "absent from a signal's weekly series, so Newey-West treats the "
-        "remaining observations as contiguous despite calendar gaps. The "
-        "T1 gap-aware sensitivity moved the maximum |NW t| only slightly "
-        "(2.872→2.891), but sparse composites still warrant caution.",
+        "- **Sparse-event NW is fragile:** weeks with no events are absent "
+        "from a signal's weekly series, so the contiguous NW statistic "
+        "compresses calendar gaps. Exact-calendar gap-aware statistics are "
+        "therefore tabled for every row; verdict wording uses the "
+        "pair-normalized gap-aware statistic whenever coverage is below "
+        f"{SPARSE_COVERAGE_THRESHOLD:.0%} of the calendar. The conservative "
+        "`/n` sensitivity is also shown because pair-normalization can be "
+        "unstable when few exact-distance pairs exist.",
         "- **Pooled quantiles are full-sample conditioning:** the primary "
         "pooled thresholds are computed using events across the whole "
         "2012→2026 sample. They answer the research question as posed, but "
         "they are not point-in-time tradable thresholds. The cross-sectional "
-        "rows are closer to information available at the event close.",
+        "rows are closer to information available at the event close. "
+        "Challenger sensitivity using expanding-past-event quantiles left "
+        "the key economics essentially unchanged, so this look-ahead does "
+        "not rescue the thrust hypothesis.",
         "- **Attribution is not proof of causality:** the NE-only and "
         "velocity-only context rows help separate ingredients, but "
         "selection into high-thrust rotations may still proxy for broader "

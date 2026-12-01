@@ -4919,3 +4919,65 @@ Implemented the pre-registered 15-construct composite family in
   testing, no costs.
 
 Status: executor done; next Challenger C review, then Critic D acceptance.
+
+## RRG-EDGE-T2 Challenger C review (2026-12-01) — REJECTED, narrow inferential rework
+
+Trusted nothing; independently reloaded real price/metric data and rebuilt the
+composite masks/forward frames rather than relying on B's report. Core
+implementation and hygiene are sound, and the primary economic verdict is
+supported, but one user-visible statistical claim is not robust enough to
+carry the word "edge" or "clears the bar".
+
+1. **Nominal reproduction exact.** IMPROVING→LEADING × NE × pooled top-10%
+   velocity, 13w reproduced exactly: n=112 events, wkΔ −5.8517%, naive weekly
+   t=−3.523, contiguous NW(13) t=−3.386. The report's 3.3 family bar is
+   consistently stated and is conservative vs exact two-sided Bonferroni
+   z≈3.261 for 45 cells. Nominal clearance is therefore real under B's stated
+   contiguous-series method.
+2. **Blocking — that clearance is fragile/not statistically dependable.**
+   Those 112 events occupy only 83 event-weeks spread across a 774-week
+   calendar; 63/83 weeks are singleton events. Mean calendar gap between
+   observed event-weeks is 9.0 index weeks (median 4.5, max 56); only 29% of
+   consecutive observations are adjacent weeks. Treating them as contiguous
+   makes "lag 13" not mean 13 calendar weeks. Exact-calendar pair sensitivity
+   drops NW to −1.91 (pair-normalized covariances) or −2.92 (conservative
+   /n covariance denominator), both below the 3.3 bar. Contiguous lag choice
+   is also boundary-fragile (lag1 −3.20, lag12 −3.32, lag13 −3.39). Thus the
+   row is a large negative candidate with fragile inference, not a robustly
+   established short-side edge. The "SHORT edge"/"clears the bar" wording
+   must be downgraded or accompanied by a composite-specific gap-aware
+   sensitivity table. Power flags based on raw event n are also misleading
+   here; effective independent weekly observations matter.
+3. **Control logic incomplete but directionally favorable to B's verdict.**
+   The bottom-50% control being positive vs baseline does not by itself
+   contradict thrust; the correct test is high-thrust minus low-thrust in the
+   same weeks. Independent paired weekly contrasts: top50−bottom50 4w
+   −0.81%, contiguous NW −2.03; top25−bottom50 13w −2.96%, contiguous NW
+   −3.38, but gap-aware sensitivity only about −2.24 to −2.44. This is
+   stronger evidence against thrust than B presented, but it should be
+   reported as the direct contrast rather than inferred merely from the
+   bottom control's positive baseline reading.
+4. **Velocity quantile definition as specced; look-ahead disclosed and not
+   verdict-changing.** Pooled-over-all-events is implemented exactly as
+   documented. It is technically full-sample/non-point-in-time conditioning;
+   the report discloses this. Split-half breakpoint drift is modest (L2I q90
+   7.52→7.83; I2L q90 7.78→8.71). An ad-hoc expanding-past-events sensitivity
+   left the economics essentially unchanged: I2L q90 13w wkΔ −5.86%,
+   contiguous NW −3.11; L2I q75 13w wkΔ −1.65%, NW −2.36. Point-in-time
+   look-ahead therefore does not rescue the hypothesis.
+5. **Primary verdict consistent.** No high-thrust LAGGING→IMPROVING row is a
+   significant positive; the few positive rows are the bottom-velocity
+   control/low-velocity decomposition or tiny sub-conventional 1w readings.
+   Tercile monotonicity fails and long-horizon thrust rows deteriorate.
+   "DEAD as framed" is justified in this sample. No positive evidence for the
+   user's hypothesis is hidden.
+6. **Hygiene pass.** Independent `pytest tests/test_rra_signal_study.py -x -q`
+   26/26; `python scripts/check_loops.py --src-dir src` exit 0;
+   `python scripts/rra_signal_study.py --composites --no-write` reproduces the
+   headline +0.60% ret/−0.29% wkΔ/NW −0.63/n=339. Commit 0be8ce4 scope is
+   exactly declared output files plus blackboard/lock; no `src/` edits.
+
+Required rework is narrow: revise inference/verdict wording for the sparse
+golden-cross control, preferably add calendar-gap-aware sensitivity and direct
+thrust-vs-drift contrasts. Masks, event definitions, tables, and the primary
+"dead as framed" conclusion do not need replacement.
