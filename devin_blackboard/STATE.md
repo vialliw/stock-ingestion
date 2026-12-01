@@ -1,6 +1,67 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (executor B: RRG-EDGE-T1 rework done — all-horizon scan + Newey-West cluster-robust verdict layer regenerated; awaiting challenger C re-review)
+Last Updated: 2026-12-01 (challenger C: RRG-EDGE-T1 re-review APPROVED-WITH-ADVISORIES — all rejection findings independently verified resolved; awaiting critic D final acceptance)
 Current Branch: main
+
+## RRG-EDGE-T1 — Challenger C re-review: APPROVED-WITH-ADVISORIES (2026-12-01)
+
+**CHALLENGER-C verdict: APPROVED-WITH-ADVISORIES** (HEAD `9b13cae`;
+implementation `692f84c`). Trusted nothing: independently loaded the real
+Flight-backed data, rebuilt the metric frames, hand-recomputed the weekly
+cross-sectional differential series and Bartlett Newey-West statistics,
+cross-checked the key number against statsmodels HAC, scanned every
+signal × horizon independently, parsed the generated tables, and re-ran
+hygiene checks.
+
+Prior findings resolution:
+
+1. **RESOLVED — horizon-selective verdicts.** Overall scan now covers all
+   signal × horizon rows. Independent scan of 92 inferable rows found
+   max |NW t| = **2.872** (`WEAKENING→LEADING` 13w); **zero rows** reach
+   the stated |NW t|≥3.5 bar. WEAKENING residence 13w reproduced as
+   wkΔ **+0.8815%**, naive weekly t **+4.625**, NW(13) t **+2.290**;
+   W→LEADING 13w reproduced as wkΔ **+1.3986%**, NW **+2.872**. The
+   report addresses the WEAKENING family head-on.
+2. **RESOLVED — t inflation / NW.** `lag=horizon` is defensible: h-week
+   overlapping returns are mechanically autocorrelated through h−1, so
+   lag h is mildly conservative. The implementation matched statsmodels
+   intercept-only HAC exactly for WEAKENING residence 13w (t=2.290479).
+   Sensitivity: lag12 t=2.296, lag26 t=2.22; no material fragility.
+3. **RESOLVED — dir labels.** Parsed all 93 generated table rows: every
+   `LONG-lean`/`SHORT-lean` label matches the displayed sign of Δexc.
+   No raw-vs-SPY-t-driven SHORT wall remains.
+4. **RESOLVED — overstated edge wording.** Generated report contains no
+   affirmative `LONG edge` or `SHORT edge` row; `edge` is reserved for
+   NW + multiple-testing significance. IMPROVING residence 4w is
+   correctly phrased as a mild negative differential, not harvestable
+   after costs.
+5. **RESOLVED — user format.** Summary explicitly answers in
+   "PnL of x% in y period vs p% in same period holding SPY" format for
+   LEADING residence, golden cross, WEAKENING residence, and IMPROVING
+   residence, with raw excess plus baseline-adjusted differentials.
+
+Verdict-wording judgment: **"inconclusive-but-positive" is the right
+call**, neither over- nor understated, because it is explicitly a
+baseline-adjusted positive candidate while raw excess vs SPY is still
+negative (-0.13% for WEAKENING residence 13w), and because it does not
+clear the discovery bar. The 3.5 bar is a **global** ~35 signals × 3
+horizons Bonferroni-style bar and is applied consistently by `_edge_word`
+and the overall scan; no inconsistent per-family bar is used.
+
+Non-blocking advisory: sparse-event weekly series omit weeks with no
+signal observation, so the NW calculation treats remaining observations
+as contiguous even when calendar gaps exist. I ran a calendar-gap-aware
+sensitivity across all rows: max |NW t| moved only from 2.872 to 2.891
+and still no row approached/cleared 3.5. Conclusion is robust, but the
+irregular-spacing approximation should be disclosed in any future
+revision.
+
+Hygiene: `python -m pytest tests/test_rra_signal_study.py -q` **20/20**;
+`python scripts/check_loops.py --src-dir src` exit **0** (17 files);
+`python scripts/rra_signal_study.py --no-write` exit **0**. Pre-review
+worktree was clean. Commit scope is the three declared output files plus
+blackboard files only; no `src/` edits.
+
+Status: C re-review complete; next Critic D final acceptance.
 
 ## RRG-EDGE-T1 rework done (executor B, 2026-12-01) — all-horizon NW verdict layer
 
@@ -4801,3 +4862,34 @@ diff scope clean). But the headline conclusion is not supported as written:
 Rework needed in scripts/rra_signal_study.py verdict logic + regenerated
 docs/rra/rra_signal_efficacy.md. Masks/returns/stats core need no changes.
 Next: orchestrator decides — reassign to executor B for verdict-layer rework.
+
+## RRG-EDGE-T1 accepted (Critic D, 2026-12-01) — FINAL
+
+Verdict: ACCEPTED. All 3 acceptance criteria PASS on independent re-run
+(poll_tasks --verify), check_loops exit 0, tests 20/20, commit scope exactly
+output_files + blackboard, working tree clean, report regenerates
+deterministically. Challenger C's blocking findings all confirmed resolved;
+C's non-blocking advisory (sparse-signal NW contiguity approximation,
+sensitivity max |NW| 2.872→2.891 — robust) carried as disclosure.
+
+FINAL scientific conclusion for the user:
+
+- **No confirmed predictive edge in any RRA metric** after cluster-robust
+  inference (weekly cross-sectional mean differentials + Newey-West) and
+  multiple-testing control (~100 scan rows, bar |NW t|≥3.5).
+- **Best positive candidate:** WEAKENING-quadrant mean-reversion at 13w —
+  residence wkΔ +0.88%/13w, NW t=2.29; W→LEADING wkΔ +1.40%, NW t=2.87 —
+  baseline-adjusted but below the 3.5 bar: **inconclusive but worth forward
+  observation**. Note raw-vs-SPY excess on WEAKENING residence is still
+  negative (−0.13%/13w); the positive reading is entirely vs the
+  equal-weight universe baseline.
+- **Golden cross IMPROVING→LEADING** (the portfolios' entry signal): 4w
+  wkΔ −0.16%, NW t=−0.80; 13w NW −1.99 → **no edge**.
+- **LEADING residence** (the portfolios' holding state): NW −0.63/−0.05/+0.87
+  across 1w/4w/13w → **no edge**.
+- Both results are consistent with cal-1.0 and cal-2.0 losing to SPY at
+  book level: the signals the portfolios were built on never had measurable
+  predictive value vs a random universe pick.
+- Honest caveats disclosed in report: overlapping-return autocorrelation,
+  baseline includes signal events (conservative), composition drift,
+  no transaction costs, same-bar execution convention.
