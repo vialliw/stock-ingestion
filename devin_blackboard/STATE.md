@@ -1,6 +1,48 @@
 # Project State — Canonical Source
-Last Updated: 2026-11-30 (critic D: RRG-PORT-T3 final verification PASS — re-ran all 4 ACs verbatim + canonical --verify on own run; page-vs-JSON numbers, plan_publish classification, degrade path, and F2 frozen-seed fix independently confirmed; scope clean)
+Last Updated: 2026-12-01 (executor B: RRG-EDGE-T1 rework done — all-horizon scan + Newey-West cluster-robust verdict layer regenerated; awaiting challenger C re-review)
 Current Branch: main
+
+## RRG-EDGE-T1 rework done (executor B, 2026-12-01) — all-horizon NW verdict layer
+
+Reworked only the verdict/statistics layer after Challenger C's rejection;
+core masks/forward-return machinery unchanged. Commit `692f84c`.
+
+- **All horizons scanned:** overall scan now covers every signal at
+  1w/4w/13w and ranks cluster-robust statistics; per-family verdicts print
+  the strongest horizon plus all-horizon NW t-values. No h=4-only scan.
+- **Newey-West inference implemented:** each signal x horizon builds a
+  weekly cross-sectional mean differential series (signal-week mean excess
+  minus all-valid baseline mean excess), then reports `wkΔ`, naive weekly
+  t, and Bartlett NW t with lag equal to horizon length. Tables retain
+  event-level Δexc/evt Δt only as descriptive statistics.
+- **WEAKENING family addressed head-on:** WEAKENING residence 13w event
+  Δ=+1.02%, wkΔ=+0.88%, naive wk t=+4.63, NW(13) t=+2.29 —
+  **inconclusive-but-positive**, not confirmed edge below the |NW|>=3.5
+  multiple-testing bar. W→LEADING 13w wkΔ=+1.40%, NW=+2.87 and W→W 13w
+  wkΔ=+0.82%, NW=+1.85 are also sub-bar. Report states confirmation would
+  require more independent episodes plus out-of-sample forward observation.
+- **Other key verdicts:** IMPROVING residence 4w event Δ=-0.23%, wkΔ=-0.28%,
+  naive wk t=-3.60, NW(4) t=-2.16 -> mild negative differential, not
+  harvestable after costs. Golden cross IMPROVING→LEADING 4w wkΔ=-0.16%,
+  NW=-0.80 (13w NW=-1.99) -> no edge. LEADING residence 1w wkΔ=-0.02%,
+  NW=-0.63 (13w NW=+0.87) -> no edge.
+- **dir fixed:** table labels now use the sign of baseline-adjusted Δexc
+  and neutral LONG-lean/SHORT-lean/flat wording; raw-vs-SPY t no longer
+  drives direction. The word edge is reserved for NW + multiple-testing
+  significance; no scan row clears that bar.
+- **User-format answer added:** summary states explicit "PnL of x% in y
+  period vs p% in same period holding SPY" lines for LEADING residence,
+  golden cross, WEAKENING residence, and IMPROVING residence, with raw
+  excess plus baseline-adjusted differentials.
+- **Validation:** `python scripts/poll_tasks.py --verify RRG-EDGE-T1` 3/3
+  PASS; `python -m pytest tests/test_rra_signal_study.py -q` 20/20 pass
+  (includes synthetic Newey-West exact-value test, weekly differential
+  math, dir-label and wording tests); `python scripts/check_loops.py
+  --src-dir src` exit 0 (17 files). Study regenerated end-to-end at
+  `docs/rra/rra_signal_efficacy.md`.
+
+Status: executor rework done; next Challenger C re-review, then Critic D.
+
 
 ## RRG-PORT-T3 — Critic D final verification: PASS (2026-11-30)
 
