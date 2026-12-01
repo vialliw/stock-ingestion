@@ -14,6 +14,7 @@ borrow accrual, nonnegativity).
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -615,3 +616,104 @@ def test_select_book_empty_features():
     assert rec["longs"] == [] and rec["shorts"] == []
     w = rp.target_weights([], [], "SPY", _params())
     assert w["SPY"] == pytest.approx(1.0)
+
+
+# ------------------------------------------------------------------
+# RRG-PORT-T7 — candidate rules file + long-window CLI path
+# ------------------------------------------------------------------
+
+CANDIDATE_RULES_PATH = (Path(__file__).parent.parent / "docs" / "rra"
+                        / "candidate_rules_cal2.yaml")
+
+
+def test_candidate_rules_cal2_loads_and_matches_t6_combo():
+    """The T7 candidate file encodes the rejected T6 long-window pick
+    (momL=0 momS=0 hd=report d=1.0 w=(1,0) dlt=0 N=2 M=1 sma=30 br=0)
+    with costs/families/regime_overrides carried verbatim from the
+    published cal-1.0 book."""
+    cand = rp.load_rules(CANDIDATE_RULES_PATH)
+    pub = rp.load_rules(RULES_PATH)
+    assert cand["version"] == "cal-2.0-candidate"
+    assert pub["version"] == "cal-1.0"  # publish book untouched
+    p = cand["params"]
+    assert p["entries"]["long_momentum_cross_ge100"] is False
+    assert p["entries"]["short_momentum_cross_lt100"] is False
+    assert p["entries"]["long_heading_allow"] == ["NE", "SE"]
+    assert p["entries"]["short_heading_allow"] == ["SW"]
+    assert p["entries"]["min_cross_depth"] == 1.0
+    assert p["rank"]["w_velocity"] == 1.0
+    assert p["rank"]["w_consistency"] == 0.0
+    assert p["rank"]["hysteresis_delta"] == 0.0
+    assert p["exits"]["rank_decay_weeks_n"] == 2
+    assert p["exits"]["squeeze_weeks_m"] == 1
+    assert p["bearish_sma_weeks"] == 30
+    assert p["breadth_enabled"] is False
+    # verbatim carries from the published book
+    assert cand["costs"] == pub["costs"]
+    assert cand["families"] == pub["families"]
+    assert cand["regime_overrides"] == pub["regime_overrides"]
+
+
+def _stub_cli_inputs(monkeypatch):
+    """Patch the CLI's data+metrics inputs with the synthetic fixtures —
+    returns (frames, eval_dates, captured-kwargs dict)."""
+    pivot, frames, eval_dates, _rules = _synthetic_backtest_inputs()
+    monkeypatch.setattr(
+        rp, "_load_prices",
+        lambda *a, **kw: (pd.DataFrame(), pivot, pivot.copy()))
+    captured = {}
+
+    def _spy_frames(*a, **kw):
+        captured["min_valid"] = kw.get("min_valid")
+        return frames
+
+    monkeypatch.setattr(rp, "compute_metric_frames", _spy_frames)
+    return frames, eval_dates, captured
+
+
+def test_main_rebuild_out_stem_writes_stemmed_artifacts(
+        tmp_path, monkeypatch):
+    """--rebuild --out-stem redirects the JSON/MD to <stem>.* instead of
+    the publish artifacts, and --min-valid 0.5 relaxes the index like
+    the T6 calibrator (ceil(0.5 * 99) = 50)."""
+    _frames, eval_dates, captured = _stub_cli_inputs(monkeypatch)
+    stem = tmp_path / "lw"
+    rc = rp.main(["--rebuild", "--rules", str(RULES_PATH),
+                  "--since", str(eval_dates[0].date()),
+                  "--min-valid", "0.5", "--out-stem", str(stem)])
+    assert rc == 0
+    assert captured["min_valid"] == 50
+    payload = json.loads(stem.with_suffix(".json").read_text(
+        encoding="utf-8"))
+    assert payload["eval_window"]["n_weeks"] == len(eval_dates)
+    assert payload["eval_window"]["first"] == str(eval_dates[0].date())
+    assert payload["rules_version"] == "cal-1.0"
+    assert stem.with_suffix(".md").exists()
+    # the stemmed run must NOT touch the publish artifacts
+    assert not (tmp_path / "portfolio_backtest.json").exists()
+
+
+def test_main_rebuild_bare_stem_resolves_under_docs_rra(
+        tmp_path, monkeypatch):
+    """A bare --out-stem resolves under docs/rra (DOCS_RRA patched to
+    tmp_path so the test writes nowhere near the real artifacts)."""
+    _frames, eval_dates, _c = _stub_cli_inputs(monkeypatch)
+    monkeypatch.setattr(rp, "DOCS_RRA", tmp_path)
+    rc = rp.main(["--rebuild", "--rules", str(RULES_PATH),
+                  "--since", str(eval_dates[0].date()),
+                  "--out-stem", "lw_bare"])
+    assert rc == 0
+    assert (tmp_path / "lw_bare.json").exists()
+    assert (tmp_path / "lw_bare.md").exists()
+
+
+def test_main_rebuild_default_leaves_min_valid_strict(
+        tmp_path, monkeypatch):
+    """No --min-valid -> strict all-tickers mask (publish-neutral)."""
+    _frames, eval_dates, captured = _stub_cli_inputs(monkeypatch)
+    stem = tmp_path / "lw"
+    rc = rp.main(["--rebuild", "--rules", str(RULES_PATH),
+                  "--since", str(eval_dates[0].date()),
+                  "--out-stem", str(stem)])
+    assert rc == 0
+    assert captured["min_valid"] is None

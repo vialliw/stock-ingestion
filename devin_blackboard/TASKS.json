@@ -5806,7 +5806,7 @@
     "title": "RRA-PORT long-window backtest page: run the cal-2.0 candidate params over the ~2015-2026 eval window and render a portfolio_longwindow.html companion page (+ JSON/MD) alongside the unchanged 29-week publish artifacts",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-PORT-T6"
     ],

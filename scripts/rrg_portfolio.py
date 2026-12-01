@@ -52,6 +52,15 @@ CLI::
     python scripts/rrg_portfolio.py --check-metrics [--since YYYY-MM-DD]
     python scripts/rrg_portfolio.py --rebuild [--since YYYY-MM-DD]
                                        [--rules PATH] [--dry-run]
+                                       [--min-valid FRAC|N]
+                                       [--out-stem STEM]
+
+``--out-stem`` (RRG-PORT-T7) redirects the rebuild artifacts to
+``<stem>.json``/``<stem>.md`` — a bare stem resolves under
+``docs/rra`` — and ``--min-valid`` relaxes the clean index to weeks
+with >= FRAC (fraction) or N (count) universe tickers carrying valid
+metrics, matching the T6 calibrator's relaxed index.  Both default
+off so the publish path (``--rebuild`` bare) stays byte-compatible.
 
 Price data via Arrow Flight (``do_get`` JSON ``{"sql"}`` ticket
 through ``report_app.fetch_dataframe`` — Flight first, direct
@@ -1137,6 +1146,18 @@ def main(argv: Optional[list] = None) -> int:
                              "is evaluated — for the T2 calibrator)")
     parser.add_argument("--rules", default=str(DEFAULT_RULES_PATH),
                         help="rules YAML path")
+    parser.add_argument("--min-valid", type=float, default=None,
+                        help="relaxed clean index (RRG-PORT-T6/T7): keep "
+                             "a week when at least this many universe "
+                             "tickers have valid metrics — <=1 = fraction "
+                             "of the universe (0.5 matches the T6 "
+                             "calibrator), >1 = absolute count. "
+                             "Default: strict all-tickers mask")
+    parser.add_argument("--out-stem", default=None,
+                        help="write <stem>.json + <stem>.md instead of "
+                             "the publish artifacts "
+                             "(portfolio_backtest.json / portfolio.md); "
+                             "a bare stem resolves under docs/rra")
     parser.add_argument("--dry-run", action="store_true",
                         help="compute + print summary; write nothing")
     args = parser.parse_args(argv)
@@ -1149,8 +1170,16 @@ def main(argv: Optional[list] = None) -> int:
     df, pivot, raw_pivot = _load_prices(eval_start, fetch_fn=None)
 
     universe = build_universe()
+    # --min-valid (RRG-PORT-T7): relax the clean index like the T6
+    # calibrator (a fraction resolves to ceil(frac * universe));
+    # default None = the strict all-tickers mask the publish path uses.
+    min_valid = None
+    if args.min_valid is not None:
+        min_valid = (int(np.ceil(args.min_valid * len(universe)))
+                     if args.min_valid <= 1.0 else int(args.min_valid))
     frames = compute_metric_frames(
-        pivot, universe, BENCHMARK, RRG_PRESETS["ETFs"]["period"])
+        pivot, universe, BENCHMARK, RRG_PRESETS["ETFs"]["period"],
+        min_valid=min_valid)
 
     rc = 0
     if args.check_metrics:
@@ -1190,10 +1219,22 @@ def main(argv: Optional[list] = None) -> int:
               f"maxDD {st['max_drawdown']:.2%}, cost drag "
               f"${st['cost_drag_total']:,.0f}")
         if not args.dry_run:
-            emit_json(result, rules, eval_dates, BACKTEST_JSON, universe)
-            emit_md(result, rules, eval_dates, PORTFOLIO_MD, universe)
-            print(f"wrote {BACKTEST_JSON}")
-            print(f"wrote {PORTFOLIO_MD}")
+            # --out-stem (RRG-PORT-T7): a bare stem resolves under
+            # docs/rra; an explicit path (tmp dirs in tests) is used
+            # as-is.  The default path is byte-compatible with the
+            # publish pipeline.
+            if args.out_stem:
+                stem = Path(args.out_stem)
+                if not stem.is_absolute() and stem.parent == Path("."):
+                    stem = DOCS_RRA / stem
+                json_path = stem.with_suffix(".json")
+                md_path = stem.with_suffix(".md")
+            else:
+                json_path, md_path = BACKTEST_JSON, PORTFOLIO_MD
+            emit_json(result, rules, eval_dates, json_path, universe)
+            emit_md(result, rules, eval_dates, md_path, universe)
+            print(f"wrote {json_path}")
+            print(f"wrote {md_path}")
         else:
             print("[dry-run] artifacts not written")
     return rc
