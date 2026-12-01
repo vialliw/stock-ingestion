@@ -1,6 +1,35 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (challenger: RRG-EDGE-T3 APPROVED-WITH-ADVISORIES; next Critic D acceptance)
+Last Updated: 2026-12-01 (executor: RRA-DOCS-T1 done; remote README updated and pushed)
 Current Branch: main
+
+## RRA-DOCS-T1 Executor completion (2026-12-01) — remote README updated
+
+Updated `vialliw/Relative-Rotation-Analysis-Dashboard` README only in the
+transient clone `.tmp/rrg-dash` and pushed commit
+`e5f831ba02e32ebef8ab9b6cc0679103ba2759b5` to `origin/main`; `ls-remote`
+confirmed the same SHA on `refs/heads/main`.
+
+- New public-facing section: **Signal-Efficacy Investigation: What RRA Can
+  and Cannot Do**. It documents the 99-ETF 2012→2026 / ~71k ticker-week audit,
+  all tested metric families, 1/4/13-week horizons, Newey-West and
+  multiple-testing methodology, exact negative headline numbers, structural
+  smoothing-lag explanation, descriptive-not-predictive recommendation,
+  `portfolio.html` as honest negative evidence, the WEAKENING 13w
+  forward-observation caveat, and links to all three full studies in
+  `vialliw/stock-ingestion`.
+- Terminology scrub: product/method wording now uses RRA. The trademark
+  section is replaced with a neutral naming note; de Kempenaer remains
+  credited as originator of the relative-rotation concept without the ®
+  usage.
+- `python scripts/poll_tasks.py --verify RRA-DOCS-T1` — **2/2 PASS**.
+- AC2 residual list: **1 residual uppercase `RRG` line**, the intended legal
+  naming note stating the project does not use the RRG® trademark.
+  Case-insensitive residuals otherwise are literal identifiers only
+  (`images/rrg_demo.*`, `scripts/rrg_dashboard.py`, `analyze_rrg`,
+  `summarize_rrg`, `rrg_weekly_automation_design.md`, `plot_rrg_chart.py`,
+  and the sample `rrg_analysis.html` output path).
+
+Status: executor work complete and task marked done.
 
 ## RRG-EDGE-T3 Challenger C review (2026-12-01) — APPROVED-WITH-ADVISORIES
 
