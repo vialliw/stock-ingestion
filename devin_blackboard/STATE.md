@@ -4730,3 +4730,32 @@ ticker-weeks, 99-ETF universe, verbatim compute_rrg (min_valid=0.5 → 50).
 - Tests: tests/test_rra_signal_study.py 15/15 (synthetic frames, no
   Flight). --verify 3/3 PASS; check_loops exit 0. Next: challenger C /
   critic D review.
+
+## RRG-EDGE-T1 challenger review (C, 2026-12-01) — REJECTED, rework required
+
+Machinery verified correct (event extraction / forward returns / excess math /
+horizon masking all hand-verified exact on real data; tests 15/15; loops clean;
+diff scope clean). But the headline conclusion is not supported as written:
+
+- **Blocking:** overall verdict scans horizon 4w only; report's own 13w tables
+  show positive differentials at/above the report's Bonferroni bar — WEAKENING
+  residence Δ=+1.02% (raw Δt=+7.04), W→W +1.16% (+6.80), W→LEADING +1.26%
+  (+3.66) — never mentioned in any verdict. C's independent cluster-robust
+  replication (weekly cross-sectional differential series + Newey-West):
+  WEAKENING res 13w = +0.88%/13w, NW(13) t=+2.29 — significant at 5% even
+  after clustering correction (though below strict ~3.5 multiple-testing bar).
+  Headline 'no positive edge anywhere' must be re-tested or revised.
+- dir column labels rows LONG/SHORT on raw-vs-SPY t — contradicts the report's
+  own universe-drag thesis (positive-Δ rows labeled SHORT). Should use Δt.
+- 'SHORT edge vs baseline' verdict wording overstated: after NW deflation the
+  negative differentials are ~-2, below the bar; B's own summary says 'not
+  portfolio-grade'. Agreed with the economics — IMPROVING-residence
+  underperformance is real momentum continuation, not a cross artifact, but
+  not harvestable after costs.
+- Advisory: Welch baseline includes signal events (conservative direction);
+  hit% printed with '+' sign; user's exact PnL-format question only implicitly
+  answered.
+
+Rework needed in scripts/rra_signal_study.py verdict logic + regenerated
+docs/rra/rra_signal_efficacy.md. Masks/returns/stats core need no changes.
+Next: orchestrator decides — reassign to executor B for verdict-layer rework.

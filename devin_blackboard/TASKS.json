@@ -5867,7 +5867,7 @@
       "tests/test_rra_signal_study.py",
       "docs/rra/rra_signal_efficacy.md"
     ],
-    "note": "User request: before trusting RRA for portfolio construction, verify whether ANY RRA metric has real predictive edge. Both portfolio variants lost to SPY; this study isolates signal-level efficacy over the long period. Universe = RRG_PRESETS['ETFs'] (99 tickers), weekly_close 2010-2026; metrics via rp.compute_metric_frames(min_valid=0.5) — identical definitions to the dashboard/engine (period=14 vs SPY).",
+    "note": "User request: before trusting RRA for portfolio construction, verify whether ANY RRA metric has real predictive edge. Both portfolio variants lost to SPY; this study isolates signal-level efficacy over the long period. Universe = RRG_PRESETS['ETFs'] (99 tickers), weekly_close 2010-2026; metrics via rp.compute_metric_frames(min_valid=0.5) — identical definitions to the dashboard/engine (period=14 vs SPY). REOPENED 2026-12-01: C rejected — verdict layer rework: all-horizon scan, Newey-West cluster-robust stats, dir-label fix, downgrade SHORT-edge wording; core machinery verified exact.",
     "acceptance_criteria": [
       {
         "id": "RRG-EDGE-T1-AC1",

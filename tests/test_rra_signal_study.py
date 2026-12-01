@@ -258,6 +258,71 @@ class TestSummarize:
         assert np.isnan(s["t"])
 
 
+class TestClusterRobustStats:
+    def test_weekly_differential_series_cross_sectional_math(self):
+        exc = pd.DataFrame(
+            {"AAA": [0.01, 0.02, np.nan],
+             "BBB": [0.03, 0.04, 0.05]},
+            index=DATES[:3])
+        mask = pd.DataFrame(
+            {"AAA": [True, True, True],
+             "BBB": [False, False, False]}, index=DATES[:3])
+        base = pd.DataFrame(True, index=DATES[:3], columns=TICKERS)
+        x = rs.weekly_differential_series(mask, base, exc)
+        # Week 1: signal mean .01 - pool mean .02 = -.01.
+        # Week 2: .02 - .03 = -.01. Week 3 has no finite signal return.
+        assert len(x) == 2
+        assert x.iloc[0] == pytest.approx(-0.01)
+        assert x.iloc[1] == pytest.approx(-0.01)
+
+    def test_newey_west_synthetic_series_exact_values(self):
+        x = np.array([0.01, 0.02, 0.03, 0.02,
+                      0.01, 0.02, 0.03, 0.02])
+        out = rs.newey_west_mean_t(x, lag=2)
+        assert out["n_weeks"] == 8
+        assert out["mean"] == pytest.approx(0.02)
+        assert out["naive_t"] == pytest.approx(7.4833147735478835)
+        # Bartlett long-run variance for this repeating series is
+        # gamma0/2 at lag 2, hence t = 8*sqrt(2).
+        assert out["lrv"] == pytest.approx(0.000025)
+        assert out["nw_t"] == pytest.approx(11.313708498984761)
+
+    def test_dir_label_uses_baseline_differential_not_raw_t(self):
+        base = {"n": 100, "exc_mean": 0.0, "exc_std": 0.01}
+        s = {"n": 100, "exc_mean": -0.01, "exc_std": 0.01,
+             "t": -5.0,
+             "cluster": {"mean": 0.001, "naive_t": 1.0,
+                         "nw_t": 0.8, "lag": 4}}
+        assert rs._dir_label(s, 0.001) == "LONG-lean"
+        assert rs._dir_label(s, -0.001) == "SHORT-lean"
+        assert rs._dir_label(s, 0.0) == "flat"
+        # A strongly negative raw-vs-SPY t must not override a positive
+        # baseline-adjusted differential.
+        assert rs._dir_label(s, 0.001) == "LONG-lean"
+        assert base["n"] == 100  # baseline is not needed for the label
+
+    def test_edge_word_reserves_edge_for_nw_multiple_testing_bar(self):
+        s = {"n": 100, "exc_mean": 0.01, "exc_std": 0.01,
+             "cluster": {"mean": 0.002, "naive_t": 4.5,
+                         "nw_t": 2.3, "lag": 13}}
+        b = {"n": 1000, "exc_mean": 0.0, "exc_std": 0.01}
+        words = rs._edge_word(s, b)
+        assert "inconclusive-but-positive" in words
+        assert "LONG edge" not in words
+        s["cluster"]["nw_t"] = rs.EDGE_T_BAR + 0.1
+        assert "LONG edge" in rs._edge_word(s, b)
+
+    def test_moderate_negative_is_not_called_short_edge(self):
+        s = {"n": 100, "exc_mean": -0.01, "exc_std": 0.01,
+             "cluster": {"mean": -0.002, "naive_t": -4.0,
+                         "nw_t": -2.2, "lag": 4}}
+        b = {"n": 1000, "exc_mean": 0.0, "exc_std": 0.01}
+        words = rs._edge_word(s, b)
+        assert "mild negative differential" in words
+        assert "not harvestable after costs" in words
+        assert "SHORT edge" not in words
+
+
 class TestRunStudy:
     def test_structure_and_baseline(self):
         frames = make_frames()
@@ -276,3 +341,6 @@ class TestRunStudy:
         res = study["families"]["residence"]["LEADING"][1]
         assert res["n"] == 10
         assert res["hit"] == pytest.approx(0.0)  # 0 excess is not >0
+        assert "cluster" in res
+        assert res["cluster"]["lag"] == 1
+        assert res["cluster"]["n_weeks"] > 0

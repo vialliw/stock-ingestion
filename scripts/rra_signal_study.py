@@ -81,6 +81,11 @@ HORIZONS = (1, 4, 13)
 EVAL_START = date(2013, 1, 1)
 MIN_VALID_FRAC = 0.5
 MIN_N_REPORT = 20
+# Bonferroni-style screen over roughly 35 signals x 3 horizons ~= 105
+# tests.  The exact normal critical value is close to 3.5; keep the
+# conservative round number used in the report's multiple-testing bar.
+EDGE_T_BAR = 3.5
+CONVENTIONAL_T_BAR = 2.0
 QUADRANTS = ("LEADING", "WEAKENING", "LAGGING", "IMPROVING")
 # The clockwise RRA cycle — the canonical rotation story.
 CYCLE_FOUR = ("IMPROVING→LEADING", "LEADING→WEAKENING",
@@ -236,6 +241,74 @@ def summarize(mask: pd.DataFrame, ret: pd.DataFrame,
             "exc_std": sd, "hit": float((e > 0).mean()), "t": t}
 
 
+def weekly_differential_series(mask: pd.DataFrame,
+                               base_mask: pd.DataFrame,
+                               exc: pd.DataFrame) -> pd.Series:
+    """Per-week cross-sectional mean differential vs the baseline pool.
+
+    For each metric week ``t`` this computes
+
+    ``mean(excess[t, signal tickers]) - mean(excess[t, all valid tickers])``
+
+    purely cross-sectionally.  Weeks with no finite signal observations
+    are absent from the returned series.  This is the unit of cluster-
+    robust inference: ticker-level clustering inside a week is averaged
+    away before any time-series statistic is computed.
+    """
+    cols = mask.columns
+    ex = exc.reindex(index=mask.index, columns=cols)
+    m = mask.fillna(False).astype(bool)
+    b = base_mask.reindex(index=mask.index, columns=cols) \
+        .fillna(False).astype(bool)
+    sig_mean = ex.where(m).mean(axis=1)
+    base_mean = ex.where(b).mean(axis=1)
+    return (sig_mean - base_mean).dropna()
+
+
+def newey_west_mean_t(series, lag: int) -> dict:
+    """Mean, naive time-series t, and Newey-West t of a weekly series.
+
+    ``lag`` is the maximum autocovariance lag in the Bartlett-weighted
+    long-run variance.  In this study it is set to the forward horizon
+    in weeks (h), because h-week overlapping returns are mechanically
+    autocorrelated.  Autocovariances use the conventional ``/ n``
+    denominator, matching common HAC implementations.
+    """
+    x = pd.Series(series).dropna().astype(float).to_numpy()
+    n = int(x.size)
+    if n == 0:
+        return {"n_weeks": 0, "mean": np.nan, "naive_t": np.nan,
+                "nw_t": np.nan, "lag": int(lag), "lrv": np.nan}
+    mean = float(x.mean())
+    if n < 2:
+        return {"n_weeks": n, "mean": mean, "naive_t": np.nan,
+                "nw_t": np.nan, "lag": int(lag), "lrv": np.nan}
+    sd = float(x.std(ddof=1))
+    naive_t = mean / (sd / math.sqrt(n)) if sd > 0 else np.nan
+    z = x - mean
+    lrv = float(np.dot(z, z) / n)
+    max_lag = min(int(lag), n - 1)
+    # range() is an exempt small parameter loop: at most 13 covariance
+    # lags, independent of the data size.
+    for ell in range(1, max_lag + 1):
+        gamma = float(np.dot(z[ell:], z[:-ell]) / n)
+        weight = 1.0 - ell / (max_lag + 1.0)
+        lrv += 2.0 * weight * gamma
+    nw_t = mean / math.sqrt(lrv / n) if lrv > 0 else np.nan
+    return {"n_weeks": n, "mean": mean, "naive_t": naive_t,
+            "nw_t": nw_t, "lag": int(max_lag), "lrv": lrv}
+
+
+def cluster_stats(mask: pd.DataFrame, base_mask: pd.DataFrame,
+                  exc: pd.DataFrame, horizon: int) -> dict:
+    """Convenience wrapper used by the study: weekly differential series
+    plus Newey-West inference at lag ~= the horizon length."""
+    series = weekly_differential_series(mask, base_mask, exc)
+    out = newey_west_mean_t(series, lag=horizon)
+    out["series"] = series
+    return out
+
+
 def run_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
     """Full study on pre-computed metric frames + forward frames.
 
@@ -247,16 +320,20 @@ def run_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
     baseline = {h: summarize(base, ret, exc)
                 for h, (ret, exc) in fwd.items()}
     families = {}
-    # justified: ~35 signal masks x 3 horizons; each summarize is a
-    # single vectorized masked reduction — the loop only enumerates
-    # the small signal catalogue, not the data.
+    # justified: ~35 signal masks x 3 horizons; each summarize/cluster
+    # calculation is a vectorized masked reduction — the loop only
+    # enumerates the small signal catalogue, not the data.
     for fam, sigs in masks.items():
-        families[fam] = {
-            sig: {h: summarize(m, ret, exc)
-                  for h, (ret, exc) in fwd.items()}
-            for sig, m in sigs.items()
-        }
-    return {"baseline": baseline, "families": families, "masks": masks}
+        families[fam] = {}
+        for sig, m in sigs.items():
+            hs = {}
+            for h, (ret, exc) in fwd.items():
+                stats = summarize(m, ret, exc)
+                stats["cluster"] = cluster_stats(m, base, exc, h)
+                hs[h] = stats
+            families[fam][sig] = hs
+    return {"baseline": baseline, "families": families, "masks": masks,
+            "baseline_mask": base}
 
 
 # ------------------------------------------------------------------
@@ -274,20 +351,33 @@ def _num(x, digits=2) -> str:
         else f"{x:.{digits}f}"
 
 
-def _dir_label(s: dict) -> str:
-    """Long/short interpretation of one signal-horizon stat row —
-    on the RAW excess-vs-SPY (positive = long signal, negative =
-    shortable vs SPY, ~0 = none)."""
-    if s["n"] == 0 or np.isnan(s["t"]):
+def _pct_plain(x, digits=2) -> str:
+    """Percentage formatter without a forced plus sign — used for hit
+    rates and standard deviations, which are not signed returns."""
+    return "—" if x is None or (isinstance(x, float) and np.isnan(x)) \
+        else f"{x * 100:.{digits}f}%"
+
+
+def _cluster(s: dict) -> dict:
+    return s.get("cluster", {"mean": np.nan, "naive_t": np.nan,
+                             "nw_t": np.nan, "n_weeks": 0,
+                             "lag": np.nan})
+
+
+def _dir_label(s: dict, differential: float) -> str:
+    """Neutral direction of travel from the sign of the tabled
+    signal-vs-baseline ``Δexc`` differential.  This deliberately does
+    NOT use raw-vs-SPY t: the whole equal-weight pool lags SPY, so raw
+    signs mostly measure universe drag.  These labels are descriptive
+    only — the word 'edge' is reserved for the NW + multiple-testing
+    bar."""
+    d = differential
+    if s["n"] == 0 or np.isnan(d):
         return "—"
-    if s["t"] >= 2 and s["exc_mean"] > 0:
-        return "LONG"
-    if s["t"] <= -2 and s["exc_mean"] < 0:
-        return "SHORT"
-    if s["exc_mean"] > 0:
-        return "long?"
-    if s["exc_mean"] < 0:
-        return "short?"
+    if d > 0:
+        return "LONG-lean"
+    if d < 0:
+        return "SHORT-lean"
     return "flat"
 
 
@@ -311,12 +401,19 @@ def _diff(s: dict, b: dict) -> tuple:
 
 def _stats_table(sig_stats: Dict[str, Dict[int, dict]], baseline: dict,
                  horizons=HORIZONS, min_n: int = 0) -> list:
-    """Markdown rows: one per (signal, horizon).  Δexc/Δt compare the
-    signal to the unconditional baseline at the same horizon."""
+    """Markdown rows: one per (signal, horizon).
+
+    ``Δexc``/``evt Δt`` are the original event-level descriptive
+    differential statistics.  ``wkΔ``/``wk naive t``/``NW t`` are the
+    cluster-correct time-series statistics: each week first contributes
+    one cross-sectional mean differential, then the weekly series is
+    tested without and with Newey-West autocorrelation correction.
+    """
     lines = [
         "| signal | h | n | mean ret | med ret | mean exc | med exc "
-        "| exc std | hit% | t | Δexc | Δt | dir |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| exc std | hit% | raw t | Δexc | evt Δt | wkΔ | wk naive t "
+        "| NW t | dir |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for sig, hs in sig_stats.items():
         max_n = max((hs[h]["n"] for h in hs), default=0)
@@ -325,66 +422,239 @@ def _stats_table(sig_stats: Dict[str, Dict[int, dict]], baseline: dict,
         for h in horizons:  # constant tuple — fixed report horizons.
             s = hs[h]
             d, dt = _diff(s, baseline[h])
+            cl = _cluster(s)
             lines.append(
                 f"| {sig} | {h}w | {s['n']} | {_pct(s['ret_mean'])} "
                 f"| {_pct(s['ret_med'])} | {_pct(s['exc_mean'])} "
-                f"| {_pct(s['exc_med'])} | {_pct(s['exc_std'])} "
-                f"| {_pct(s['hit'], 1)} | {_num(s['t'])} "
-                f"| {_pct(d)} | {_num(dt)} | {_dir_label(s)} |")
+                f"| {_pct(s['exc_med'])} | {_pct_plain(s['exc_std'])} "
+                f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} "
+                f"| {_pct(d)} | {_num(dt)} | {_pct(cl['mean'])} "
+                f"| {_num(cl['naive_t'])} | {_num(cl['nw_t'])} "
+                f"| {_dir_label(s, d)} |")
     return lines
 
 
 def _edge_word(s: dict, b: dict) -> str:
-    """edge / no edge / inconclusive — judged on the signal-vs-
-    baseline differential, with the raw-vs-SPY direction noted."""
+    """Verdict phrase using Newey-West inference and the multiple-
+    testing bar.  The word ``edge`` is deliberately reserved for
+    differentials whose NW statistic clears ``EDGE_T_BAR`` in the same
+    direction as the weekly mean differential."""
     if s["n"] < MIN_N_REPORT or np.isnan(s["exc_mean"]):
         return "inconclusive (thin n)"
-    d, dt = _diff(s, b)
-    if np.isnan(dt):
-        return "inconclusive"
-    if dt >= 2:
-        return f"LONG edge vs baseline (Δ={_pct(d)})"
-    if dt <= -2:
-        return f"SHORT edge vs baseline (Δ={_pct(d)})"
-    return "no edge vs baseline"
+    cl = _cluster(s)
+    d = cl.get("mean", np.nan)
+    nw = cl.get("nw_t", np.nan)
+    lag = cl.get("lag", 0)
+    if np.isnan(d) or np.isnan(nw):
+        return "inconclusive (insufficient independent weekly observations)"
+    stat = f"wkΔ={_pct(d)}, NW({int(lag)}) t={_num(nw)}"
+    if d > 0 and nw >= EDGE_T_BAR:
+        return f"LONG edge vs baseline — significant after NW + multiple-testing bar ({stat})"
+    if d < 0 and nw <= -EDGE_T_BAR:
+        return f"SHORT edge vs baseline — significant after NW + multiple-testing bar ({stat})"
+    if d > 0 and nw >= CONVENTIONAL_T_BAR:
+        return ("inconclusive-but-positive — survives NW at conventional "
+                f"5% but not the multiple-testing bar ({stat})")
+    if d < 0 and nw <= -CONVENTIONAL_T_BAR:
+        return ("mild negative differential, not harvestable after costs "
+                f"({stat})")
+    return f"no edge confirmed vs baseline ({stat})"
+
+
+def _horizon_rows(hs: Dict[int, dict], baseline: dict) -> list:
+    """Flatten one signal's horizons with both event and cluster stats."""
+    rows = []
+    for h, s in hs.items():
+        cl = _cluster(s)
+        d_evt, dt_evt = _diff(s, baseline[h])
+        rows.append({"h": h, "s": s, "cluster": cl,
+                     "d_evt": d_evt, "dt_evt": dt_evt})
+    return rows
+
+
+def _best_scan_row(hs: Dict[int, dict], baseline: dict) -> dict:
+    """Choose the strongest horizon by |NW t|; NaNs rank weakest."""
+    rows = _horizon_rows(hs, baseline)
+    def key(row):
+        nw = row["cluster"].get("nw_t", np.nan)
+        return abs(nw) if not np.isnan(nw) else -1.0
+    return max(rows, key=key)
+
+
+def _all_h_nw_text(hs: Dict[int, dict], baseline: dict) -> str:
+    rows = sorted(_horizon_rows(hs, baseline), key=lambda r: r["h"])
+    return ", ".join(f"{r['h']}w {_num(r['cluster']['nw_t'])}"
+                     for r in rows)
+
+
+def _scan_case(name: str, hs: Dict[int, dict], baseline: dict) -> str:
+    """Compact all-horizon scan for one signal in a family verdict."""
+    row = _best_scan_row(hs, baseline)
+    h, s, cl = row["h"], row["s"], row["cluster"]
+    lag = cl.get("lag", h)
+    return (
+        f"{name}: strongest scan {h}w — raw exc {_pct(s['exc_mean'])} "
+        f"vs base {_pct(baseline[h]['exc_mean'])}, event Δ "
+        f"{_pct(row['d_evt'])}, wkΔ {_pct(cl['mean'])} "
+        f"(naive wk t={_num(cl['naive_t'])}, "
+        f"NW({int(lag)}) t={_num(cl['nw_t'])}), n={s['n']}, hit "
+        f"{_pct_plain(s['hit'],1)} → {_edge_word(s, baseline[h])}; "
+        f"all-horizon NW t: {_all_h_nw_text(hs, baseline)}")
 
 
 def _verdict_transitions(stats: dict, baseline: dict) -> str:
     parts = []
     # justified: 4-name constant — the canonical RRA cycle.
     for name in CYCLE_FOUR:
-        s4 = stats[name][4]
-        s1 = stats[name][1]
-        parts.append(
-            f"{name}: 1w {_pct(s1['exc_mean'])} (t={_num(s1['t'])}), "
-            f"4w {_pct(s4['exc_mean'])} (t={_num(s4['t'])}, "
-            f"n={s4['n']}) → {_edge_word(s4, baseline[4])}")
-    # Notable non-adjacent jumps: largest |Δt| at 4w outside the cycle.
-    others = [(n, hs[4]) for n, hs in stats.items()
-              if n not in CYCLE_FOUR
-              and n.split("→")[0] != n.split("→")[1]]
-    others.sort(key=lambda x: -abs(_diff(x[1], baseline[4])[1])
-                if not np.isnan(_diff(x[1], baseline[4])[1]) else 0)
-    note = "; ".join(
-        f"{n} 4w {_pct(s['exc_mean'])} "
-        f"(Δ={_pct(_diff(s, baseline[4])[0])}, n={s['n']})"
-        for n, s in others[:3])
+        parts.append(_scan_case(name, stats[name], baseline))
+    flat = []
+    for name, hs in stats.items():
+        if name in CYCLE_FOUR:
+            continue
+        flat.extend((name, r) for r in _horizon_rows(hs, baseline)
+                    if r["s"]["n"] >= MIN_N_REPORT
+                    and not np.isnan(r["cluster"].get("nw_t", np.nan)))
+    if flat:
+        pos_name, pos = max(flat, key=lambda x: x[1]["cluster"]["nw_t"])
+        neg_name, neg = min(flat, key=lambda x: x[1]["cluster"]["nw_t"])
+        note = (
+            "strongest positive non-cycle scan "
+            f"{pos_name} {pos['h']}w: wkΔ {_pct(pos['cluster']['mean'])}, "
+            f"NW t={_num(pos['cluster']['nw_t'])}; strongest negative "
+            f"{neg_name} {neg['h']}w: wkΔ {_pct(neg['cluster']['mean'])}, "
+            f"NW t={_num(neg['cluster']['nw_t'])}")
+    else:
+        note = "no non-cycle scans with sufficient observations"
     return ("**Directed quadrant transitions** — " + "; ".join(parts)
-            + f". Notable non-adjacent jumps: {note}.")
+            + f". Outside the canonical cycle, {note}.")
 
 
 def _verdict_simple(title: str, stats: dict, baseline: dict,
-                    focus: Sequence[str], h: int = 4) -> str:
+                    focus: Sequence[str]) -> str:
     parts = []
     # justified: small fixed focus list (2-4 named signals).
     for name in focus:
-        s = stats[name][h]
-        parts.append(
-            f"{name}: {h}w {_pct(s['exc_mean'])} vs base "
-            f"{_pct(baseline[h]['exc_mean'])} "
-            f"(Δt={_num(_diff(s, baseline[h])[1])}, n={s['n']}, "
-            f"hit {_pct(s['hit'],1)}) → {_edge_word(s, baseline[h])}")
+        parts.append(_scan_case(name, stats[name], baseline))
     return f"**{title}** — " + "; ".join(parts) + "."
+
+
+def _weakening_family_verdict(trans: dict, res: dict,
+                              lead_buckets: dict, baseline: dict) -> str:
+    """Head-on verdict for the 13w WEAKENING-family positive candidates
+    called out in Challenger C's rejection."""
+    rows = [
+        ("WEAKENING residence", res["WEAKENING"][13]),
+        ("WEAKENING→WEAKENING", trans["WEAKENING→WEAKENING"][13]),
+        ("WEAKENING→LEADING", trans["WEAKENING→LEADING"][13]),
+        ("LEADING, lead_w 7+", lead_buckets["LEADING, lead_w 7+"][13]),
+    ]
+    parts = []
+    for label, s in rows:  # small constant 4-row report list.
+        cl = _cluster(s)
+        d_evt, _ = _diff(s, baseline[13])
+        parts.append(
+            f"{label}: event Δ {_pct(d_evt)}, wkΔ {_pct(cl['mean'])}, "
+            f"naive wk t={_num(cl['naive_t'])}, NW(13) t="
+            f"{_num(cl['nw_t'])}, raw exc {_pct(s['exc_mean'])}, "
+            f"n={s['n']} → {_edge_word(s, baseline[13])}")
+    max_nw = max(_cluster(s).get("nw_t", np.nan) for _, s in rows)
+    if max_nw < EDGE_T_BAR:
+        collective = (
+            "Collective verdict: these are genuine positive "
+            "baseline-adjusted candidates rather than universe-drag "
+            "artifacts, but none clears the NW + multiple-testing bar; "
+            "they are inconclusive/positive candidates, not confirmed "
+            "edge. More independent episodes and out-of-sample forward "
+            "observation would be needed for confirmation.")
+    else:
+        collective = (
+            "Collective verdict: at least one WEAKENING-family row "
+            "clears the NW + multiple-testing bar.")
+    return ("**WEAKENING-family 13w positive candidates (addressed "
+            "head-on)** — " + "; ".join(parts) + ". " + collective)
+
+
+def _period_text(h: int) -> str:
+    return "1 week" if h == 1 else f"{h} weeks"
+
+
+def _pnl_answer_line(label: str, s: dict, b: dict, h: int) -> str:
+    """Answer in the user's explicit PnL-vs-SPY format, then add the
+    baseline-adjusted read.  SPY's same-event mean is backed out as
+    mean absolute return minus mean excess return (identical event set)."""
+    spy_same = s["ret_mean"] - s["exc_mean"]
+    d_evt, _ = _diff(s, b)
+    cl = _cluster(s)
+    lag = cl.get("lag", h)
+    return (
+        f"- **{label}, {h}w:** PnL of {_pct(s['ret_mean'])} in "
+        f"{_period_text(h)} vs {_pct(spy_same)} in same period holding "
+        f"SPY (raw excess {_pct(s['exc_mean'])}). Baseline-adjusted: "
+        f"random-universe baseline excess {_pct(b['exc_mean'])}, event "
+        f"differential {_pct(d_evt)}, weekly-cluster differential "
+        f"{_pct(cl['mean'])} (naive wk t={_num(cl['naive_t'])}, "
+        f"NW({int(lag)}) t={_num(cl['nw_t'])}) → "
+        f"{_edge_word(s, b)}.")
+
+
+def _scan_all_rows(fams: dict, baseline: dict, horizons=HORIZONS,
+                   min_n: int = MIN_N_REPORT) -> list:
+    """Every signal x horizon row with finite NW inference, tagged by
+    family.  This is the all-horizon scan C required; no horizon is
+    privileged in the overall verdict."""
+    rows = []
+    for fam, sigs in fams.items():
+        for sig, hs in sigs.items():
+            for h in horizons:  # constant tuple — fixed report horizons.
+                if h not in hs:
+                    continue
+                s = hs[h]
+                cl = _cluster(s)
+                nw = cl.get("nw_t", np.nan)
+                if s["n"] < min_n or np.isnan(nw):
+                    continue
+                d_evt, dt_evt = _diff(s, baseline[h])
+                rows.append({"family": fam, "signal": sig, "h": h,
+                             "s": s, "cluster": cl, "d_evt": d_evt,
+                             "dt_evt": dt_evt,
+                             "label": f"{fam}/{sig} {h}w"})
+    return rows
+
+
+def _scan_row_text(row: dict) -> str:
+    cl = row["cluster"]
+    s = row["s"]
+    return (f"`{row['label']}` wkΔ {_pct(cl['mean'])} "
+            f"(NW t={_num(cl['nw_t'])}, naive wk t="
+            f"{_num(cl['naive_t'])}, evt Δ={_pct(row['d_evt'])}, "
+            f"n={s['n']}, raw exc {_pct(s['exc_mean'])})")
+
+
+def _overall_scan_text(rows: list) -> list:
+    if not rows:
+        return ["**Overall all-horizon scan** — no rows with sufficient "
+                "observations.", ""]
+    positives = sorted((r for r in rows if r["cluster"]["mean"] > 0),
+                       key=lambda r: r["cluster"]["nw_t"], reverse=True)
+    negatives = sorted((r for r in rows if r["cluster"]["mean"] < 0),
+                       key=lambda r: r["cluster"]["nw_t"])
+    pos_txt = "; ".join(_scan_row_text(r) for r in positives[:3])
+    neg_txt = "; ".join(_scan_row_text(r) for r in negatives[:3])
+    confirmed = [r for r in rows
+                 if abs(r["cluster"]["nw_t"]) >= EDGE_T_BAR]
+    if confirmed:
+        bottom = (f"{len(confirmed)} scan rows clear the |NW t|≥"
+                  f"{EDGE_T_BAR:.1f} multiple-testing bar.")
+    else:
+        bottom = (f"No scan row clears the |NW t|≥{EDGE_T_BAR:.1f} "
+                  "multiple-testing bar; positive WEAKENING-family rows "
+                  "are therefore candidates, not confirmed edge.")
+    return [
+        "**Overall all-horizon scan** — strongest positive differentials: "
+        + pos_txt + ". Strongest negative differentials: " + neg_txt
+        + ". " + bottom,
+        "",
+    ]
 
 
 def render_report(frames: dict, study: dict, universe: Sequence[str],
@@ -394,6 +664,46 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
     baseline, fams = study["baseline"], study["families"]
     d = frames["dates"]
     n_pool = int(baseline_mask(frames).to_numpy().sum())
+    scan_rows = _scan_all_rows(fams, baseline, horizons)
+    res = fams["residence"]
+    trans = fams["transitions"]
+
+    w13 = res["WEAKENING"][13]
+    w13cl = _cluster(w13)
+    if w13cl.get("mean", 0) > 0 and \
+            w13cl.get("nw_t", 0) >= EDGE_T_BAR:
+        weakening_verdict = (
+            "WEAKENING residence at 13w is a confirmed LONG edge under "
+            "the NW + multiple-testing bar.")
+    elif w13cl.get("mean", 0) > 0 and \
+            w13cl.get("nw_t", 0) >= CONVENTIONAL_T_BAR:
+        weakening_verdict = (
+            "WEAKENING residence at 13w is **inconclusive-but-positive**: "
+            "the sign is positive and the NW statistic is conventionally "
+            "significant, but it does not clear the multiple-testing bar, "
+            "so it is not confirmed edge. Confirmation would require more "
+            "independent WEAKENING episodes (not just overlapping weekly "
+            "marks) and out-of-sample forward observation preserving the "
+            "sign and magnitude.")
+    else:
+        weakening_verdict = (
+            "WEAKENING residence at 13w does not currently establish a "
+            "long edge after cluster-robust inference.")
+
+    summary_lines = [
+        "## Summary answer — headline signals in PnL-vs-SPY format",
+        "",
+        _pnl_answer_line("LEADING residence", res["LEADING"][1],
+                         baseline[1], 1),
+        _pnl_answer_line("golden cross IMPROVING→LEADING",
+                         trans["IMPROVING→LEADING"][4], baseline[4], 4),
+        _pnl_answer_line("WEAKENING residence", w13, baseline[13], 13),
+        _pnl_answer_line("IMPROVING residence", res["IMPROVING"][4],
+                         baseline[4], 4),
+        "",
+        "**Bottom line:** " + weakening_verdict,
+        "",
+    ]
 
     L = [
         "# RRA Signal-Efficacy Study — does any RRG metric predict forward returns?",
@@ -405,6 +715,7 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
         f"definitions as dashboard/engine, verbatim `compute_rrg`, "
         f"period=14 vs SPY). Pool: {n_pool:,} valid ticker-weeks.",
         "",
+    ] + summary_lines + [
         "## Methodology",
         "",
         "- For each ticker-week with valid metrics, forward returns "
@@ -413,18 +724,32 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
         "2026-12-04 are skipped (NaN horizon masking).",
         "- Per signal × horizon: n events, mean/median absolute fwd "
         "return, mean/median excess fwd return, hit rate P(excess>0), "
-        "excess std, rough t = mean/SE (cross-sectional; events are "
-        "clustered — see caveats).",
-        "- `dir` = long/short interpretation on the RAW excess-vs-SPY: "
-        "**LONG**/**SHORT** when |t|≥2 in that direction, "
-        "`long?`/`short?` when the sign is there but |t|<2.",
+        "excess std, and a raw per-event t = mean/SE. That raw t is "
+        "descriptive only because events overlap and cluster.",
+        "- `Δexc`/`evt Δt` compare event-average excess returns with "
+        "the unconditional baseline using the original naive Welch-style "
+        "per-event statistic. They are retained for continuity but are "
+        "not the decision statistic.",
+        "- Cluster-robust inference: for each signal and horizon, each "
+        "week first contributes one cross-sectional mean differential "
+        "`mean(excess | signal week) − mean(excess | all valid tickers)`; "
+        "`wkΔ` is the mean of that weekly series, `wk naive t` treats "
+        "those weekly observations as independent, and `NW t` applies a "
+        "Bartlett Newey-West correction with lag equal to the horizon "
+        "(1/4/13). Verdicts use `NW t`.",
+        "- `dir` is now descriptive and baseline-adjusted: LONG-lean / "
+        "SHORT-lean / flat follows the sign of `Δexc`. It does not use "
+        "raw-vs-SPY t, because the whole equal-weight pool trails "
+        "cap-weighted SPY (universe drag).",
+        "- The word `edge` is reserved for a differential significant "
+        "under BOTH Newey-West and the multiple-testing bar "
+        f"|NW t|≥{EDGE_T_BAR:.1f}. Positive or negative readings at "
+        "ordinary |t|≈2–3 are candidates/inconclusive, not edge.",
         "- Baseline = the same stats over ALL valid ticker-weeks — "
-        "'holding a random universe ETF'. `Δexc`/`Δt` = signal mean "
-        "excess minus baseline mean excess at the same horizon with a "
-        "Welch-style t — the honest 'does the signal beat a random "
-        "universe pick' number (the whole equal-weight pool trails "
-        "cap-weighted SPY, so a negative raw t alone proves nothing "
-        "about signal quality).",
+        "'holding a random universe ETF'. This is the honest 'does the "
+        "signal beat a random universe pick' comparison; raw excess "
+        "versus SPY is still reported because the user asked for PnL "
+        "versus holding SPY.",
         "",
         "## Baseline (all ticker-weeks)",
         "",
@@ -437,8 +762,8 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
         L.append(
             f"| {h}w | {s['n']} | {_pct(s['ret_mean'])} "
             f"| {_pct(s['ret_med'])} | {_pct(s['exc_mean'])} "
-            f"| {_pct(s['exc_med'])} | {_pct(s['exc_std'])} "
-            f"| {_pct(s['hit'], 1)} | {_num(s['t'])} |")
+            f"| {_pct(s['exc_med'])} | {_pct_plain(s['exc_std'])} "
+            f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} |")
 
     L += [
         "",
@@ -492,12 +817,12 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
     L += _stats_table(fams["lead_buckets"], baseline, horizons)
 
     # ---------------- verdicts ----------------
-    res = fams["residence"]
-    trans = fams["transitions"]
     L += [
         "",
         "## VERDICT — per signal family",
         "",
+        "- " + _weakening_family_verdict(trans, res,
+                                         fams["lead_buckets"], baseline),
         "- " + _verdict_transitions(trans, baseline),
         "- " + _verdict_simple(
             "rs_ratio crosses", fams["ratio_cross"], baseline,
@@ -510,52 +835,44 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
              "momentum ↑100 while ratio≥100 (alt entry)"]),
         "- " + _verdict_simple(
             "Heading flips", fams["heading_flip"], baseline,
-            ["heading → NE (↗)", "heading → SW (↙)"], h=1),
+            ["heading → NE (↗)", "heading → SW (↙)"]),
         "- " + _verdict_simple(
             "Quadrant residence", res, baseline,
-            ["LEADING", "LAGGING", "IMPROVING", "WEAKENING"], h=1),
+            ["LEADING", "LAGGING", "IMPROVING", "WEAKENING"]),
         "- " + _verdict_simple(
             "Velocity direction", fams["vel_dir"], baseline,
-            ["ACCELERATING", "DECELERATING"], h=1),
+            ["ACCELERATING", "DECELERATING"]),
         "- " + _verdict_simple(
             "LEADING persistence", fams["lead_buckets"], baseline,
             ["LEADING, lead_w 1–2", "LEADING, lead_w 3–6",
-             "LEADING, lead_w 7+"], h=1),
+             "LEADING, lead_w 7+"]),
         "",
     ]
 
-    # Overall answer: best and worst signals by 4w differential Δt.
-    flat = [(f"{fam}/{sig}", hs[4], _diff(hs[4], baseline[4]))
-            for fam, sigs in fams.items() for sig, hs in sigs.items()
-            if hs[4]["n"] >= MIN_N_REPORT
-            and not np.isnan(_diff(hs[4], baseline[4])[1])]
-    flat.sort(key=lambda x: x[2][1])
-    if flat:
-        worst_n, worst_s, worst_d = flat[0]
-        best_n, best_s, best_d = flat[-1]
-        L += [
-            "**Overall** — best 4w signal-vs-baseline: "
-            f"`{best_n}` Δ={_pct(best_d[0])} (Δt={_num(best_d[1])}, "
-            f"n={best_s['n']}, raw exc {_pct(best_s['exc_mean'])}); "
-            f"worst: `{worst_n}` Δ={_pct(worst_d[0])} "
-            f"(Δt={_num(worst_d[1])}, n={worst_s['n']}, raw exc "
-            f"{_pct(worst_s['exc_mean'])}). "
-            "See caveats before trusting any |t|: the effective "
-            "independent-sample size is far smaller than n.",
-            "",
-        ]
+    # Overall answer: scan every signal at every horizon using the
+    # cluster-robust statistic; no h=4-only shortcut.
+    L += _overall_scan_text(scan_rows)
 
     L += [
         "## Honest caveats",
         "",
-        "- **Event clustering:** the same ticker generates consecutive "
-        "events (a 6-week LEADING stay = 6 residence 'events'), and "
-        "one market week contributes up to 99 correlated ticker-"
-        "events.  n overstates the independent sample; t-stats are "
-        "optimistic — treat |t|≥2 as a soft screen, not proof.",
-        "- **Multiple testing:** ~35 signals × 3 horizons ≈ 100 t-"
-        "stats.  A few |t|≥2 readings are expected by chance alone "
-        "(Bonferroni α ≈ 0.0005 → |t|≳3.5 for a real claim).",
+        "- **Event clustering / overlap:** the same ticker generates "
+        "consecutive events (a 6-week LEADING stay = 6 residence "
+        "'events'), and one market week contributes up to 99 correlated "
+        "ticker-events. The tables therefore show naive event statistics "
+        "only as descriptive evidence; inference uses one cross-sectional "
+        "mean differential per week plus Newey-West. Even after that "
+        "correction, overlapping h-week returns remain autocorrelated — "
+        "the NW lag is a correction, not magic independent data.",
+        "- **Multiple testing:** ~35 signals × 3 horizons ≈ 100 scan "
+        "rows. A few conventional |t|≥2 readings are expected by chance "
+        f"alone; this report reserves the word 'edge' for |NW t|≥"
+        f"{EDGE_T_BAR:.1f}, approximately the Bonferroni bar.",
+        "- **Baseline overlap:** the random-universe baseline includes "
+        "the signal's own events. That makes the contrast slightly "
+        "conservative for large states (e.g. LEADING residence) relative "
+        "to a signal-vs-complement test; it is retained because the "
+        "user-facing question is 'beat a random universe pick'.",
         "- **Composition drift / survivorship flavour:** newer ETFs "
         "(SGOV 2020, many thematic funds mid-2010s) enter the pool "
         "mid-window; the 2012-2015 slice is a different universe mix "
