@@ -4893,3 +4893,29 @@ FINAL scientific conclusion for the user:
 - Honest caveats disclosed in report: overlapping-return autocorrelation,
   baseline includes signal events (conservative), composition drift,
   no transaction costs, same-bar execution convention.
+
+## RRG-EDGE-T2 done (executor B, 2026-12-01) — composite early-rotation study
+
+Implemented the pre-registered 15-construct composite family in
+`scripts/rra_signal_study.py --composites`; report regenerated at
+`docs/rra/rra_signal_efficacy_composites.md`. Commit `0be8ce4`.
+
+- **Validation:** `poll_tasks --verify RRG-EDGE-T2` 3/3 PASS;
+  `pytest tests/test_rra_signal_study.py -x -q` 26/26;
+  `check_loops --src-dir src` exit 0.
+- **Headline composite:** LAGGING→IMPROVING × NE × top-25% pooled velocity,
+  4w PnL +0.60% vs +1.03% holding SPY; raw excess −0.43%, baseline-adjusted
+  wkΔ −0.29%, NW(4) t=−0.63, n=339.
+- **Thrust conditioning fails:** at 13w top-25% wkΔ −1.58%, NW t=−2.34
+  (n=334); top-10% wkΔ −3.75%, NW t=−2.55 (n=136). Bottom-50% velocity
+  negative control instead shows 4w wkΔ +0.48%, NW t=+2.52 (n=549); thrust
+  beats drift only 1/3 horizons and strict tercile monotonicity is 0/3.
+- **Golden-cross control:** conditioning does not rescue IMPROVING→LEADING;
+  top-10% 13w wkΔ −5.85%, NW t=−3.39 (n=112), a short-side significant
+  negative under the |NW t|≥3.3 family bar.
+- **Overall verdict:** early-rotation-with-thrust hypothesis is **DEAD as
+  framed** in this sample. Caveats disclosed: sparse-event NW contiguity,
+  full-sample pooled quantile conditioning, clustering/overlap, multiple
+  testing, no costs.
+
+Status: executor done; next Challenger C review, then Critic D acceptance.
