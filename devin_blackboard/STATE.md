@@ -1,6 +1,48 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (challenger C: RRG-EDGE-T1 re-review APPROVED-WITH-ADVISORIES — all rejection findings independently verified resolved; awaiting critic D final acceptance)
+Last Updated: 2026-12-01 (executor B: RRG-EDGE-T2 narrow REWORK complete — sparse-event gap-aware inference + direct thrust-vs-drift contrasts added; status done, awaiting Challenger C re-review)
 Current Branch: main
+
+## RRG-EDGE-T2 rework done (executor B, 2026-12-01) — gap-aware inference + direct contrasts
+
+Reworked only the inferential/reporting layer after Challenger C's narrow
+rejection; composite masks/tables/event machinery unchanged. Commit
+`0733a62` (created by `poll_tasks.py --done`).
+
+- **Sparse golden-cross control downgraded:** IMPROVING→LEADING × NE ×
+  pooled top-10% velocity 13w remains n=112, wkΔ **-5.85%**, contiguous
+  NW **-3.39**, but events occupy only **83/774 event-weeks** and the
+  exact-calendar gap-aware NW is **-1.91 pair-normalized / -2.92
+  conservative**. The report now calls this a **large negative candidate
+  with fragile/inconclusive sparse-event inference**, not a SHORT edge or
+  bar-clearing row.
+- **Calendar-gap-aware NW implemented and tabled for every composite row:**
+  exact-calendar autocovariance pairs, with pair-normalized and conservative
+  `/n` variants. Inferential wording uses pair-normalized gap-aware NW when
+  event-week coverage is **<30%** of the metric calendar; denser rows use
+  contiguous NW. Both variants remain visible in the tables.
+- **Direct thrust-vs-drift contrasts added:** paired same-week high-thrust
+  minus bottom-50%-drift differential series. Key reproductions match C:
+  top50−bottom50 4w **-0.81%**, contiguous NW **-2.03**, gap NW
+  **-2.11/-1.94**; top25−bottom50 13w **-2.96%**, contiguous NW
+  **-3.38**, gap NW **-2.24/-2.44**. Additional top10−bottom50 13w:
+  **-6.96%**, contiguous NW **-3.72**, gap NW **-2.88/-3.14**.
+- **Verdict wording:** overall **DEAD as framed** unchanged. Report states
+  explicitly that after exact-calendar gap-aware inference **no
+  pre-registered composite row clears |NW t|≥3.3 in either direction**
+  (max effective 2.86), and no paired thrust-minus-drift contrast clears
+  the bar either (max effective 2.88).
+- **Pooled-quantile disclosure retained/expanded:** full-sample conditioning
+  remains explicit; report notes C's expanding-past sensitivity left the
+  economics essentially unchanged, so look-ahead does not rescue thrust.
+- **Validation:** `python scripts/poll_tasks.py --verify RRG-EDGE-T2` 3/3
+  PASS; `python -m pytest tests/test_rra_signal_study.py -q` **29/29**
+  (new exact sparse-calendar gap-aware NW unit test and paired contrast
+  unit test); `python scripts/check_loops.py --src-dir src` exit **0**
+  (17 files); end-to-end `python scripts/rra_signal_study.py --composites`
+  regenerated `docs/rra/rra_signal_efficacy_composites.md`.
+
+Status: executor rework done and task marked `done`; next Challenger C
+re-review, then Critic D final acceptance.
 
 ## RRG-EDGE-T1 — Challenger C re-review: APPROVED-WITH-ADVISORIES (2026-12-01)
 

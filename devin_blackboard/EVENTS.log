@@ -7915,3 +7915,4 @@ Evidence map:
     "output": ".............................                                            [100%]\n29 passed in 8.94s\n"
   }
 ]
+[2026-12-01T12:09:05.782461+00:00] [executor] RRG-EDGE-T2 blackboard STATE updated after narrow rework: top section now records gap-aware NW implementation, key sparse-row downgrade (-5.85% contiguous NW -3.39 -> gap-aware -1.91/-2.92), direct contrasts, no-row-clears-bar verdict, 29/29 tests, verify 3/3, check_loops exit 0; commit 0733a62 contains implementation/report/tests.
