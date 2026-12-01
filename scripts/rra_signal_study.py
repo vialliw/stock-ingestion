@@ -93,12 +93,18 @@ CYCLE_FOUR = ("IMPROVING→LEADING", "LEADING→WEAKENING",
 OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / "rra_signal_efficacy.md"
 COMPOSITE_OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / \
     "rra_signal_efficacy_composites.md"
+FADE_OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / \
+    "rra_signal_efficacy_fade.md"
 # RRG-EDGE-T2 is a small pre-registered family: 15 composite
 # constructs x 3 horizons = 45 inferable table rows.  Use the strict
 # end of the requested ~3.0-3.3 range; 3.3 is approximately the
 # two-sided Bonferroni bar for 45 correlated-but-treated-as-separate
 # horizon cells and is deliberately conservative.
 COMPOSITE_EDGE_T_BAR = 3.3
+# RRG-EDGE-T3 pre-registers 18 fade/mean-reversion constructs x 3
+# horizons = 54 inferable cells.  The exact two-sided Bonferroni normal
+# critical value is about 3.36; use a conservative rounded 3.4 bar.
+FADE_EDGE_T_BAR = 3.4
 LOW_POWER_N = 100
 # Calendar-gap-aware inference is mandatory in composite verdict wording
 # when event-week observations occupy less than this share of the metric
@@ -349,6 +355,93 @@ def build_composite_event_masks(frames: dict) -> tuple:
             "universe tickers; top-x% means rank >= 1-x",
     }
     return families, meta
+
+
+# ------------------------------------------------------------------
+# RRG-EDGE-T3 fade masks — overextension and mirror mean-reversion
+# ------------------------------------------------------------------
+
+
+def build_fade_event_masks(frames: dict) -> Dict[str, Dict[str, pd.DataFrame]]:
+    """Build the pre-registered RRG-EDGE-T3 fade-signal family.
+
+    Definitions are deliberately simple state masks, not transition events:
+
+    * rs_ratio distance-from-100 buckets use left-closed upper bins
+      ``[lo, hi)``. Lower bins are also left-closed except that 90–95 is
+      ``(90, 95)`` so the stated ≤90 tail does not overlap it. Exact
+      boundary equality is measure-zero in the real floating metric data
+      and is documented in the report.
+    * ``lead_w`` is the trailing 12-week count of LEADING weeks supplied by
+      the metric engine.  Following the task specification, rolling-over
+      composites are **not** gated on still being in the LEADING quadrant:
+      a ticker can be extended by recent LEADING residence while already
+      rotating into WEAKENING.
+    * ``lag_w`` mirror buckets are gated on currently LAGGING, exactly
+      mirroring T1's lead-bucket construction.
+    """
+    ratio = frames["ratio"]
+    heading = frames["heading"]
+    quadrant = frames["quadrant"]
+    lead_w = frames["lead_w"]
+    lag_w = frames["lag_w"]
+
+    upper = {
+        "rs_ratio 100–102 (mild stretch)":
+            (ratio >= 100.0) & (ratio < 102.0),
+        "rs_ratio 102–105 (moderate stretch)":
+            (ratio >= 102.0) & (ratio < 105.0),
+        "rs_ratio 105–110 (large stretch)":
+            (ratio >= 105.0) & (ratio < 110.0),
+        "rs_ratio ≥110 (extreme stretch)": ratio >= 110.0,
+    }
+    lower = {
+        "rs_ratio 98–100 (mild discount)":
+            (ratio >= 98.0) & (ratio < 100.0),
+        "rs_ratio 95–98 (moderate discount)":
+            (ratio >= 95.0) & (ratio < 98.0),
+        "rs_ratio 90–95 (large discount)":
+            (ratio > 90.0) & (ratio < 95.0),
+        "rs_ratio ≤90 (extreme discount)": ratio <= 90.0,
+    }
+
+    extended = lead_w >= 7.0
+    rolling = {
+        "lead_w 7+ × heading NE (persistent extended leader)":
+            extended & (heading == "NE"),
+        "lead_w 7+ × heading SE (extended, momentum slipping)":
+            extended & (heading == "SE"),
+        "lead_w 7+ × heading SW (extended rollover)":
+            extended & (heading == "SW"),
+        "lead_w 7+ × heading NW (extended weakening)":
+            extended & (heading == "NW"),
+        "lead_w 7+ × heading SE/SW (exact rollover hypothesis)":
+            extended & heading.isin(("SE", "SW")),
+    }
+
+    lagging = quadrant == "LAGGING"
+    lag_buckets = {
+        "LAGGING, lag_w 1–2":
+            lagging & (lag_w >= 1.0) & (lag_w <= 2.0),
+        "LAGGING, lag_w 3–6":
+            lagging & (lag_w >= 3.0) & (lag_w <= 6.0),
+        "LAGGING, lag_w 7+": lagging & (lag_w >= 7.0),
+    }
+
+    stretch_rollover = {
+        "rs_ratio ≥105 × heading SW (stretch rollover)":
+            (ratio >= 105.0) & (heading == "SW"),
+        "rs_ratio ≤95 × heading NE (oversold turn-up)":
+            (ratio <= 95.0) & (heading == "NE"),
+    }
+
+    return {
+        "rs_ratio upper stretch levels": upper,
+        "rs_ratio lower mirror levels": lower,
+        "lead_w 7+ rolling-over composites": rolling,
+        "lag_w mirror buckets": lag_buckets,
+        "stretch × rollover composites": stretch_rollover,
+    }
 
 
 def baseline_mask(frames: dict) -> pd.DataFrame:
@@ -649,6 +742,76 @@ def run_composite_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
     return {"baseline": baseline, "families": families, "masks": masks,
             "baseline_mask": base, "meta": meta,
             "direct_contrasts": direct_contrasts}
+
+
+def run_fade_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
+    """Run the pre-registered RRG-EDGE-T3 overextension/fade family.
+
+    The statistical machinery is intentionally identical to T2: event/state
+    mask → forward returns → per-week cross-sectional signal-minus-baseline
+    differential → contiguous Newey-West plus exact-calendar gap-aware
+    sensitivities.  Direct paired contrasts are included for attribution:
+    extreme-vs-mild stretch, rollover-vs-persistent-heading, and
+    heading-conditioned stretch vs the same stretch without that heading.
+    """
+    masks = build_fade_event_masks(frames)
+    base = baseline_mask(frames)
+    baseline = {h: summarize(base, ret, exc)
+                for h, (ret, exc) in fwd.items()}
+    families = {}
+    # justified: 18 pre-registered state masks x 3 horizons; every cell
+    # calculation is a vectorized masked reduction. The loops enumerate
+    # the fixed signal catalogue/horizon parameters only.
+    for fam, sigs in masks.items():
+        families[fam] = {}
+        for sig, m in sigs.items():
+            hs = {}
+            for h, (ret, exc) in fwd.items():
+                stats = summarize(m, ret, exc)
+                stats["cluster"] = cluster_stats(
+                    m, base, exc, h, calendar_index=m.index)
+                hs[h] = stats
+            families[fam][sig] = hs
+
+    upper = masks["rs_ratio upper stretch levels"]
+    lower = masks["rs_ratio lower mirror levels"]
+    rolling = masks["lead_w 7+ rolling-over composites"]
+    stretch = masks["stretch × rollover composites"]
+    ratio = frames["ratio"]
+    heading = frames["heading"]
+
+    contrast_specs = {
+        "extreme upper stretch minus mild upper stretch": (
+            upper["rs_ratio ≥110 (extreme stretch)"],
+            upper["rs_ratio 100–102 (mild stretch)"]),
+        "extreme lower discount minus mild lower discount": (
+            lower["rs_ratio ≤90 (extreme discount)"],
+            lower["rs_ratio 98–100 (mild discount)"]),
+        "lead7 SE/SW rollover minus lead7 NE persistence": (
+            rolling["lead_w 7+ × heading SE/SW (exact rollover hypothesis)"],
+            rolling["lead_w 7+ × heading NE (persistent extended leader)"]),
+        "lead7 SW minus lead7 NE": (
+            rolling["lead_w 7+ × heading SW (extended rollover)"],
+            rolling["lead_w 7+ × heading NE (persistent extended leader)"]),
+        "stretch SW minus stretch not-SW": (
+            stretch["rs_ratio ≥105 × heading SW (stretch rollover)"],
+            (ratio >= 105.0) & (heading != "SW") & heading.notna()),
+        "oversold NE minus oversold not-NE": (
+            stretch["rs_ratio ≤95 × heading NE (oversold turn-up)"],
+            (ratio <= 95.0) & (heading != "NE") & heading.notna()),
+    }
+    direct_contrasts = {}
+    # justified: fixed 6 attribution contrasts x 3 horizons; the loop
+    # enumerates report parameters while each calculation is vectorized.
+    for label, (high_mask, low_mask) in contrast_specs.items():
+        direct_contrasts[label] = {}
+        for h, (_, exc) in fwd.items():
+            direct_contrasts[label][h] = paired_differential_contrast(
+                high_mask, low_mask, base, exc, h,
+                calendar_index=base.index)
+
+    return {"baseline": baseline, "families": families, "masks": masks,
+            "baseline_mask": base, "direct_contrasts": direct_contrasts}
 
 
 # ------------------------------------------------------------------
@@ -987,7 +1150,8 @@ def _overall_scan_text(rows: list) -> list:
 
 
 def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
-                           baseline: dict, horizons=HORIZONS) -> list:
+                           baseline: dict, horizons=HORIZONS,
+                           weekly_dir: bool = False) -> list:
     """Markdown rows for composite signals, with explicit low-power flags.
 
     ``NW contig`` is the original compressed-event-week statistic;
@@ -1008,6 +1172,8 @@ def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
             d, dt = _diff(s, baseline[h])
             cl = _cluster(s)
             power = "LOW-POWER" if s["n"] < LOW_POWER_N else "ok"
+            direction = _dir_label(s, cl.get("mean", np.nan)) \
+                if weekly_dir else _dir_label(s, d)
             lines.append(
                 f"| {sig} | {h}w | {s['n']} | {power} "
                 f"| {_pct(s['ret_mean'])} | {_pct(s['ret_med'])} "
@@ -1019,7 +1185,7 @@ def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
                 f"| {_num(cl.get('conservative_nw_t'))} "
                 f"| {cl.get('n_weeks', 0)}/{cl.get('calendar_weeks', 0)} "
                 f"| {_pct_plain(cl.get('coverage'), 1)} "
-                f"| {_dir_label(s, d)} |")
+                f"| {direction} |")
     return lines
 
 
@@ -1100,7 +1266,8 @@ def _composite_edge_word(s: dict, b: dict, bar: float = COMPOSITE_EDGE_T_BAR) ->
     return f"no edge confirmed vs baseline ({stat})"
 
 
-def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
+def _decision_row(hs: Dict[int, dict], baseline: dict,
+                  bar: float = COMPOSITE_EDGE_T_BAR) -> dict:
     """Choose the decision horizon without hiding significant negatives.
 
     Positive confirmed rows are most relevant to the long hypothesis and
@@ -1116,15 +1283,13 @@ def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
         rows = _horizon_rows(hs, baseline)
     pos_confirmed = [r for r in rows
                      if r["cluster"].get("mean", 0) > 0
-                     and _effective_composite_nw(r["cluster"]) >=
-                     COMPOSITE_EDGE_T_BAR]
+                     and _effective_composite_nw(r["cluster"]) >= bar]
     if pos_confirmed:
         return max(pos_confirmed,
                    key=lambda r: _effective_composite_nw(r["cluster"]))
     neg_confirmed = [r for r in rows
                      if r["cluster"].get("mean", 0) < 0
-                     and _effective_composite_nw(r["cluster"]) <=
-                     -COMPOSITE_EDGE_T_BAR]
+                     and _effective_composite_nw(r["cluster"]) <= -bar]
     if neg_confirmed:
         return min(neg_confirmed,
                    key=lambda r: _effective_composite_nw(r["cluster"]))
@@ -1142,11 +1307,11 @@ def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
 
 
 def _composite_verdict_line(sig: str, hs: Dict[int, dict],
-                            baseline: dict) -> str:
+                            baseline: dict,
+                            bar: float = COMPOSITE_EDGE_T_BAR) -> str:
     """One all-horizon verdict line for a pre-registered composite."""
-    row = _decision_row(hs, baseline)
-    verdict = _composite_edge_word(row["s"], baseline[row["h"]],
-                                   COMPOSITE_EDGE_T_BAR)
+    row = _decision_row(hs, baseline, bar)
+    verdict = _composite_edge_word(row["s"], baseline[row["h"]], bar)
     details = []
     for r in sorted(_horizon_rows(hs, baseline), key=lambda x: x["h"]):
         cl = r["cluster"]
@@ -1605,6 +1770,575 @@ def render_composites_report(frames: dict, study: dict,
     return "\n".join(L)
 
 
+# ------------------------------------------------------------------
+# RRG-EDGE-T3 fade report rendering
+# ------------------------------------------------------------------
+
+
+def _fade_cost_table() -> dict:
+    """Representative round-trip short cost as a fraction of notional.
+
+    Engine cost model: IBKR Pro Fixed $0.005/share (min $1/order, cap 1%
+    of trade value) + 5 bps slippage per side + 50 bps/year borrow.  The
+    commission percentage depends on share price/ticket size.  The table
+    uses a $100 share and a ticket large enough that the $1 minimum does
+    not bind (about $20k/order); the report discloses that approximation.
+    """
+    commission_bps_side = 0.005 / 100.0 * 1e4
+    roundtrip_txn = 2.0 * (5.0 + commission_bps_side) / 1e4
+    out = {}
+    for h in HORIZONS:  # constant tuple — fixed report horizons.
+        borrow = 50.0 / 1e4 * (7.0 * h / 365.0)
+        out[h] = {"txn": roundtrip_txn, "borrow": borrow,
+                  "total": roundtrip_txn + borrow}
+    return out
+
+
+def _fade_row_scan(fams: dict, baseline: dict, horizons=HORIZONS) -> list:
+    """All fade rows with effective gap-aware/contiguous NW inference."""
+    rows = []
+    for fam, sigs in fams.items():
+        for sig, hs in sigs.items():
+            for h in horizons:  # constant tuple — fixed report horizons.
+                s = hs[h]
+                cl = _cluster(s)
+                eff = _effective_composite_nw(cl)
+                if s["n"] < 1:
+                    continue
+                rows.append({"family": fam, "signal": sig, "h": h,
+                             "s": s, "cluster": cl, "effective_nw": eff,
+                             "label": f"{fam}/{sig} {h}w"})
+    return rows
+
+
+def _fade_row_text(row: dict) -> str:
+    cl = row["cluster"]
+    return (f"`{row['label']}` wkΔ {_pct(cl['mean'])}, effective NW "
+            f"t={_num(row['effective_nw'])}, n={row['s']['n']}, coverage "
+            f"{_pct_plain(cl.get('coverage'), 1)}")
+
+
+def _fade_verdict_line(sig: str, hs: Dict[int, dict], baseline: dict,
+                       bar: float = FADE_EDGE_T_BAR) -> str:
+    """Composite verdict plus the explicit sign-flipped short statistic."""
+    row = _decision_row(hs, baseline, bar)
+    verdict = _composite_edge_word(row["s"], baseline[row["h"]], bar)
+    details = []
+    for r in sorted(_horizon_rows(hs, baseline), key=lambda x: x["h"]):
+        cl = r["cluster"]
+        eff = _effective_composite_nw(cl)
+        low = " LOW-POWER" if r["s"]["n"] < LOW_POWER_N else ""
+        details.append(
+            f"{r['h']}w: n={r['s']['n']}{low}, wkΔ {_pct(cl['mean'])}, "
+            f"contig NW t={_num(cl['nw_t'])}, gap NW "
+            f"{_num(cl.get('pair_nw_t'))}/"
+            f"{_num(cl.get('conservative_nw_t'))}, cov "
+            f"{_pct_plain(cl.get('coverage'), 1)}, short decision "
+            f"mean {_pct(-cl['mean'])}/short t {_num(-eff) if not np.isnan(eff) else '—'}")
+    return (f"- **{sig}** — decision scan {row['h']}w; "
+            f"{verdict}. " + "; ".join(details) + ".")
+
+
+def _overall_fade_verdict(fams: dict, baseline: dict,
+                          horizons=HORIZONS) -> str:
+    """Direction-specific fade-family verdict using strict inference."""
+    rows = _fade_row_scan(fams, baseline, horizons)
+    costs = _fade_cost_table()
+
+    short_families = {"rs_ratio upper stretch levels",
+                      "lead_w 7+ rolling-over composites"}
+    long_families = {"rs_ratio lower mirror levels", "lag_w mirror buckets"}
+    short_rows = [r for r in rows if r["family"] in short_families or
+                  "stretch rollover" in r["signal"]]
+    long_rows = [r for r in rows if r["family"] in long_families or
+                 "oversold turn-up" in r["signal"]]
+
+    def confirmed(rs, sign):
+        if sign < 0:
+            return [r for r in rs if r["cluster"].get("mean", 0) < 0 and
+                    r["effective_nw"] <= -FADE_EDGE_T_BAR]
+        return [r for r in rs if r["cluster"].get("mean", 0) > 0 and
+                r["effective_nw"] >= FADE_EDGE_T_BAR]
+
+    def conventional(rs, sign):
+        if sign < 0:
+            return [r for r in rs if r["cluster"].get("mean", 0) < 0 and
+                    r["effective_nw"] <= -CONVENTIONAL_T_BAR]
+        return [r for r in rs if r["cluster"].get("mean", 0) > 0 and
+                r["effective_nw"] >= CONVENTIONAL_T_BAR]
+
+    def best_magnitude(rs, sign):
+        cand = [r for r in rs
+                if r["cluster"].get("mean", 0) * sign > 0]
+        if not cand:
+            return None
+        return max(cand, key=lambda r: abs(r["cluster"]["mean"]))
+
+    def economic(rs):
+        econ = []
+        for r in rs:
+            mean = r["cluster"].get("mean", np.nan)
+            if not np.isnan(mean) and mean < 0 and \
+                    -mean >= costs[r["h"]]["total"]:
+                econ.append(r)
+        return econ
+
+    def direction_text(label, rs, sign):
+        conf = confirmed(rs, sign)
+        conv = conventional(rs, sign)
+        best = best_magnitude(rs, sign)
+        econ = economic(rs) if sign < 0 else []
+        best_txt = ("no finite same-direction scan" if best is None
+                    else _fade_row_text(best))
+        conf_econ = conf
+        if sign < 0:
+            conf_econ = [r for r in conf
+                         if -r["cluster"].get("mean", 0.0) >=
+                         costs[r["h"]]["total"]]
+        if conf_econ:
+            verdict = "EDGE"
+            reason = ("at least one baseline-adjusted row clears the strict "
+                      "NW+multiple-testing bar and the sign-specific economics "
+                      "are nonzero after the cost screen")
+        elif conf:
+            verdict = "INCONCLUSIVE"
+            reason = ("a row clears statistics but not the explicit short-cost "
+                      "break-even screen")
+        elif conv:
+            verdict = "INCONCLUSIVE"
+            reason = ("there is a same-direction conventionally significant "
+                      "candidate, but none clears the strict statistical bar")
+        else:
+            verdict = "DEAD"
+            reason = ("no same-direction row reaches even conventional "
+                      "statistical significance; a cost-clearing point "
+                      "estimate alone is not evidence of a harvestable effect")
+        extra = ""
+        if sign < 0:
+            extra = (f"; cost-clearing negative rows ignoring significance: "
+                     f"{len(econ)}")
+        return (f"**{label}: {verdict}** — {reason}. Best same-direction "
+                f"magnitude: {best_txt}{extra}.")
+
+    return (direction_text("Fade/short overextension direction", short_rows, -1)
+            + "\n\n"
+            + direction_text("Mirror/long mean-reversion direction", long_rows, +1))
+
+
+def _fade_contrast_table(contrasts: dict, horizons=HORIZONS) -> list:
+    """Markdown table for fade attribution contrasts without T2 labels."""
+    lines = [
+        "| contrast | h | shared wks | cal cov | mean weekly contrast "
+        "| contiguous NW t | gap-aware pair NW t | gap-aware cons NW t |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    # .items() is an exempt mapping iteration over six fixed attribution
+    # contrast labels x three fixed horizons.
+    for label, hs in contrasts.items():
+        for h in horizons:  # constant tuple — fixed report horizons.
+            c = hs[h]
+            lines.append(
+                f"| {label} | {h}w | "
+                f"{c.get('shared_weeks', 0)}/{c.get('calendar_weeks', 0)} "
+                f"| {_pct_plain(c.get('coverage'), 1)} "
+                f"| {_pct(c.get('mean'))} | {_num(c.get('nw_t'))} "
+                f"| {_num(c.get('pair_nw_t'))} "
+                f"| {_num(c.get('conservative_nw_t'))} |")
+    return lines
+
+
+def _fade_short_economics_section(fams: dict, baseline: dict,
+                                  horizons=HORIZONS) -> list:
+    """Explicit short break-even table and magnitude screen."""
+    costs = _fade_cost_table()
+    rows = _fade_row_scan(fams, baseline, horizons)
+    short_families = {"rs_ratio upper stretch levels",
+                      "lead_w 7+ rolling-over composites"}
+    short_rows = [r for r in rows if r["family"] in short_families or
+                  "stretch rollover" in r["signal"]]
+    negative = []
+    for r in short_rows:
+        mean = r["cluster"].get("mean", np.nan)
+        if not np.isnan(mean) and mean < 0:
+            capture = -mean
+            negative.append((capture, r, capture >= costs[r["h"]]["total"]))
+    negative.sort(key=lambda x: x[0], reverse=True)
+    clearing = [x for x in negative if x[2]]
+
+    lines = [
+        "## SHORT-ECONOMICS — minimum excess decline needed to break even",
+        "",
+        "The engine's cost model is IBKR Pro Fixed **$0.005/share, minimum "
+        "$1/order, cap 1% of trade value**, plus **5 bps slippage per side** "
+        "and **50 bps/year short borrow**. For a representative $100/share "
+        "ETF and an order large enough that the $1 minimum does not bind "
+        "(roughly ≥$20k), commission is 0.5 bps/side; therefore one round "
+        "trip costs 11 bps before borrow. If a small ticket makes the $1 "
+        "minimum bind, the break-even is slightly higher. These costs are "
+        "frictions on the short leg; they do not include market impact beyond "
+        "the parameterized slippage. If the baseline-adjusted return were "
+        "harvested as a short-signal/long-baseline-basket pair, the long "
+        "basket leg would add its own round-trip costs, so these break-evens "
+        "are a best-case standalone-short screen.",
+        "",
+        "| horizon | round-trip commission+slippage | borrow | break-even "
+        "short capture |",
+        "|---|---|---|---|",
+    ]
+    for h in horizons:  # constant tuple — fixed report horizons.
+        c = costs[h]
+        lines.append(f"| {h}w | {_pct(c['txn'])} | {_pct(c['borrow'])} "
+                     f"| {_pct(c['total'])} |")
+    lines += [
+        "",
+        "Interpretation: `wkΔ` is the mean baseline-adjusted forward excess "
+        "return differential. For a short, the sign-flipped decision statistic "
+        "is `-wkΔ`; a row is economically interesting only when `-wkΔ` is at "
+        "least the horizon break-even above. Raw excess-vs-SPY is **not** the "
+        "decision number because the equal-weight universe itself usually "
+        "drags versus SPY.",
+        "",
+        "The screen below is restricted to the pre-registered short/"
+        "overextension constructs (upper stretch, lead_w rolling-over, and "
+        "rs_ratio≥105×SW). Negative lower-discount/lag/oversold-turn-up rows "
+        "are failures of the mirror long hypothesis, not evidence for the "
+        "user's overextension-fade hypothesis.",
+        "",
+    ]
+    if clearing:
+        lines.append("Pre-registered short rows whose magnitude clears "
+                     "break-even **ignoring statistical significance**:")
+        # justified: at most five rows printed; report formatting only.
+        for capture, r, _ in clearing[:5]:
+            lines.append(
+                f"- {_fade_row_text(r)}: short capture {capture:.2%} "
+                f"vs break-even {_pct(costs[r['h']]['total'])}.")
+    else:
+        best_txt = "no finite negative row"
+        if negative:
+            capture, r, _ = negative[0]
+            best_txt = (f"largest is {_fade_row_text(r)} with capture "
+                        f"{capture:.2%} vs break-even "
+                        f"{_pct(costs[r['h']]['total'])}")
+        lines.append("**No pre-registered short/overextension row clears "
+                     "the short break-even magnitude even before statistical "
+                     "significance** — " + best_txt + ".")
+    lines.append("")
+    return lines
+
+
+def _fade_key_findings(fams: dict, direct_contrasts: dict) -> list:
+    """Compact dynamic answers to the three pre-registered questions."""
+    upper = fams["rs_ratio upper stretch levels"]
+    lower = fams["rs_ratio lower mirror levels"]
+    rolling = fams["lead_w 7+ rolling-over composites"]
+    lagb = fams["lag_w mirror buckets"]
+    stretch = fams["stretch × rollover composites"]
+
+    upper_names = [
+        ("100–102", "rs_ratio 100–102 (mild stretch)"),
+        ("102–105", "rs_ratio 102–105 (moderate stretch)"),
+        ("105–110", "rs_ratio 105–110 (large stretch)"),
+        ("≥110", "rs_ratio ≥110 (extreme stretch)"),
+    ]
+    lower_names = [
+        ("98–100", "rs_ratio 98–100 (mild discount)"),
+        ("95–98", "rs_ratio 95–98 (moderate discount)"),
+        ("90–95", "rs_ratio 90–95 (large discount)"),
+        ("≤90", "rs_ratio ≤90 (extreme discount)"),
+    ]
+
+    def cm(fam, sig, h):
+        return _cluster(fam[sig][h]).get("mean", np.nan)
+
+    def nw(fam, sig, h):
+        return _effective_composite_nw(_cluster(fam[sig][h]))
+
+    upper13 = [(lab, cm(upper, sig, 13)) for lab, sig in upper_names]
+    lower13 = [(lab, cm(lower, sig, 13)) for lab, sig in lower_names]
+    upper_txt = ", ".join(f"{lab} {_pct(v)}" for lab, v in upper13)
+    lower_txt = ", ".join(f"{lab} {_pct(v)}" for lab, v in lower13)
+    upper_neg13 = sum(1 for _, v in upper13 if v < 0)
+    xext1, xext4 = cm(upper, upper_names[-1][1], 1), \
+        cm(upper, upper_names[-1][1], 4)
+    xnw1, xnw4 = nw(upper, upper_names[-1][1], 1), \
+        nw(upper, upper_names[-1][1], 4)
+
+    exact = "lead_w 7+ × heading SE/SW (exact rollover hypothesis)"
+    exact_txt = "; ".join(
+        f"{h}w {_pct(cm(rolling, exact, h))}/NW "
+        f"{_num(nw(rolling, exact, h))}" for h in HORIZONS)
+    roll_c = direct_contrasts[
+        "lead7 SE/SW rollover minus lead7 NE persistence"]
+    roll_txt = "; ".join(f"{h}w {_pct(roll_c[h].get('mean'))}/NW "
+                         f"{_num(roll_c[h].get('nw_t'))}" for h in HORIZONS)
+
+    sw_name = "rs_ratio ≥105 × heading SW (stretch rollover)"
+    sw_txt = "; ".join(
+        f"{h}w {_pct(cm(stretch, sw_name, h))}/NW "
+        f"{_num(nw(stretch, sw_name, h))}" for h in HORIZONS)
+    sw_c = direct_contrasts["stretch SW minus stretch not-SW"]
+    swc13 = sw_c[13]
+    swc_eff = _effective_composite_nw(swc13)
+    swc_bar_read = "clears" if abs(swc_eff) >= FADE_EDGE_T_BAR \
+        else "remains below"
+
+    low_c = direct_contrasts[
+        "extreme lower discount minus mild lower discount"]
+    low_txt = "; ".join(f"{h}w {_pct(low_c[h].get('mean'))}/NW "
+                        f"{_num(low_c[h].get('nw_t'))}" for h in HORIZONS)
+    lag7 = "LAGGING, lag_w 7+"
+    os_name = "rs_ratio ≤95 × heading NE (oversold turn-up)"
+
+    if upper_neg13 == 0:
+        stretch_answer = ("No: every upper-stretch bucket has positive "
+                          "baseline-adjusted 13w wkΔ")
+    else:
+        stretch_answer = (f"Only {upper_neg13}/4 upper-stretch buckets are "
+                          "negative at 13w")
+    return [
+        "## Key findings by pre-registered question",
+        "",
+        f"1. **Is there a stretch level where forward excess turns negative?** "
+        f"{stretch_answer} — {upper_txt}. The extreme ≥110 bucket is "
+        f"small-negative only at 1w/4w ({_pct(xext1)}/NW {_num(xnw1)} and "
+        f"{_pct(xext4)}/NW {_num(xnw4)}), then positive at 13w. This is "
+        "not the overextension/fade pattern; long-horizon momentum persists, "
+        "although the ordering across adjacent buckets is not strictly monotone.",
+        "",
+        f"2. **Does extended rollover fade?** The exact lead_w7+×SE/SW mask "
+        f"is baseline-adjusted positive, not negative: {exact_txt}. The "
+        "paired rollover-minus-persistent-NE contrast is negative "
+        f"({roll_txt}), so rollover is worse than continued NE leadership, "
+        "but it is still not a negative baseline-adjusted short signal.",
+        "",
+        f"3. **Does stretch×SW sharpen the fade?** No — rs_ratio≥105×SW is "
+        f"positive versus baseline: {sw_txt}. Worse for the fade hypothesis, "
+        "the direct SW-minus-not-SW contrast at the same stretch is positive "
+        f"at 13w ({_pct(swc13.get('mean'))}, contiguous NW "
+        f"{_num(swc13.get('nw_t'))}, gap-aware "
+        f"{_num(swc13.get('pair_nw_t'))}/{_num(swc13.get('conservative_nw_t'))}); "
+        f"this anti-fade attribution contrast {swc_bar_read} the strict "
+        f"|NW t|≥{FADE_EDGE_T_BAR:.1f} bar. SW conditioning selects "
+        "better—not worse—forward performance in this sample.",
+        "",
+        f"4. **Does the lower mirror mean-revert upward?** No robustly. "
+        f"13w lower-bucket wkΔ: {lower_txt}. Extreme-minus-mild lower "
+        f"discount is negative at every horizon ({low_txt}), indicating "
+        "downward persistence rather than oversold mean-reversion. "
+        f"lag_w7+ 13w is {_pct(cm(lagb, lag7, 13))}/NW "
+        f"{_num(nw(lagb, lag7, 13))}, and oversold×NE 13w is "
+        f"{_pct(cm(stretch, os_name, 13))}/NW "
+        f"{_num(nw(stretch, os_name, 13))}.",
+        "",
+    ]
+
+
+def render_fade_report(frames: dict, study: dict, universe: Sequence[str],
+                       horizons=HORIZONS) -> str:
+    """Render the RRG-EDGE-T3 overextension/fade efficacy report."""
+    baseline, fams = study["baseline"], study["families"]
+    direct_contrasts = study.get("direct_contrasts", {})
+    d = frames["dates"]
+    n_pool = int(baseline_mask(frames).to_numpy().sum())
+    rows = _fade_row_scan(fams, baseline, horizons)
+    min_row_n = min((r["s"]["n"] for r in rows), default=0)
+    low_power_rows = sum(1 for r in rows if r["s"]["n"] < LOW_POWER_N)
+    effective_rows = [r for r in rows if not np.isnan(r["effective_nw"])]
+    clearing_rows = [r for r in effective_rows
+                     if abs(r["effective_nw"]) >= FADE_EDGE_T_BAR]
+    max_eff = max((abs(r["effective_nw"]) for r in effective_rows),
+                  default=np.nan)
+    if clearing_rows:
+        multiple_testing_read = (
+            f"**Multiple-testing outcome:** {len(clearing_rows)} "
+            "pre-registered fade rows clear the strict bar after sparse-row "
+            "exact-calendar inference.")
+    else:
+        multiple_testing_read = (
+            "**Multiple-testing outcome:** after exact-calendar gap-aware "
+            "inference on sparse rows (<30% calendar coverage), **no "
+            "pre-registered fade row clears the strict "
+            f"|NW t|≥{FADE_EDGE_T_BAR:.1f} bar in either direction** "
+            f"(maximum |effective NW t|={_num(max_eff)}).")
+
+    upper = fams["rs_ratio upper stretch levels"]
+    lower = fams["rs_ratio lower mirror levels"]
+    rolling = fams["lead_w 7+ rolling-over composites"]
+    lagb = fams["lag_w mirror buckets"]
+    stretch = fams["stretch × rollover composites"]
+    summary_specs = [
+        ("extreme upper stretch rs_ratio ≥110",
+         upper["rs_ratio ≥110 (extreme stretch)"]),
+        ("exact rollover lead_w 7+ × heading SE/SW",
+         rolling["lead_w 7+ × heading SE/SW (exact rollover hypothesis)"]),
+        ("stretch rollover rs_ratio ≥105 × heading SW",
+         stretch["rs_ratio ≥105 × heading SW (stretch rollover)"]),
+        ("extreme lower discount rs_ratio ≤90",
+         lower["rs_ratio ≤90 (extreme discount)"]),
+        ("extended LAGGING lag_w 7+",
+         lagb["LAGGING, lag_w 7+"]),
+        ("oversold turn-up rs_ratio ≤95 × heading NE",
+         stretch["rs_ratio ≤95 × heading NE (oversold turn-up)"]),
+    ]
+    summary_lines = ["## Summary answer — headline rows in PnL-vs-SPY format",
+                     ""]
+    # justified: six fixed pre-registered headline rows; report formatting.
+    for label, hs in summary_specs:
+        summary_lines.append(_pnl_answer_line(
+            label, hs[13], baseline[13], 13, FADE_EDGE_T_BAR,
+            composite=True))
+    summary_lines += [
+        "",
+        "## Overall verdict on the fade hypothesis family",
+        "",
+        _overall_fade_verdict(fams, baseline, horizons),
+        "",
+        "Verdict rule: **EDGE** requires a same-direction baseline-adjusted "
+        "row clearing the strict NW+multiple-testing bar and, for shorts, the "
+        "cost screen; **INCONCLUSIVE** requires at least conventional "
+        "|NW t|≥2 evidence in that direction; otherwise the direction is "
+        "**DEAD**. Cost-clearing noise by itself is not evidence.",
+        "",
+    ] + _fade_key_findings(fams, direct_contrasts) + [
+        multiple_testing_read,
+        "",
+    ]
+
+    L = [
+        "# RRA Signal Efficacy — overextension/fade study",
+        "",
+        f"Generated by `scripts/rra_signal_study.py --fade` "
+        f"(RRG-EDGE-T3). Universe: {len(universe)} ETFs. Metric index: "
+        f"{d.min().date()} → {d.max().date()} ({len(d)} weekly dates). "
+        f"Pool: {n_pool:,} valid ticker-weeks. Horizons: 1/4/13 weeks.",
+        "",
+    ] + summary_lines + [
+        "## Decision statistic — short signs and universe drag",
+        "",
+        "For a **short** candidate the decision statistic is the sign-flipped "
+        "baseline-adjusted differential: `-wkΔ` and `-NW t`. A fade signal is "
+        "real only when the original baseline-adjusted differential is "
+        "significantly **negative** after the strict bar and the sign-flipped "
+        "magnitude is large enough to pay short costs. Raw excess-vs-SPY "
+        "numbers are contaminated by universe drag: the equal-weight universe "
+        "often trails SPY, so a negative raw-vs-SPY mean can occur even when "
+        "the signal is no worse than a random universe ETF. All directional "
+        "verdicts below therefore use the weekly cross-sectional "
+        "signal-minus-baseline differential, not raw-vs-SPY.",
+        "",
+        "## Pre-registered family and exact definitions",
+        "",
+        "The family is deliberately small: **18 constructs × 3 horizons = 54 "
+        "inferable cells**. The multiple-testing bar is **|NW t|≥"
+        f"{FADE_EDGE_T_BAR:.1f}**, a conservative rounded version of the "
+        "two-sided Bonferroni normal critical value (~3.36) for 54 correlated "
+        "cells. Rows with n<100 events are LOW-POWER.",
+        "",
+        "1. **rs_ratio LEVEL buckets** (states, not cross events): upper "
+        "100–102 / 102–105 / 105–110 / ≥110 and lower mirror 98–100 / "
+        "95–98 / 90–95 / ≤90. This tests whether forward excess eventually "
+        "turns negative with stretch or remains monotone momentum.",
+        "2. **Rolling-over composites:** trailing `lead_w` 7+ split by "
+        "heading NE / SE / SW / NW, plus the user's exact combined SE/SW "
+        "rollover mask. `lead_w` is the trailing 12-week LEADING count; the "
+        "mask is not gated on still being in LEADING, because a rollover can "
+        "already be in WEAKENING.",
+        "3. **lag_w mirror buckets:** currently LAGGING with lag_w 1–2 / "
+        "3–6 / 7+, testing whether extended LAGGING mean-reverts upward or "
+        "persists downward.",
+        "4. **Stretch × rollover composites:** rs_ratio ≥105 × heading SW "
+        "and the mirror rs_ratio ≤95 × heading NE.",
+        "",
+        "Bucket-boundary convention: upper/interior bins are left-closed/"
+        "right-open; the lower 90–95 bin excludes exactly 90 so the stated "
+        "≤90 tail does not overlap it. Exact equality is measure-zero in "
+        "the floating metric data.",
+        "",
+        "**Inference:** same machinery as T1/T2 — weekly cross-sectional "
+        "mean signal-minus-baseline differentials, contiguous Newey-West lag "
+        "equal to horizon, and exact-calendar gap-aware NW pair-normalized / "
+        "conservative variants. Inferential wording uses the pair-normalized "
+        f"gap-aware statistic when coverage is <{SPARSE_COVERAGE_THRESHOLD:.0%} "
+        "of the metric calendar; denser rows use contiguous NW. Both variants "
+        "are tabled for every row. Rows with at least one observation in "
+        f"this run: {len(rows)}; rows with finite effective NW inference: "
+        f"{len(effective_rows)}; minimum row n={min_row_n:,}; "
+        f"LOW-POWER n<100 rows={low_power_rows}.",
+        "",
+        "## Baseline (all valid ticker-weeks)",
+        "",
+        "| h | n | mean ret | med ret | mean exc | med exc | exc std "
+        "| hit% | t |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for h in horizons:  # constant tuple — fixed report horizons.
+        s = baseline[h]
+        L.append(
+            f"| {h}w | {s['n']} | {_pct(s['ret_mean'])} "
+            f"| {_pct(s['ret_med'])} | {_pct(s['exc_mean'])} "
+            f"| {_pct(s['exc_med'])} | {_pct_plain(s['exc_std'])} "
+            f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} |")
+
+    for fam_name in ("rs_ratio upper stretch levels",
+                     "rs_ratio lower mirror levels",
+                     "lead_w 7+ rolling-over composites",
+                     "lag_w mirror buckets",
+                     "stretch × rollover composites"):
+        L += ["", f"## Results — {fam_name}", ""]
+        L += _composite_stats_table(fams[fam_name], baseline, horizons,
+                                    weekly_dir=True)
+
+    L += [
+        "",
+        "## Direct paired attribution contrasts",
+        "",
+        "These rows pair only weeks where BOTH masks have observations and "
+        "subtract their weekly baseline-adjusted differentials. Positive "
+        "extreme-minus-mild upper-stretch values support monotone momentum; "
+        "negative values support overextension. For lower discounts, positive "
+        "extreme-minus-mild values support oversold mean-reversion upward. "
+        "Rollover-minus-NE negative values support the user's rollover-fade "
+        "hypothesis. These are attribution diagnostics, not extra independent "
+        "hypotheses.",
+        "",
+    ]
+    L += _fade_contrast_table(direct_contrasts, horizons)
+    L += [""]
+    L += _fade_short_economics_section(fams, baseline, horizons)
+
+    L += ["", "## Verdicts per row", ""]
+    for fam in fams.values():
+        for sig, hs in fam.items():
+            L.append(_fade_verdict_line(sig, hs, baseline,
+                                        FADE_EDGE_T_BAR))
+
+    L += [
+        "",
+        "## Interpretation notes and caveats",
+        "",
+        "- **State density differs by bucket:** extreme tails and especially "
+        "rs_ratio ≥105 × heading SW can have very few independent event-weeks. "
+        "n<100 rows are LOW-POWER; sparse rows also use exact-calendar "
+        "inference in wording.",
+        "- **Level is not timing:** rs_ratio level buckets are states and can "
+        "persist for many overlapping weeks. Newey-West corrects mechanical "
+        "overlap imperfectly; clustered macro episodes remain partially "
+        "dependent.",
+        "- **Universe drag is not edge:** raw excess-vs-SPY columns are shown "
+        "for transparency and user-format PnL lines, but the decision number "
+        "is the baseline-adjusted differential.",
+        "- **Short economics are one-sided frictions:** the break-even screen "
+        "uses 50 bps/year borrow plus the engine's round-trip cost model. It "
+        "does not include borrow spikes, recall risk, dividend friction, or "
+        "market impact beyond 5 bps/side.",
+        "- **No production endorsement:** even a statistically cleared row "
+        "would remain in-sample evidence until replicated out of sample.",
+        "",
+    ]
+    return "\n".join(L)
+
+
 def render_report(frames: dict, study: dict, universe: Sequence[str],
                   horizons=HORIZONS) -> str:
     """The full markdown report (methodology → baseline → per-family
@@ -1847,6 +2581,9 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--composites", action="store_true",
                         help="run the RRG-EDGE-T2 composite-signal study "
                              "and write rra_signal_efficacy_composites.md")
+    parser.add_argument("--fade", action="store_true",
+                        help="run the RRG-EDGE-T3 overextension/fade study "
+                             "and write rra_signal_efficacy_fade.md")
     parser.add_argument("--no-write", action="store_true",
                         help="compute + print summary; write nothing")
     args = parser.parse_args(argv)
@@ -1864,7 +2601,20 @@ def main(argv: Optional[list] = None) -> int:
     print(f"pool: {int(baseline_mask(frames).to_numpy().sum()):,} "
           f"ticker-weeks on {len(frames['dates'])} dates")
 
-    if args.composites:
+    if args.fade:
+        study = run_fade_study(frames, fwd)
+        report = render_fade_report(frames, study, universe)
+        out = args.out or str(FADE_OUT_PATH)
+        rolling = study["families"]["lead_w 7+ rolling-over composites"]
+        name = "lead_w 7+ × heading SE/SW (exact rollover hypothesis)"
+        s = rolling[name][13]
+        cl = _cluster(s)
+        print(f"headline fade lead7×SE/SW 13w: "
+              f"ret {_pct(s['ret_mean'])}, exc {_pct(s['exc_mean'])}, "
+              f"wkΔ {_pct(cl['mean'])}, contiguous NW t={_num(cl['nw_t'])}, "
+              f"gap NW {_num(cl.get('pair_nw_t'))}/"
+              f"{_num(cl.get('conservative_nw_t'))}, n={s['n']}")
+    elif args.composites:
         study = run_composite_study(frames, fwd)
         report = render_composites_report(frames, study, universe)
         out = args.out or str(COMPOSITE_OUT_PATH)

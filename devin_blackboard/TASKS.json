@@ -5929,7 +5929,7 @@
     "title": "RRA overextension/fade study: rs_ratio extreme levels, rolling-over-extended-leader composites, lag_w mirror buckets — test whether fading overextended rotations has short edge, with explicit borrow/turnover cost interpretation",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-EDGE-T2"
     ],

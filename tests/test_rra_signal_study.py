@@ -56,6 +56,7 @@ def make_frames(**over) -> dict:
         "quadrant": _frame("LEADING"), "quadrant_prev": _frame("LEADING"),
         "heading": _frame("NE"), "vel_dir": _frame("ACCELERATING"),
         "velocity": _num_frame(1.0), "lead_w": _num_frame(6.0),
+        "lag_w": _num_frame(6.0),
         "dates": DATES,
     }
     frames.update(over)
@@ -527,3 +528,118 @@ class TestCompositeMasks:
         words = rs._edge_word(row["s"], baseline[13],
                               rs.COMPOSITE_EDGE_T_BAR)
         assert "SHORT edge" in words
+
+
+# ------------------------------------------------------------------
+# RRG-EDGE-T3 fade masks
+# ------------------------------------------------------------------
+
+
+def make_fade_frames() -> dict:
+    """Synthetic state grid with exact level/heading/persistence cells."""
+    ratio = _num_frame(100.0)
+    ratio["AAA"] = [100.5, 102.5, 105.5, 110.5, 99.5, 96.5]
+    ratio["BBB"] = [94.5, 89.5, 105.5, 94.5, 101.0, 90.0]
+    heading = _frame("NE")
+    heading["AAA"] = ["NE", "SE", "SW", "NW", "SE", "SW"]
+    heading["BBB"] = ["SW", "NE", "SW", "NW", "NE", "NE"]
+    lead_w = _num_frame(8.0)
+    lag_w = _num_frame(1.0)
+    lag_w["AAA"] = [1, 2, 3, 6, 7, 12]
+    quad = _frame("LEADING")
+    quad["AAA"] = ["LAGGING"] * 6
+    return make_frames(ratio=ratio, heading=heading, lead_w=lead_w,
+                       lag_w=lag_w, quadrant=quad)
+
+
+class TestFadeMasks:
+    def test_rs_ratio_level_buckets_upper_and_lower(self):
+        fams = rs.build_fade_event_masks(make_fade_frames())
+        upper = fams["rs_ratio upper stretch levels"]
+        lower = fams["rs_ratio lower mirror levels"]
+        assert int(upper["rs_ratio 100–102 (mild stretch)"]
+                   .to_numpy().sum()) == 2  # AAA 100.5 + BBB 101.0
+        assert int(upper["rs_ratio 102–105 (moderate stretch)"]
+                   .to_numpy().sum()) == 1
+        assert int(upper["rs_ratio 105–110 (large stretch)"]
+                   .to_numpy().sum()) == 2
+        assert int(upper["rs_ratio ≥110 (extreme stretch)"]
+                   .to_numpy().sum()) == 1
+        assert bool(upper["rs_ratio ≥110 (extreme stretch)"]
+                    .loc[DATES[3], "AAA"])
+        assert int(lower["rs_ratio 98–100 (mild discount)"]
+                   .to_numpy().sum()) == 1
+        assert int(lower["rs_ratio 95–98 (moderate discount)"]
+                   .to_numpy().sum()) == 1
+        assert int(lower["rs_ratio 90–95 (large discount)"]
+                   .to_numpy().sum()) == 2
+        assert int(lower["rs_ratio ≤90 (extreme discount)"]
+                   .to_numpy().sum()) == 2  # includes exact 90.0 tail
+        assert bool(lower["rs_ratio ≤90 (extreme discount)"]
+                    .loc[DATES[5], "BBB"])
+
+    def test_lead7_heading_composites_are_not_current_quadrant_gated(self):
+        fams = rs.build_fade_event_masks(make_fade_frames())
+        rolling = fams["lead_w 7+ rolling-over composites"]
+        ne = rolling["lead_w 7+ × heading NE (persistent extended leader)"]
+        se = rolling["lead_w 7+ × heading SE (extended, momentum slipping)"]
+        sw = rolling["lead_w 7+ × heading SW (extended rollover)"]
+        nw = rolling["lead_w 7+ × heading NW (extended weakening)"]
+        both = rolling[
+            "lead_w 7+ × heading SE/SW (exact rollover hypothesis)"]
+        assert int(ne.to_numpy().sum()) == 4
+        assert int(se.to_numpy().sum()) == 2
+        assert int(sw.to_numpy().sum()) == 4
+        assert int(nw.to_numpy().sum()) == 2
+        assert int(both.to_numpy().sum()) == 6
+        # AAA is LAGGING in every synthetic week; the lead_w composite still
+        # fires because recent LEADING residence + rollover heading is the
+        # pre-registered state, independent of current quadrant.
+        assert bool(sw.loc[DATES[2], "AAA"])
+
+    def test_lag_w_mirror_buckets_require_current_lagging(self):
+        fams = rs.build_fade_event_masks(make_fade_frames())
+        lag = fams["lag_w mirror buckets"]
+        assert int(lag["LAGGING, lag_w 1–2"].to_numpy().sum()) == 2
+        assert int(lag["LAGGING, lag_w 3–6"].to_numpy().sum()) == 2
+        assert int(lag["LAGGING, lag_w 7+"].to_numpy().sum()) == 2
+        # BBB has lag_w=1 but remains LEADING, so it contributes nothing.
+        assert int(lag["LAGGING, lag_w 1–2"]["BBB"].sum()) == 0
+
+    def test_stretch_rollover_and_oversold_turnup_masks(self):
+        fams = rs.build_fade_event_masks(make_fade_frames())
+        stretch = fams["stretch × rollover composites"]
+        short = stretch["rs_ratio ≥105 × heading SW (stretch rollover)"]
+        long = stretch["rs_ratio ≤95 × heading NE (oversold turn-up)"]
+        assert int(short.to_numpy().sum()) == 2
+        assert bool(short.loc[DATES[2], "AAA"])  # 105.5 + SW
+        assert bool(short.loc[DATES[2], "BBB"])  # 105.5 + SW
+        assert not bool(short.loc[DATES[3], "AAA"])  # 110.5 but NW
+        assert int(long.to_numpy().sum()) == 2
+        assert bool(long.loc[DATES[1], "BBB"])  # 89.5 + NE
+        assert bool(long.loc[DATES[5], "BBB"])  # exact 90.0 tail + NE
+        assert not bool(long.loc[DATES[3], "BBB"])  # 94.5 but NW
+
+    def test_fade_study_structure_and_direct_contrasts(self):
+        frames = make_fade_frames()
+        spy = np.arange(100, 106, dtype=float)
+        pivot = make_pivot({"SPY": spy, "AAA": spy, "BBB": 2.0 * spy})
+        fwd = rs.forward_return_frames(pivot, "SPY", horizons=(1,))
+        study = rs.run_fade_study(frames, fwd)
+        assert set(study["families"]) == {
+            "rs_ratio upper stretch levels",
+            "rs_ratio lower mirror levels",
+            "lead_w 7+ rolling-over composites",
+            "lag_w mirror buckets",
+            "stretch × rollover composites"}
+        total_masks = sum(len(v) for v in study["families"].values())
+        assert total_masks == 18
+        assert set(study["direct_contrasts"]) == {
+            "extreme upper stretch minus mild upper stretch",
+            "extreme lower discount minus mild lower discount",
+            "lead7 SE/SW rollover minus lead7 NE persistence",
+            "lead7 SW minus lead7 NE",
+            "stretch SW minus stretch not-SW",
+            "oversold NE minus oversold not-NE"}
+        assert "coverage" in study["direct_contrasts"][
+            "lead7 SW minus lead7 NE"][1]

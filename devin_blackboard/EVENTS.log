@@ -7922,3 +7922,34 @@ Evidence map:
 [orchestrator] registered RRG-EDGE-T3 (overextension/fade study: rs_ratio stretch levels, rolling-over composites, lag_w mirror — user go-ahead).
 
 [2026-12-01T16:24:24.764818+00:00] [executor] claimed RRG-EDGE-T3
+[2026-12-01T16:53:32.535011+00:00] [executor] completed RRG-EDGE-T3 -> verify 3/3 PASS; pytest tests/test_rra_signal_study.py 34/34 pass including fade-mask tests; check_loops --src-dir src exit 0. Generated docs/rra/rra_signal_efficacy_fade.md on 99 ETFs, 2012-02-10 to 2026-12-04, 774 weeks, 71111 valid ticker-weeks, 54/54 rows finite, min n=1503, zero LOW-POWER rows. Upper stretch 13w wkDelta is positive in every bucket: 100-102 +0.34%, 102-105 +0.32%, 105-110 +0.33%, >=110 +0.67%; no overextension fade. Exact lead7xSE/SW rollover is baseline-adjusted positive: 1w +0.01%/NW 0.33, 4w +0.05%/NW 0.38, 13w +0.54%/NW 1.53; rollover-minus-NE paired contrasts negative but insignificant (-0.08/-0.29/-0.28%). rs_ratio>=105xSW is anti-fade positive: 13w +1.22%, NW 1.79; direct SW-minus-notSW 13w +1.65%, contiguous NW 3.12/gap 3.12/3.19, below strict 3.4. Lower mirror shows downward persistence not long mean-reversion: 13w lower buckets +0.29/-0.04/-0.74/-0.59%; extreme-minus-mild discount contrasts negative at every horizon. lag_w7+ 13w -0.18%/NW -0.47; oversold<=95xNE 13w -0.46%/NW -1.06. No pre-registered fade row clears strict |NW|>=3.4; max |effective NW|=2.63. Short break-even 0.1196%/0.1484%/0.2347% for 1/4/13w; only pre-registered short row clearing magnitude ignoring significance is >=110 1w capture 0.13% vs 0.1196%, statistically weak NW -1.55. Overall verdicts: fade/short overextension DEAD; mirror/long mean-reversion DEAD.
+Evidence map:
+[
+  {
+    "id": "RRG-EDGE-T3-AC1",
+    "check": "docs/rra/rra_signal_efficacy_fade.md exists with NW-corrected results for the fade family: rs_ratio level buckets (>102/105/110 and mirror <98/95/90), lead_w 7+ x heading composites (rolling-over SE/SW/NW vs persistent NE), lag_w buckets (1-2/3-6/7+), and stretch-x-rollover composites (rs_ratio>105 x heading SW)",
+    "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_fade.md',encoding='utf-8').read(); need=['rs_ratio','lead_w','lag_w','NW','heading']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('fade report sections ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "fade report sections ok\n"
+  },
+  {
+    "id": "RRG-EDGE-T3-AC2",
+    "check": "Report includes user-format lines for headline rows, verdict per row, an explicit short-economics section (required magnitude to overcome 50bps/yr borrow + round-trip transaction costs at the tested horizons), and an overall verdict on the fade hypothesis",
+    "command": "python -c \"r=open('docs/rra/rra_signal_efficacy_fade.md',encoding='utf-8').read(); assert 'PnL of' in r and 'holding SPY' in r; assert 'borrow' in r.lower(); assert 'verdict' in r.lower(); print('format ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "format ok\n"
+  },
+  {
+    "id": "RRG-EDGE-T3-AC3",
+    "check": "Tests pass including new fade-mask unit tests",
+    "command": "python -m pytest tests/test_rra_signal_study.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "..................................                                       [100%]\n34 passed in 5.43s\n"
+  }
+]
