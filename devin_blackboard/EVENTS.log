@@ -7762,3 +7762,34 @@ Verdict APPROVED-WITH-ADVISORIES - AC1/AC2/AC3 satisfied with independent eviden
 [orchestrator] registered RRG-EDGE-T1 (signal-efficacy event study over ~2013-2026: does ANY RRA metric predict forward returns vs SPY) — user request after both portfolio variants lost to SPY.
 
 [2026-12-01T10:19:18.167464+00:00] [executor] claimed RRG-EDGE-T1
+[2026-12-01T10:26:19.816177+00:00] [executor] completed RRG-EDGE-T1 -> Signal-efficacy event study over the relaxed metric index 2012-02-10..2026-12-04 (774 wks, 71,111 valid ticker-weeks, 99-ETF universe, verbatim compute_rrg min_valid=0.5). Headline: NO RRA signal family shows positive predictive edge vs baseline. Baseline itself trails SPY (1w mean exc -0.09% t=-8.88; 4w -0.37% t=-17.19) — the equal-weight pool lags cap-weighted SPY, so raw negative t is universe drag, not signal. Signal-vs-baseline differentials (Welch Δt): LEADING residence 1w exc -0.08% vs base -0.09% (Δt=+0.65, n=23,280) → no edge; golden cross IMPROVING→LEADING 4w -0.54% (t=-3.50, n=1,196) but Δ=-0.17% → no edge vs baseline; best 4w differential WEAKENING→WEAKENING Δ=+0.23% Δt=2.63 (below Bonferroni ~3.5); worst residence/IMPROVING Δ=-0.23% Δt=-4.41 and rs_ratio ↓100 Δ=-0.29% Δt=-2.88 → mild SHORT-side differentials only. Files: scripts/rra_signal_study.py (~600 lines, all-vectorized, Flight only in main), tests/test_rra_signal_study.py 15/15 pass, docs/rra/rra_signal_efficacy.md (baseline table + 7 signal-family tables + per-family verdicts + caveats incl event clustering/multiple-testing/composition drift). --verify 3/3 PASS; check_loops exit 0.
+Evidence map:
+[
+  {
+    "id": "RRG-EDGE-T1-AC1",
+    "check": "scripts/rra_signal_study.py runs end-to-end and emits docs/rra/rra_signal_efficacy.md containing a results table where each signal shows n events, mean/median forward absolute AND excess-vs-SPY return at horizons 1w/4w/13w, hit rate, and the unconditional baseline for the same universe-weeks",
+    "command": "python scripts/rra_signal_study.py",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "pool: 71,111 ticker-weeks on 774 dates\nbaseline 4w: mean exc -0.37%, n=70715\nLEADING residence 1w: mean exc -0.08% vs base -0.09% (\u0394=+0.01%, \u0394t=0.65), n=23280\nwrote B:\\projects\\stock-ingestion\\docs\\rra\\rra_signal_efficacy.md\n"
+  },
+  {
+    "id": "RRG-EDGE-T1-AC2",
+    "check": "Signals covered: all directed quadrant transitions with n>=20 events; RS-Ratio cross up/down through 100; RS-Momentum cross up/down through 100; heading flips to NE (\u2197) and SW (\u2199); quadrant-residence conditional weekly returns (LEADING vs LAGGING at minimum); ACCELERATING vs DECELERATING states",
+    "command": "python -c \"r=open('docs/rra/rra_signal_efficacy.md',encoding='utf-8').read(); need=['IMPROVING','LEADING','WEAKENING','LAGGING','momentum','heading','baseline','excess']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('sections ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "sections ok\n"
+  },
+  {
+    "id": "RRG-EDGE-T1-AC3",
+    "check": "Report states a verdict per signal family (edge / no edge / inconclusive) with the key numbers, plus honest caveats (event clustering, multiple-testing, survivorship of newer tickers); unit tests pass",
+    "command": "python -m pytest tests/test_rra_signal_study.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "...............                                                          [100%]\n15 passed in 1.17s\n"
+  }
+]

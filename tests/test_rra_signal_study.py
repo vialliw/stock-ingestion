@@ -1,0 +1,278 @@
+"""Tests for ``scripts/rra_signal_study.py`` — the RRG-EDGE-T1
+signal-efficacy event study.
+
+All tests run on small synthetic frames — no Flight server / DB is
+touched (the real-data run lives behind the script's ``main``).
+
+Covers: directed quadrant-transition extraction, rs_ratio/rs_momentum
+100-cross detection (incl. the alt-entry variant), heading flips
+(prev must exist and differ), quadrant residence + vel_dir state
+masks, lead_w persistence buckets, forward-return horizon masking at
+the series end, excess-vs-SPY construction, and the baseline/summary
+statistics (n, mean, hit rate, t-stat).
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+SCRIPTS_DIR = Path(__file__).parent.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+import rra_signal_study as rs  # noqa: E402
+
+
+# ------------------------------------------------------------------
+# Synthetic fixtures
+# ------------------------------------------------------------------
+
+DATES = pd.to_datetime(
+    ["2024-01-05", "2024-01-12", "2024-01-19", "2024-01-26",
+     "2024-02-02", "2024-02-09"])
+TICKERS = ["AAA", "BBB"]
+
+
+def _frame(fill=np.nan) -> pd.DataFrame:
+    return pd.DataFrame(fill, index=DATES, columns=TICKERS,
+                        dtype=object)
+
+
+def _num_frame(fill=np.nan) -> pd.DataFrame:
+    return pd.DataFrame(fill, index=DATES, columns=TICKERS,
+                        dtype=float)
+
+
+def make_frames(**over) -> dict:
+    """Minimal frames dict with every key build_event_masks reads."""
+    frames = {
+        "ratio": _num_frame(100.0), "momo": _num_frame(100.0),
+        "ratio_prev": _num_frame(100.0), "momo_prev": _num_frame(100.0),
+        "quadrant": _frame("LEADING"), "quadrant_prev": _frame("LEADING"),
+        "heading": _frame("NE"), "vel_dir": _frame("ACCELERATING"),
+        "velocity": _num_frame(1.0), "lead_w": _num_frame(6.0),
+        "dates": DATES,
+    }
+    frames.update(over)
+    return frames
+
+
+def make_pivot(prices: dict) -> pd.DataFrame:
+    return pd.DataFrame(prices, index=DATES)
+
+
+# ------------------------------------------------------------------
+# Event-mask tests
+# ------------------------------------------------------------------
+
+
+class TestTransitions:
+    def test_directed_pairs_fire_at_right_cells(self):
+        quad = _frame("LEADING")
+        # AAA: IMPROVING -> LEADING at week 2, LEADING -> WEAKENING at 5.
+        quad["AAA"] = ["IMPROVING", "LEADING", "LEADING", "LEADING",
+                       "WEAKENING", "LAGGING"]
+        frames = make_frames(quadrant=quad, quadrant_prev=quad.shift(1))
+        masks = rs.build_event_masks(frames)["transitions"]
+
+        m = masks["IMPROVING→LEADING"]
+        assert int(m.to_numpy().sum()) == 1
+        assert bool(m.loc[DATES[1], "AAA"])
+        m = masks["LEADING→WEAKENING"]
+        assert int(m.to_numpy().sum()) == 1
+        assert bool(m.loc[DATES[4], "AAA"])
+        # Continuation pair counts the stays.
+        m = masks["LEADING→LEADING"]
+        assert int(m["AAA"].sum()) == 2  # weeks 3 and 4
+
+    def test_nan_prev_produces_no_transition(self):
+        quad = _frame("LEADING")
+        quad_p = _frame(None)
+        frames = make_frames(quadrant=quad, quadrant_prev=quad_p)
+        masks = rs.build_event_masks(frames)["transitions"]
+        total = sum(int(m.to_numpy().sum()) for m in masks.values())
+        assert total == 0
+
+
+class TestCrosses:
+    def test_ratio_cross_up_and_down(self):
+        ratio = _num_frame(101.0)
+        ratio_p = _num_frame(101.0)
+        ratio.loc[DATES[2], "AAA"] = 100.5
+        ratio_p.loc[DATES[2], "AAA"] = 99.4   # cross up at week 3
+        ratio.loc[DATES[4], "BBB"] = 98.0
+        ratio_p.loc[DATES[4], "BBB"] = 100.2  # cross down at week 5
+        frames = make_frames(ratio=ratio, ratio_prev=ratio_p)
+        masks = rs.build_event_masks(frames)["ratio_cross"]
+
+        up = masks["rs_ratio ↑100 (prev<100 → ≥100)"]
+        dn = masks["rs_ratio ↓100 (prev≥100 → <100)"]
+        assert int(up.to_numpy().sum()) == 1
+        assert bool(up.loc[DATES[2], "AAA"])
+        assert int(dn.to_numpy().sum()) == 1
+        assert bool(dn.loc[DATES[4], "BBB"])
+
+    def test_momentum_alt_entry_requires_ratio_ge100(self):
+        momo = _num_frame(101.0)
+        momo_p = _num_frame(99.0)   # everyone crosses up everywhere
+        ratio = _num_frame(99.0)    # nobody >= 100
+        ratio.loc[DATES[1], "AAA"] = 101.0
+        frames = make_frames(momo=momo, momo_prev=momo_p, ratio=ratio)
+        masks = rs.build_event_masks(frames)["momentum_cross"]
+
+        alt = masks["momentum ↑100 while ratio≥100 (alt entry)"]
+        assert int(alt.to_numpy().sum()) == 1
+        assert bool(alt.loc[DATES[1], "AAA"])
+
+
+class TestHeadingFlips:
+    def test_flip_only_on_change_with_valid_prev(self):
+        heading = _frame("NE")
+        heading["AAA"] = ["NE", "NE", "SW", "SW", "NE", "NE"]
+        frames = make_frames(heading=heading)
+        masks = rs.build_event_masks(frames)["heading_flip"]
+
+        to_ne = masks["heading → NE (↗)"]
+        to_sw = masks["heading → SW (↙)"]
+        # AAA flips SW at week3 and NE at week5; BBB never flips
+        # (week1 has no prev, so the first NE is an appearance).
+        assert int(to_ne["AAA"].sum()) == 1
+        assert bool(to_ne.loc[DATES[4], "AAA"])
+        assert int(to_ne["BBB"].sum()) == 0
+        assert int(to_sw["AAA"].sum()) == 1
+        assert bool(to_sw.loc[DATES[2], "AAA"])
+
+
+class TestStates:
+    def test_residence_counts_quadrant_weeks(self):
+        quad = _frame("LEADING")
+        quad["BBB"] = ["LAGGING"] * 3 + ["LEADING"] * 3
+        frames = make_frames(quadrant=quad)
+        res = rs.build_event_masks(frames)["residence"]
+        assert int(res["LEADING"].to_numpy().sum()) == 9
+        assert int(res["LAGGING"].to_numpy().sum()) == 3
+        assert int(res["IMPROVING"].to_numpy().sum()) == 0
+
+    def test_vel_dir_gated_on_finite_velocity(self):
+        vel_dir = _frame("DECELERATING")
+        velocity = _num_frame(np.nan)  # NaN vel must not count
+        frames = make_frames(vel_dir=vel_dir, velocity=velocity)
+        masks = rs.build_event_masks(frames)["vel_dir"]
+        assert int(masks["DECELERATING"].to_numpy().sum()) == 0
+
+    def test_lead_w_buckets(self):
+        quad = _frame("LEADING")
+        lead_w = _num_frame(1.0)
+        lead_w["BBB"] = [1, 2, 3, 5, 8, 12]
+        frames = make_frames(quadrant=quad, lead_w=lead_w)
+        masks = rs.build_event_masks(frames)["lead_buckets"]
+        assert int(masks["LEADING, lead_w 1–2"]["BBB"].sum()) == 2
+        assert int(masks["LEADING, lead_w 3–6"]["BBB"].sum()) == 2
+        assert int(masks["LEADING, lead_w 7+"]["BBB"].sum()) == 2
+
+
+# ------------------------------------------------------------------
+# Forward returns / horizon masking
+# ------------------------------------------------------------------
+
+
+class TestForwardReturns:
+    def _pivot(self):
+        return make_pivot({
+            "SPY": [100, 101, 102, 103, 104, 105],
+            "AAA": [100, 102, 104, 106, 108, 110],
+            "BBB": [100, 100, 100, 100, 100, 100],
+        })
+
+    def test_shift_math(self):
+        fwd = rs.forward_return_frames(self._pivot(), "SPY")
+        ret, exc = fwd[1]
+        # AAA 1w: 102/100 - 1 = 2%; SPY 1%; excess = 1%.
+        assert ret.loc[DATES[0], "AAA"] == pytest.approx(0.02)
+        assert exc.loc[DATES[0], "AAA"] == pytest.approx(0.01)
+        # BBB flat vs SPY +1% → excess -1%.
+        assert exc.loc[DATES[0], "BBB"] == pytest.approx(-0.01)
+
+    def test_horizon_masking_at_series_end(self):
+        fwd = rs.forward_return_frames(self._pivot(), "SPY")
+        ret1, _ = fwd[1]
+        ret4, _ = fwd[4]
+        ret13, _ = fwd[13]
+        assert ret1.iloc[-1].isna().all()
+        assert ret1.iloc[-2].notna().all()
+        assert ret4.iloc[-4:].isna().all().all()
+        assert ret4.iloc[-5].notna().all()
+        assert ret13.isna().all().all()  # h=13 > whole tiny series
+
+    def test_excess_uses_same_h_for_benchmark(self):
+        fwd = rs.forward_return_frames(self._pivot(), "SPY")
+        ret4, exc4 = fwd[4]
+        # AAA 4w: 108/100-1 = 8%; SPY 4w: 104/100-1 = 4% → exc 4%.
+        assert ret4.loc[DATES[0], "AAA"] == pytest.approx(0.08)
+        assert exc4.loc[DATES[0], "AAA"] == pytest.approx(0.04)
+
+
+# ------------------------------------------------------------------
+# summarize / baseline
+# ------------------------------------------------------------------
+
+
+class TestSummarize:
+    def test_stats_math(self):
+        mask = pd.DataFrame(True, index=DATES[:3], columns=TICKERS)
+        nan3 = [np.nan] * 3
+        ret = pd.DataFrame(
+            {"AAA": [0.02, -0.01, 0.03] + nan3,
+             "BBB": [0.00, 0.01, -0.02] + nan3},
+            index=DATES)
+        exc = ret.copy()
+        s = rs.summarize(mask, ret, exc)
+        vals = np.array([0.02, 0.00, -0.01, 0.01, 0.03, -0.02])
+        assert s["n"] == 6
+        assert s["exc_mean"] == pytest.approx(vals.mean())
+        assert s["exc_med"] == pytest.approx(np.median(vals))
+        assert s["hit"] == pytest.approx((vals > 0).mean())
+        assert s["t"] == pytest.approx(
+            vals.mean() / (vals.std(ddof=1) / math.sqrt(6)))
+
+    def test_nan_events_are_skipped(self):
+        # Events in the last row have NaN forward returns → dropped.
+        mask = pd.DataFrame(True, index=DATES, columns=TICKERS)
+        pivot = make_pivot({"SPY": [100]*6, "AAA": [100]*6,
+                            "BBB": [100]*6})
+        _, exc = rs.forward_return_frames(pivot, "SPY")[1]
+        ret = exc  # flat world: ret == exc == 0 where defined
+        s = rs.summarize(mask, ret, exc)
+        assert s["n"] == 10  # 12 cells minus 2 in the last week
+
+    def test_empty_mask(self):
+        mask = pd.DataFrame(False, index=DATES, columns=TICKERS)
+        ret = pd.DataFrame(0.01, index=DATES, columns=TICKERS)
+        s = rs.summarize(mask, ret, ret)
+        assert s["n"] == 0
+        assert np.isnan(s["t"])
+
+
+class TestRunStudy:
+    def test_structure_and_baseline(self):
+        frames = make_frames()
+        spy = np.arange(100, 106, dtype=float)
+        pivot = make_pivot({"SPY": spy, "AAA": spy, "BBB": 2.0 * spy})
+        fwd = rs.forward_return_frames(pivot, "SPY", horizons=(1,))
+        study = rs.run_study(frames, fwd)
+        assert set(study["families"]) == {
+            "transitions", "ratio_cross", "momentum_cross",
+            "heading_flip", "residence", "vel_dir", "lead_buckets"}
+        b = study["baseline"][1]
+        # 12 ticker-weeks, last week masked out → 10.
+        assert b["n"] == 10
+        # Both tickers move 1:1 with SPY → every excess exactly 0.
+        assert b["exc_mean"] == pytest.approx(0.0, abs=1e-12)
+        res = study["families"]["residence"]["LEADING"][1]
+        assert res["n"] == 10
+        assert res["hit"] == pytest.approx(0.0)  # 0 excess is not >0

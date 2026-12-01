@@ -5852,7 +5852,7 @@
     "title": "RRA signal-efficacy study: event + state backtests of every RRG metric (quadrant transitions incl. IMPROVING->LEADING, RS-ratio and RS-momentum 100-crosses, heading flips, quadrant residence, velocity/acceleration) over the full weekly_close history (~2013-2026), reporting forward PnL vs SPY per signal",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-PORT-T6"
     ],
