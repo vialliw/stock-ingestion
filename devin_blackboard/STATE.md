@@ -4539,3 +4539,37 @@ Forward-looking notes (known, non-blocking):
   the SKILL.md list-of-stanzas contract.
 - T2 calibration is fragile out-of-sample (documented, not hidden) —
   revisit after more weekly observations accrue.
+
+## RRG-PORT-T6 done (2026-12-01, executor) — long-window re-calibration; cal-2.0 REJECTED
+
+- **Engine (`scripts/rrg_portfolio.py`):** `run_backtest` now falls back
+  to SPY park on bearish weeks where SGOV has no quote (pre its
+  2020-06-05 first price), flagged `park_fallback:SGOV->SPY`; previously
+  the residual silently flat-lined at 0 via carry_flat.
+  `compute_metric_frames` gains optional `min_valid` — a week is kept
+  iff >=N universe tickers have valid metrics (strict all-tickers mask
+  remains the default for `--check-metrics`/`--rebuild`; verbatim
+  `compute_rrg` untouched).
+- **Calibrator (`scripts/rrg_portfolio_calibrate.py`):** `--eval-start`
+  (default 2026-01-02), `--val-end` (report Fridays after it = publish
+  holdout), `--version`, `--md-only`. Calibrator uses
+  `min_valid=ceil(0.5*99)=50`; without it the window would start ~2021.
+- **Grid run:** eval 2015-01-02 -> 2026-12-04 (623 wks, ~20 min on 8
+  workers, 768+50 combos). Split: train 470w (<=2023-12-31), validate
+  123w (2024-01->2026-05-08), publish holdout = 29 report Fridays
+  (2026-05-15->2026-11-27) — never enters train or validate.
+- **Chosen (parsimony, eff=0):** `momL=0 momS=0 hd=report d=1.0 w=(1,0)
+  dlt=0 N=2 M=1 sma=30 br=0` — train Sharpe 0.52/+55.4%, validate
+  0.94/+33.2%, full 0.48/+67.0% vs SPY full 0.82/+333.0%.
+- **Holdout gate NOT MET:** chosen -1.95 Sharpe / -12.5% cum vs cal-1.0
+  baseline -1.77 / -8.7% (baseline re-scored in-run reproduces the
+  committed publish backtest -8.69%/-1.77 exactly). dcum=-3.9pp,
+  dSharpe=-0.19 vs gate (+2pp, >=0) -> `--md-only` write; rules.yaml
+  stays **cal-1.0**, rejection rationale in
+  docs/rra/portfolio_calibration.md; prior cal-1.0 report preserved
+  verbatim under appendix. Commit 9cb3f79.
+- **Verified:** all 3 ACs via poll_tasks --verify; focused suite 46/46
+  (3 new tests); full suite 2252/2252; check_loops exit 0; --rebuild
+  reproduces publish stats identically (park change publish-neutral).
+- Late-IPO NaN-skip verified on real data: 82/99 tickers valid at
+  2015-01-02; all 17 post-2014 names absent from the feature frame.
