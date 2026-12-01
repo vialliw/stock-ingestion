@@ -5846,5 +5846,44 @@
         "command": "python -m pytest tests/test_rrg_portfolio.py tests/test_rrg_portfolio_html.py tests/test_rrg_portfolio_calibrate.py -x -q"
       }
     ]
+  },
+  {
+    "id": "RRG-EDGE-T1",
+    "title": "RRA signal-efficacy study: event + state backtests of every RRG metric (quadrant transitions incl. IMPROVING->LEADING, RS-ratio and RS-momentum 100-crosses, heading flips, quadrant residence, velocity/acceleration) over the full weekly_close history (~2013-2026), reporting forward PnL vs SPY per signal",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "RRG-PORT-T6"
+    ],
+    "input_files": [
+      "scripts/rrg_portfolio.py",
+      "scripts/rrg_dashboard.py",
+      "docs/rra/portfolio_calibration.md",
+      "docs/enhancements/rrg_portfolio_design.md"
+    ],
+    "output_files": [
+      "scripts/rra_signal_study.py",
+      "tests/test_rra_signal_study.py",
+      "docs/rra/rra_signal_efficacy.md"
+    ],
+    "note": "User request: before trusting RRA for portfolio construction, verify whether ANY RRA metric has real predictive edge. Both portfolio variants lost to SPY; this study isolates signal-level efficacy over the long period. Universe = RRG_PRESETS['ETFs'] (99 tickers), weekly_close 2010-2026; metrics via rp.compute_metric_frames(min_valid=0.5) — identical definitions to the dashboard/engine (period=14 vs SPY).",
+    "acceptance_criteria": [
+      {
+        "id": "RRG-EDGE-T1-AC1",
+        "check": "scripts/rra_signal_study.py runs end-to-end and emits docs/rra/rra_signal_efficacy.md containing a results table where each signal shows n events, mean/median forward absolute AND excess-vs-SPY return at horizons 1w/4w/13w, hit rate, and the unconditional baseline for the same universe-weeks",
+        "command": "python scripts/rra_signal_study.py"
+      },
+      {
+        "id": "RRG-EDGE-T1-AC2",
+        "check": "Signals covered: all directed quadrant transitions with n>=20 events; RS-Ratio cross up/down through 100; RS-Momentum cross up/down through 100; heading flips to NE (↗) and SW (↙); quadrant-residence conditional weekly returns (LEADING vs LAGGING at minimum); ACCELERATING vs DECELERATING states",
+        "command": "python -c \"r=open('docs/rra/rra_signal_efficacy.md',encoding='utf-8').read(); need=['IMPROVING','LEADING','WEAKENING','LAGGING','momentum','heading','baseline','excess']; missing=[x for x in need if x.lower() not in r.lower()]; assert not missing, missing; print('sections ok')\""
+      },
+      {
+        "id": "RRG-EDGE-T1-AC3",
+        "check": "Report states a verdict per signal family (edge / no edge / inconclusive) with the key numbers, plus honest caveats (event clustering, multiple-testing, survivorship of newer tickers); unit tests pass",
+        "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
+      }
+    ]
   }
 ]
