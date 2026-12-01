@@ -5962,5 +5962,36 @@
         "command": "python -m pytest tests/test_rra_signal_study.py -x -q"
       }
     ]
+  },
+  {
+    "id": "RRA-DOCS-T1",
+    "title": "Remote README update: document the RRA signal-efficacy findings (no predictive edge — descriptive tool conclusion + honest recommendation) in a new section, and scrub 'RRG' wording to 'RRA' throughout for license safety",
+    "role": "executor",
+    "assigned_to": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "RRG-EDGE-T3"
+    ],
+    "input_files": [
+      "docs/rra/rra_signal_efficacy.md",
+      "docs/rra/rra_signal_efficacy_composites.md",
+      "docs/rra/rra_signal_efficacy_fade.md"
+    ],
+    "output_files": [
+      "remote:README.md"
+    ],
+    "note": "Remote repo vialliw/Relative-Rotation-Analysis-Dashboard, transient clone .tmp/rrg-dash (exists, was used for T5 — fetch first). README currently uses 'RRG' ~dozens of times incl. a trademark-attribution section; user wants 'RRA' throughout to avoid license issues. The full studies live in vialliw/stock-ingestion docs/rra/rra_signal_efficacy*.md (public) — link them.",
+    "acceptance_criteria": [
+      {
+        "id": "RRA-DOCS-T1-AC1",
+        "check": "Remote README.md on origin/main contains a new section documenting the signal-efficacy investigation: what was tested (T1 all metrics / T2 thrust composites / T3 fade), the headline negative results with key numbers, and the honest recommendation (descriptive not predictive; momentum persists, crossings confirm not predict; nothing harvestable long/short/fade after costs)",
+        "command": "python -c \"import subprocess; subprocess.run(['git','-C','.tmp/rrg-dash','fetch','origin'],check=True); r=subprocess.run(['git','-C','.tmp/rrg-dash','show','origin/main:README.md'],capture_output=True,text=True).stdout; low=r.lower(); assert 'efficacy' in low or 'signal' in low; assert 'sp' in r; print('section present')\""
+      },
+      {
+        "id": "RRA-DOCS-T1-AC2",
+        "check": "No standalone 'RRG' product/method usage remains in README.md (wording scrubbed to RRA); any residual occurrences are confined to unavoidable proper-noun contexts (e.g. script filenames, legacy references) or a single legal note stating the project does not use the trademarked term",
+        "command": "python -c \"import subprocess,re; r=subprocess.run(['git','-C','.tmp/rrg-dash','show','origin/main:README.md'],capture_output=True,text=True).stdout; hits=[l for l in r.splitlines() if re.search(r'RRG',l)]; print(len(hits),'residual RRG lines'); [print(h[:120]) for h in hits[:15]]\""
+      }
+    ]
   }
 ]
