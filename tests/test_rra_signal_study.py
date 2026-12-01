@@ -344,3 +344,124 @@ class TestRunStudy:
         assert "cluster" in res
         assert res["cluster"]["lag"] == 1
         assert res["cluster"]["n_weeks"] > 0
+
+
+# ------------------------------------------------------------------
+# RRG-EDGE-T2 composite masks
+# ------------------------------------------------------------------
+
+
+def make_composite_frames() -> dict:
+    """Synthetic LAGGING→IMPROVING events with controlled velocities.
+
+    Event-week velocities at LAGGING→IMPROVING events are exactly
+    [1, 2, 3, 4]: AAA at weeks 2/4/6 has 1/2/3 and heading NE, while BBB
+    at week 2 has 4 but heading SW.  Non-event cells are deliberately 99
+    so the tests prove that only event-week velocities enter the pooled
+    quantile distribution.
+    """
+    quad = _frame("IMPROVING")
+    quad["AAA"] = ["LAGGING", "IMPROVING", "LAGGING", "IMPROVING",
+                   "LAGGING", "IMPROVING"]
+    quad["BBB"] = ["LAGGING", "IMPROVING", "IMPROVING", "IMPROVING",
+                   "IMPROVING", "IMPROVING"]
+    velocity = _num_frame(99.0)
+    velocity.loc[DATES[1], "AAA"] = 1.0
+    velocity.loc[DATES[3], "AAA"] = 2.0
+    velocity.loc[DATES[5], "AAA"] = 3.0
+    velocity.loc[DATES[1], "BBB"] = 4.0
+    heading = _frame("NE")
+    heading.loc[DATES[1], "BBB"] = "SW"
+    return make_frames(quadrant=quad, quadrant_prev=quad.shift(1),
+                       velocity=velocity, heading=heading)
+
+
+class TestCompositeMasks:
+    def test_pooled_velocity_quantiles_use_only_transition_events(self):
+        fams, meta = rs.build_composite_event_masks(make_composite_frames())
+        qs = meta["LAGGING→IMPROVING"]["pooled_quantiles"]
+        assert meta["LAGGING→IMPROVING"]["transition_events"] == 4
+        assert meta["LAGGING→IMPROVING"]["velocity_events"] == 4
+        # Exact linear-interpolated quantiles of [1, 2, 3, 4]; the 99s
+        # in non-event weeks must not contaminate the distribution.
+        assert qs[0.5] == pytest.approx(2.5)
+        assert qs[0.75] == pytest.approx(3.25)
+        assert qs[0.9] == pytest.approx(3.7)
+        assert qs[1.0 / 3.0] == pytest.approx(2.0)
+        assert qs[2.0 / 3.0] == pytest.approx(3.0)
+        assert "LAGGING→IMPROVING headline composites" in fams
+
+    def test_ne_heading_conjunction_excludes_sw_high_velocity_event(self):
+        fams, _ = rs.build_composite_event_masks(make_composite_frames())
+        head = fams["LAGGING→IMPROVING headline composites"]
+        top50 = head[
+            "LAGGING→IMPROVING × NE × velocity top-50% pooled"]
+        # Pooled top-50% raw velocities are 3 and 4, but the velocity=4
+        # event is SW; only AAA's velocity=3 NE event survives.
+        assert int(top50.to_numpy().sum()) == 1
+        assert bool(top50.loc[DATES[5], "AAA"])
+        assert not bool(top50.loc[DATES[1], "BBB"])
+        top10 = head[
+            "LAGGING→IMPROVING × NE × velocity top-10% pooled"]
+        assert int(top10.to_numpy().sum()) == 0
+
+    def test_negative_control_and_attribution_masks(self):
+        fams, _ = rs.build_composite_event_masks(make_composite_frames())
+        decomp = fams["LAGGING→IMPROVING velocity decomposition"]
+        neg = decomp[
+            "LAGGING→IMPROVING × NE × velocity bottom-50% pooled "
+            "(negative control)"]
+        # Below the pooled median 2.5, NE-only: AAA velocities 1 and 2.
+        assert int(neg.to_numpy().sum()) == 2
+        assert bool(neg.loc[DATES[1], "AAA"])
+        assert bool(neg.loc[DATES[3], "AAA"])
+        ne_only = decomp["LAGGING→IMPROVING × NE (no velocity filter)"]
+        vel_only = decomp[
+            "LAGGING→IMPROVING × velocity top-50% pooled "
+            "(no heading filter)"]
+        assert int(ne_only.to_numpy().sum()) == 3
+        assert int(vel_only.to_numpy().sum()) == 2  # includes the SW v=4 event
+
+    def test_velocity_tercile_split_all_headings(self):
+        fams, _ = rs.build_composite_event_masks(make_composite_frames())
+        decomp = fams["LAGGING→IMPROVING velocity decomposition"]
+        low = decomp[
+            "LAGGING→IMPROVING velocity tercile low (all headings)"]
+        mid = decomp[
+            "LAGGING→IMPROVING velocity tercile mid (all headings)"]
+        high = decomp[
+            "LAGGING→IMPROVING velocity tercile high (all headings)"]
+        # q33/q67 of [1,2,3,4] are exactly 2/3 with linear interpolation:
+        # low <2 => {1}; 2<=mid<3 => {2}; high >=3 => {3,4}.
+        assert int(low.to_numpy().sum()) == 1
+        assert int(mid.to_numpy().sum()) == 1
+        assert int(high.to_numpy().sum()) == 2
+
+    def test_composite_study_structure_uses_all_three_families(self):
+        frames = make_composite_frames()
+        spy = np.arange(100, 106, dtype=float)
+        pivot = make_pivot({"SPY": spy, "AAA": spy, "BBB": 2.0 * spy})
+        fwd = rs.forward_return_frames(pivot, "SPY", horizons=(1,))
+        study = rs.run_composite_study(frames, fwd)
+        assert set(study["families"]) == {
+            "LAGGING→IMPROVING headline composites",
+            "IMPROVING→LEADING golden-cross controls",
+            "LAGGING→IMPROVING velocity decomposition"}
+        total_masks = sum(len(v) for v in study["families"].values())
+        assert total_masks == 15
+        assert "pooled_quantiles" in study["meta"]["LAGGING→IMPROVING"]
+
+    def test_decision_row_does_not_hide_significant_negative_control(self):
+        def stat(nw, mean):
+            return {"n": 150, "exc_mean": mean, "exc_std": 0.01,
+                    "cluster": {"mean": mean, "naive_t": nw,
+                                "nw_t": nw, "lag": 1, "n_weeks": 100}}
+        hs = {1: stat(0.5, 0.001), 4: stat(-1.0, -0.001),
+              13: stat(-3.4, -0.004)}
+        baseline = {h: {"n": 1000, "exc_mean": 0.0, "exc_std": 0.01}
+                    for h in hs}
+        row = rs._decision_row(hs, baseline)
+        assert row["h"] == 13
+        words = rs._edge_word(row["s"], baseline[13],
+                              rs.COMPOSITE_EDGE_T_BAR)
+        assert "SHORT edge" in words

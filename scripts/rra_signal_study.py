@@ -91,6 +91,15 @@ QUADRANTS = ("LEADING", "WEAKENING", "LAGGING", "IMPROVING")
 CYCLE_FOUR = ("IMPROVING→LEADING", "LEADING→WEAKENING",
               "WEAKENING→LAGGING", "LAGGING→IMPROVING")
 OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / "rra_signal_efficacy.md"
+COMPOSITE_OUT_PATH = Path(_REPO_ROOT) / "docs" / "rra" / \
+    "rra_signal_efficacy_composites.md"
+# RRG-EDGE-T2 is a small pre-registered family: 15 composite
+# constructs x 3 horizons = 45 inferable table rows.  Use the strict
+# end of the requested ~3.0-3.3 range; 3.3 is approximately the
+# two-sided Bonferroni bar for 45 correlated-but-treated-as-separate
+# horizon cells and is deliberately conservative.
+COMPOSITE_EDGE_T_BAR = 3.3
+LOW_POWER_N = 100
 
 
 # ------------------------------------------------------------------
@@ -199,6 +208,142 @@ def build_event_masks(frames: dict) -> Dict[str, Dict[str, pd.DataFrame]]:
     }
 
     return families
+
+
+# ------------------------------------------------------------------
+# RRG-EDGE-T2 composite masks — early rotation with thrust
+# ------------------------------------------------------------------
+
+
+def _transition_mask(frames: dict, prev: str, cur: str) -> pd.DataFrame:
+    """Directed quadrant transition ``prev -> cur`` at the metric week."""
+    return (frames["quadrant_prev"] == prev) & (frames["quadrant"] == cur)
+
+
+def _finite_masked_values(values: pd.DataFrame,
+                          mask: pd.DataFrame) -> np.ndarray:
+    """Flatten finite ``values`` cells selected by a boolean mask."""
+    sel = mask.fillna(False).astype(bool) & values.notna()
+    arr = np.asarray(values.where(sel).to_numpy(), dtype=float).ravel()
+    return arr[np.isfinite(arr)]
+
+
+def _pooled_velocity_quantiles(velocity: pd.DataFrame,
+                               transition: pd.DataFrame,
+                               probs=(0.5, 0.75, 0.9,
+                                      1.0 / 3.0, 2.0 / 3.0)) -> dict:
+    """Full-sample pooled quantiles of velocity at transition events.
+
+    This is the primary RRG-EDGE-T2 definition requested by the task:
+    velocity is measured in the event week, and the quantile breakpoints
+    are computed over the pooled distribution of velocities at *all*
+    events of that same transition type across tickers and weeks.
+    """
+    vals = _finite_masked_values(velocity, transition)
+    if vals.size == 0:
+        return {p: np.nan for p in probs}
+    return {p: float(np.quantile(vals, p)) for p in probs}
+
+
+def _cross_sectional_velocity_rank(frames: dict) -> pd.DataFrame:
+    """Within-week percentile rank of velocity across the valid universe.
+
+    This is the cheap cross-sectional alternative to the pooled
+    full-event distribution: at each week, rank every metric-valid
+    ticker by that week's velocity.  High ranks mean high thrust relative
+    to the contemporaneous universe rather than relative to all historical
+    transition events.  Average ties are pandas' default.
+    """
+    velocity = frames["velocity"]
+    valid = frames["ratio"].notna() & frames["momo"].notna() \
+        & velocity.notna()
+    return velocity.where(valid).rank(axis=1, pct=True)
+
+
+def build_composite_event_masks(frames: dict) -> tuple:
+    """Build the pre-registered RRG-EDGE-T2 composite family.
+
+    Returns ``(families, meta)`` where ``families`` has the same nested
+    shape as :func:`build_event_masks` and ``meta`` records the exact
+    quantile breakpoints/event counts used.  Quantile breakpoints are
+    transition-specific: LAGGING→IMPROVING rows use the pooled velocity
+    distribution at all LAGGING→IMPROVING events, while the golden-cross
+    control uses the same construction over IMPROVING→LEADING events.
+    That preserves the meaning of top-50/25/10% within each transition
+    family and is stated explicitly in the report.
+    """
+    velocity = frames["velocity"]
+    finite_vel = velocity.notna()
+    ne = frames["heading"] == "NE"
+    l2i = _transition_mask(frames, "LAGGING", "IMPROVING")
+    i2l = _transition_mask(frames, "IMPROVING", "LEADING")
+    xs_rank = _cross_sectional_velocity_rank(frames)
+
+    def pooled_parts(label: str, base: pd.DataFrame) -> tuple:
+        qs = _pooled_velocity_quantiles(velocity, base)
+        q50, q75, q90 = qs[0.5], qs[0.75], qs[0.9]
+        parts = {
+            f"{label} × NE × velocity top-50% pooled":
+                base & ne & finite_vel & (velocity >= q50),
+            f"{label} × NE × velocity top-25% pooled":
+                base & ne & finite_vel & (velocity >= q75),
+            f"{label} × NE × velocity top-10% pooled":
+                base & ne & finite_vel & (velocity >= q90),
+        }
+        return parts, qs
+
+    li_pooled, li_qs = pooled_parts("LAGGING→IMPROVING", l2i)
+    il_pooled, il_qs = pooled_parts("IMPROVING→LEADING", i2l)
+
+    li_q50, li_q33, li_q67 = li_qs[0.5], li_qs[1.0 / 3.0], \
+        li_qs[2.0 / 3.0]
+    li_xs = {
+        "LAGGING→IMPROVING × NE × velocity top-50% cross-sectional":
+            l2i & ne & finite_vel & (xs_rank >= 0.50),
+        "LAGGING→IMPROVING × NE × velocity top-25% cross-sectional":
+            l2i & ne & finite_vel & (xs_rank >= 0.75),
+        "LAGGING→IMPROVING × NE × velocity top-10% cross-sectional":
+            l2i & ne & finite_vel & (xs_rank >= 0.90),
+    }
+    decomposition = {
+        "LAGGING→IMPROVING velocity tercile low (all headings)":
+            l2i & finite_vel & (velocity < li_q33),
+        "LAGGING→IMPROVING velocity tercile mid (all headings)":
+            l2i & finite_vel & (velocity >= li_q33)
+            & (velocity < li_q67),
+        "LAGGING→IMPROVING velocity tercile high (all headings)":
+            l2i & finite_vel & (velocity >= li_q67),
+        "LAGGING→IMPROVING × NE × velocity bottom-50% pooled "
+        "(negative control)":
+            l2i & ne & finite_vel & (velocity < li_q50),
+        "LAGGING→IMPROVING × NE (no velocity filter)":
+            l2i & ne,
+        "LAGGING→IMPROVING × velocity top-50% pooled "
+        "(no heading filter)":
+            l2i & finite_vel & (velocity >= li_q50),
+    }
+
+    families = {
+        "LAGGING→IMPROVING headline composites": {**li_pooled, **li_xs},
+        "IMPROVING→LEADING golden-cross controls": il_pooled,
+        "LAGGING→IMPROVING velocity decomposition": decomposition,
+    }
+    meta = {
+        "LAGGING→IMPROVING": {
+            "transition_events": int(l2i.to_numpy().sum()),
+            "velocity_events": int(_finite_masked_values(velocity, l2i).size),
+            "pooled_quantiles": li_qs,
+        },
+        "IMPROVING→LEADING": {
+            "transition_events": int(i2l.to_numpy().sum()),
+            "velocity_events": int(_finite_masked_values(velocity, i2l).size),
+            "pooled_quantiles": il_qs,
+        },
+        "cross_sectional_definition":
+            "per-week percentile rank of velocity across all metric-valid "
+            "universe tickers; top-x% means rank >= 1-x",
+    }
+    return families, meta
 
 
 def baseline_mask(frames: dict) -> pd.DataFrame:
@@ -336,6 +481,34 @@ def run_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
             "baseline_mask": base}
 
 
+def run_composite_study(frames: dict, fwd: Dict[int, tuple]) -> dict:
+    """Run the small pre-registered RRG-EDGE-T2 composite family.
+
+    Uses exactly the same forward-return, baseline, weekly cross-sectional
+    differential, and Newey-West machinery as :func:`run_study`; only the
+    signal catalogue differs.
+    """
+    masks, meta = build_composite_event_masks(frames)
+    base = baseline_mask(frames)
+    baseline = {h: summarize(base, ret, exc)
+                for h, (ret, exc) in fwd.items()}
+    families = {}
+    # justified: 15 pre-registered composite masks x 3 horizons; every
+    # cell calculation is a vectorized masked reduction. The loops only
+    # enumerate the fixed signal catalogue/horizon parameters.
+    for fam, sigs in masks.items():
+        families[fam] = {}
+        for sig, m in sigs.items():
+            hs = {}
+            for h, (ret, exc) in fwd.items():
+                stats = summarize(m, ret, exc)
+                stats["cluster"] = cluster_stats(m, base, exc, h)
+                hs[h] = stats
+            families[fam][sig] = hs
+    return {"baseline": baseline, "families": families, "masks": masks,
+            "baseline_mask": base, "meta": meta}
+
+
 # ------------------------------------------------------------------
 # Report rendering
 # ------------------------------------------------------------------
@@ -434,10 +607,10 @@ def _stats_table(sig_stats: Dict[str, Dict[int, dict]], baseline: dict,
     return lines
 
 
-def _edge_word(s: dict, b: dict) -> str:
+def _edge_word(s: dict, b: dict, bar: float = EDGE_T_BAR) -> str:
     """Verdict phrase using Newey-West inference and the multiple-
     testing bar.  The word ``edge`` is deliberately reserved for
-    differentials whose NW statistic clears ``EDGE_T_BAR`` in the same
+    differentials whose NW statistic clears ``bar`` in the same
     direction as the weekly mean differential."""
     if s["n"] < MIN_N_REPORT or np.isnan(s["exc_mean"]):
         return "inconclusive (thin n)"
@@ -448,9 +621,9 @@ def _edge_word(s: dict, b: dict) -> str:
     if np.isnan(d) or np.isnan(nw):
         return "inconclusive (insufficient independent weekly observations)"
     stat = f"wkΔ={_pct(d)}, NW({int(lag)}) t={_num(nw)}"
-    if d > 0 and nw >= EDGE_T_BAR:
+    if d > 0 and nw >= bar:
         return f"LONG edge vs baseline — significant after NW + multiple-testing bar ({stat})"
-    if d < 0 and nw <= -EDGE_T_BAR:
+    if d < 0 and nw <= -bar:
         return f"SHORT edge vs baseline — significant after NW + multiple-testing bar ({stat})"
     if d > 0 and nw >= CONVENTIONAL_T_BAR:
         return ("inconclusive-but-positive — survives NW at conventional "
@@ -578,7 +751,8 @@ def _period_text(h: int) -> str:
     return "1 week" if h == 1 else f"{h} weeks"
 
 
-def _pnl_answer_line(label: str, s: dict, b: dict, h: int) -> str:
+def _pnl_answer_line(label: str, s: dict, b: dict, h: int,
+                     bar: float = EDGE_T_BAR) -> str:
     """Answer in the user's explicit PnL-vs-SPY format, then add the
     baseline-adjusted read.  SPY's same-event mean is backed out as
     mean absolute return minus mean excess return (identical event set)."""
@@ -594,7 +768,7 @@ def _pnl_answer_line(label: str, s: dict, b: dict, h: int) -> str:
         f"differential {_pct(d_evt)}, weekly-cluster differential "
         f"{_pct(cl['mean'])} (naive wk t={_num(cl['naive_t'])}, "
         f"NW({int(lag)}) t={_num(cl['nw_t'])}) → "
-        f"{_edge_word(s, b)}.")
+        f"{_edge_word(s, b, bar)}.")
 
 
 def _scan_all_rows(fams: dict, baseline: dict, horizons=HORIZONS,
@@ -655,6 +829,413 @@ def _overall_scan_text(rows: list) -> list:
         + ". " + bottom,
         "",
     ]
+
+
+# ------------------------------------------------------------------
+# RRG-EDGE-T2 composite report rendering
+# ------------------------------------------------------------------
+
+
+def _composite_stats_table(sig_stats: Dict[str, Dict[int, dict]],
+                           baseline: dict, horizons=HORIZONS) -> list:
+    """Markdown rows for composite signals, with explicit low-power flags."""
+    lines = [
+        "| signal | h | n | power | mean ret | med ret | mean exc | med exc "
+        "| hit% | raw t | Δexc | evt Δt | wkΔ | wk naive t | NW t | dir |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for sig, hs in sig_stats.items():
+        for h in horizons:  # constant tuple — fixed report horizons.
+            s = hs[h]
+            d, dt = _diff(s, baseline[h])
+            cl = _cluster(s)
+            power = "LOW-POWER" if s["n"] < LOW_POWER_N else "ok"
+            lines.append(
+                f"| {sig} | {h}w | {s['n']} | {power} "
+                f"| {_pct(s['ret_mean'])} | {_pct(s['ret_med'])} "
+                f"| {_pct(s['exc_mean'])} | {_pct(s['exc_med'])} "
+                f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} "
+                f"| {_pct(d)} | {_num(dt)} | {_pct(cl['mean'])} "
+                f"| {_num(cl['naive_t'])} | {_num(cl['nw_t'])} "
+                f"| {_dir_label(s, d)} |")
+    return lines
+
+
+def _decision_row(hs: Dict[int, dict], baseline: dict) -> dict:
+    """Choose the decision horizon without hiding significant negatives.
+
+    Positive confirmed rows are most relevant to the long hypothesis and
+    therefore win first.  If none exist, a statistically significant negative
+    row must still be surfaced (especially for the golden-cross control);
+    otherwise use the strongest absolute NW reading.  Horizon detail for all
+    three horizons is always printed next to the verdict, so this is a
+    presentation choice rather than evidence suppression.
+    """
+    rows = [r for r in _horizon_rows(hs, baseline)
+            if not np.isnan(r["cluster"].get("nw_t", np.nan))]
+    if not rows:
+        rows = _horizon_rows(hs, baseline)
+    pos_confirmed = [r for r in rows
+                     if r["cluster"].get("mean", 0) > 0
+                     and r["cluster"]["nw_t"] >= COMPOSITE_EDGE_T_BAR]
+    if pos_confirmed:
+        return max(pos_confirmed, key=lambda r: r["cluster"]["nw_t"])
+    neg_confirmed = [r for r in rows
+                     if r["cluster"].get("mean", 0) < 0
+                     and r["cluster"]["nw_t"] <= -COMPOSITE_EDGE_T_BAR]
+    if neg_confirmed:
+        return min(neg_confirmed, key=lambda r: r["cluster"]["nw_t"])
+    pos_conventional = [r for r in rows
+                        if r["cluster"].get("mean", 0) > 0
+                        and r["cluster"]["nw_t"] >= CONVENTIONAL_T_BAR]
+    if pos_conventional:
+        return max(pos_conventional, key=lambda r: r["cluster"]["nw_t"])
+    return max(rows, key=lambda r: abs(r["cluster"].get("nw_t", 0.0))
+               if not np.isnan(r["cluster"].get("nw_t", np.nan)) else -1.0)
+
+
+def _composite_verdict_line(sig: str, hs: Dict[int, dict],
+                            baseline: dict) -> str:
+    """One all-horizon verdict line for a pre-registered composite."""
+    row = _decision_row(hs, baseline)
+    verdict = _edge_word(row["s"], baseline[row["h"]],
+                         COMPOSITE_EDGE_T_BAR)
+    details = []
+    for r in sorted(_horizon_rows(hs, baseline), key=lambda x: x["h"]):
+        cl = r["cluster"]
+        low = " LOW-POWER" if r["s"]["n"] < LOW_POWER_N else ""
+        details.append(
+            f"{r['h']}w: n={r['s']['n']}{low}, wkΔ {_pct(cl['mean'])}, "
+            f"NW({int(cl.get('lag', r['h']))}) t={_num(cl['nw_t'])}")
+    return (f"- **{sig}** — decision scan {row['h']}w; "
+            f"{verdict}. " + "; ".join(details) + ".")
+
+
+def _wk_mean(hs: Dict[int, dict], h: int) -> float:
+    return _cluster(hs[h]).get("mean", np.nan)
+
+
+def _overall_composite_verdict(fams: dict, baseline: dict,
+                               horizons=HORIZONS) -> str:
+    """Data-driven but pre-specified verdict logic for the hypothesis.
+
+    ``edge`` requires BOTH (a) a positive headline thrust row clearing the
+    strict NW+multiple-testing bar and (b) thrust entries beating the
+    bottom-50% drift control in at least two horizons.  Positive rows that
+    are only conventionally significant, or that fail the attribution
+    contrast, are inconclusive-positive rather than edge.
+    """
+    headline = fams["LAGGING→IMPROVING headline composites"]
+    decomp = fams["LAGGING→IMPROVING velocity decomposition"]
+    top_names = [
+        "LAGGING→IMPROVING × NE × velocity top-50% pooled",
+        "LAGGING→IMPROVING × NE × velocity top-25% pooled",
+        "LAGGING→IMPROVING × NE × velocity top-10% pooled",
+    ]
+    bottom_name = ("LAGGING→IMPROVING × NE × velocity bottom-50% pooled "
+                   "(negative control)")
+    rows = []
+    for name in top_names:
+        rows.extend(_horizon_rows(headline[name], baseline))
+    finite_rows = [r for r in rows
+                   if not np.isnan(r["cluster"].get("nw_t", np.nan))]
+    pos_rows = [r for r in finite_rows if r["cluster"].get("mean", 0) > 0]
+    confirmed = [r for r in pos_rows
+                 if r["cluster"]["nw_t"] >= COMPOSITE_EDGE_T_BAR]
+    conventional = [r for r in pos_rows
+                    if r["cluster"]["nw_t"] >= CONVENTIONAL_T_BAR]
+    best_pos = max(pos_rows, key=lambda r: r["cluster"]["nw_t"],
+                   default=None)
+
+    contrast_hits = 0
+    contrast_total = 0
+    mono_hits = 0
+    mono_total = 0
+    low_name = "LAGGING→IMPROVING velocity tercile low (all headings)"
+    mid_name = "LAGGING→IMPROVING velocity tercile mid (all headings)"
+    high_name = "LAGGING→IMPROVING velocity tercile high (all headings)"
+    top50_name = top_names[0]
+    for h in horizons:  # constant tuple — fixed report horizons.
+        a = _wk_mean(headline[top50_name], h)
+        b = _wk_mean(decomp[bottom_name], h)
+        if not np.isnan(a) and not np.isnan(b):
+            contrast_total += 1
+            contrast_hits += int(a > b)
+        lo = _wk_mean(decomp[low_name], h)
+        mid = _wk_mean(decomp[mid_name], h)
+        hi = _wk_mean(decomp[high_name], h)
+        if not any(np.isnan(x) for x in (lo, mid, hi)):
+            mono_total += 1
+            mono_hits += int(hi > mid > lo)
+
+    if best_pos is None:
+        best_txt = "no finite positive headline scan"
+    else:
+        best_txt = (f"best positive headline scan {best_pos['h']}w: "
+                    f"wkΔ {_pct(best_pos['cluster']['mean'])}, "
+                    f"NW t={_num(best_pos['cluster']['nw_t'])}, "
+                    f"n={best_pos['s']['n']}")
+    attr_txt = (f"thrust top-50% beats bottom-50% drift control in "
+                f"{contrast_hits}/{contrast_total} horizons; strict "
+                f"low<mid<high tercile monotonicity in "
+                f"{mono_hits}/{mono_total} horizons")
+
+    if confirmed and contrast_hits >= 2:
+        return ("**EDGE (within this pre-registered study):** the "
+                "early-rotation-with-thrust hypothesis survives the strict "
+                f"bar and passes the thrust-vs-drift attribution contrast — "
+                f"{best_txt}; {attr_txt}. This is still in-sample evidence, "
+                "not yet a production-trading endorsement.")
+    if confirmed:
+        return ("**INCONCLUSIVE-POSITIVE:** at least one headline thrust "
+                "row clears the strict statistical bar, but the thrust-vs-"
+                "drift attribution contrast is too weak to attribute the "
+                f"effect to velocity — {best_txt}; {attr_txt}. Confirmation "
+                "would require the high-velocity rows to beat the bottom-50% "
+                "control consistently out of sample.")
+    if conventional and contrast_hits >= 1:
+        return ("**INCONCLUSIVE-POSITIVE:** the point estimates favor "
+                "thrust entries, but no headline row clears the strict "
+                f"|NW t|≥{COMPOSITE_EDGE_T_BAR:.1f} multiple-testing bar — "
+                f"{best_txt}; {attr_txt}. Confirmation would require more "
+                "independent LAGGING→IMPROVING episodes, preservation of "
+                "the sign/magnitude out of sample, and a clean high-vs-low "
+                "velocity separation after costs.")
+    nonpositive = all(r["cluster"].get("mean", 0) <= 0
+                      for r in finite_rows) if finite_rows else False
+    if nonpositive or (not conventional and contrast_hits <= 1):
+        return ("**DEAD as framed:** the headline NE/high-velocity "
+                "composite shows no conventionally significant positive "
+                "baseline-adjusted performance and fails the thrust-vs-drift "
+                "attribution contrast — the bottom-velocity control is not "
+                f"beaten consistently — {best_txt}; {attr_txt}. The plain "
+                "transition's lack of edge is not rescued by thrust "
+                "conditioning; if anything, high velocity selects the weaker "
+                "late/thrust-heavy part of the rotation in this sample.")
+    if contrast_hits == 0:
+        return ("**DEAD as framed:** the bottom-velocity drift control is "
+                "not beaten anywhere, so velocity conditioning fails the "
+                f"negative-control test — {best_txt}; {attr_txt}.")
+    return ("**INCONCLUSIVE:** the evidence is mixed or too sparse — "
+            f"{best_txt}; {attr_txt}. Nothing here clears the strict "
+            "multiple-testing bar.")
+
+
+def _quantile_text(qs: dict) -> str:
+    return (f"q50={_num(qs.get(0.5), 3)}, q75={_num(qs.get(0.75), 3)}, "
+            f"q90={_num(qs.get(0.9), 3)}, "
+            f"q33={_num(qs.get(1.0 / 3.0), 3)}, "
+            f"q67={_num(qs.get(2.0 / 3.0), 3)}")
+
+
+def render_composites_report(frames: dict, study: dict,
+                             universe: Sequence[str],
+                             horizons=HORIZONS) -> str:
+    """Render the RRG-EDGE-T2 composite-signal efficacy report."""
+    baseline, fams, meta = study["baseline"], study["families"], study["meta"]
+    d = frames["dates"]
+    n_pool = int(baseline_mask(frames).to_numpy().sum())
+    scan_rows = _scan_all_rows(fams, baseline, horizons)
+    headline = fams["LAGGING→IMPROVING headline composites"]
+    controls = fams["IMPROVING→LEADING golden-cross controls"]
+    decomp = fams["LAGGING→IMPROVING velocity decomposition"]
+
+    top25 = "LAGGING→IMPROVING × NE × velocity top-25% pooled"
+    top50 = "LAGGING→IMPROVING × NE × velocity top-50% pooled"
+    top10 = "LAGGING→IMPROVING × NE × velocity top-10% pooled"
+    ctrl25 = "IMPROVING→LEADING × NE × velocity top-25% pooled"
+    ctrl50 = "IMPROVING→LEADING × NE × velocity top-50% pooled"
+    ctrl10 = "IMPROVING→LEADING × NE × velocity top-10% pooled"
+
+    def ctrl13txt(name):
+        s = controls[name][13]
+        cl = _cluster(s)
+        return (f"{name.split('velocity ')[-1].replace(' pooled', '')}: "
+                f"wkΔ {_pct(cl['mean'])}, NW t={_num(cl['nw_t'])}, "
+                f"n={s['n']}")
+
+    golden_control_read = (
+        "**Golden-cross control read:** conditioning on NE+velocity does "
+        "not rescue IMPROVING→LEADING. At 13w the control differentials "
+        "are negative throughout — " + "; ".join(
+            ctrl13txt(x) for x in (ctrl50, ctrl25, ctrl10)) +
+        ". The top-10% control is a negative differential that clears "
+        "the short-side multiple-testing bar, but it is evidence AGAINST "
+        "thrust-conditioned golden-cross buying, not evidence for the "
+        "early-rotation hypothesis.")
+
+    summary_lines = [
+        "## Summary answer — headline composites in PnL-vs-SPY format",
+        "",
+        _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-25%",
+                         headline[top25][4], baseline[4], 4,
+                         COMPOSITE_EDGE_T_BAR),
+        _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-50%",
+                         headline[top50][4], baseline[4], 4,
+                         COMPOSITE_EDGE_T_BAR),
+        _pnl_answer_line("early rotation LAGGING→IMPROVING × NE × velocity top-10%",
+                         headline[top10][4], baseline[4], 4,
+                         COMPOSITE_EDGE_T_BAR),
+        _pnl_answer_line("golden-cross control IMPROVING→LEADING × NE × velocity top-25%",
+                         controls[ctrl25][4], baseline[4], 4,
+                         COMPOSITE_EDGE_T_BAR),
+        "",
+        "## Overall verdict on the early-rotation-with-thrust hypothesis",
+        "",
+        _overall_composite_verdict(fams, baseline, horizons),
+        "",
+        golden_control_read,
+        "",
+    ]
+
+    li_meta = meta["LAGGING→IMPROVING"]
+    il_meta = meta["IMPROVING→LEADING"]
+
+    L = [
+        "# RRA Composite-Signal Efficacy — early rotation with thrust",
+        "",
+        f"Generated by `scripts/rra_signal_study.py --composites` "
+        f"(RRG-EDGE-T2). Universe: {len(universe)} ETFs. Metric index: "
+        f"{d.min().date()} → {d.max().date()} ({len(d)} weekly dates). "
+        f"Pool: {n_pool:,} valid ticker-weeks. Horizons: 1/4/13 weeks.",
+        "",
+    ] + summary_lines + [
+        "## Pre-registered hypothesis family and exact definitions",
+        "",
+        "The user hypothesis is that crossing **LAGGING→IMPROVING with "
+        "↗/NE heading AND high velocity** is an early-rotation buy signal. "
+        "Mechanically, a LAGGING→IMPROVING cross means momentum is improving "
+        "(`dm>0`), but relative strength can still fall (`dr<0`); requiring "
+        "heading NE means both axes improve, and velocity measures thrust.",
+        "",
+        "The family is deliberately small and pre-registered: **15 composite "
+        "constructs** (45 horizon-specific rows before low-power filtering):",
+        "",
+        "1. LAGGING→IMPROVING × NE × velocity top-50%/top-25%/top-10%, "
+        "using pooled quantile breakpoints.",
+        "2. The same three composites for IMPROVING→LEADING as "
+        "golden-cross controls.",
+        "3. Velocity-tercile split of the plain LAGGING→IMPROVING "
+        "transition (all headings).",
+        "4. Negative control: LAGGING→IMPROVING × NE × bottom-50% velocity.",
+        "5. Attribution/context rows: LAGGING→IMPROVING × NE with no "
+        "velocity filter, and LAGGING→IMPROVING × top-50% velocity with "
+        "no heading filter.",
+        "6. Cross-sectional alternative: the same LAGGING→IMPROVING × NE "
+        "top-50/25/10% rows, but high velocity is determined by within-week "
+        "percentile rank across all metric-valid universe tickers.",
+        "",
+        "**Pooled quantile definition (primary):** velocity is measured at "
+        "the event week. For each transition type separately, collect the "
+        "velocities at all events of that transition across all tickers and "
+        "all weeks, compute pooled quantiles once, then select events whose "
+        "event-week velocity is above the relevant quantile. Thus the "
+        "LAGGING→IMPROVING rows use the pooled velocity distribution at all "
+        "LAGGING→IMPROVING events; the IMPROVING→LEADING controls use the "
+        "same construction over all IMPROVING→LEADING events, preserving "
+        "the quantile meanings inside each transition family.",
+        "",
+        f"- LAGGING→IMPROVING base events: "
+        f"{li_meta['transition_events']:,}; finite-velocity events: "
+        f"{li_meta['velocity_events']:,}; pooled breakpoints "
+        f"({_quantile_text(li_meta['pooled_quantiles'])}) in RRG units/week.",
+        f"- IMPROVING→LEADING base events: "
+        f"{il_meta['transition_events']:,}; finite-velocity events: "
+        f"{il_meta['velocity_events']:,}; pooled breakpoints "
+        f"({_quantile_text(il_meta['pooled_quantiles'])}).",
+        f"- Cross-sectional alternative: {meta['cross_sectional_definition']}.",
+        "",
+        "**Inference:** exactly the same machinery as RRG-EDGE-T1 — weekly "
+        "cross-sectional mean signal-minus-baseline differentials, then "
+        "Newey-West t statistics with lag equal to the horizon. The "
+        "multiple-testing bar used here is **|NW t|≥"
+        f"{COMPOSITE_EDGE_T_BAR:.1f}** (strict end of the requested "
+        "~3.0-3.3 range for this small family; 15 constructs × 3 horizons "
+        "= 45 inferable cells). Rows with n<100 events are explicitly "
+        "marked LOW-POWER and must not be over-interpreted. Inferable rows "
+        f"with n≥20 in this run: {len(scan_rows)}.",
+        "",
+        "## Baseline (all valid ticker-weeks)",
+        "",
+        "| h | n | mean ret | med ret | mean exc | med exc | exc std "
+        "| hit% | t |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for h in horizons:  # constant tuple — fixed report horizons.
+        s = baseline[h]
+        L.append(
+            f"| {h}w | {s['n']} | {_pct(s['ret_mean'])} "
+            f"| {_pct(s['ret_med'])} | {_pct(s['exc_mean'])} "
+            f"| {_pct(s['exc_med'])} | {_pct_plain(s['exc_std'])} "
+            f"| {_pct_plain(s['hit'], 1)} | {_num(s['t'])} |")
+
+    L += [
+        "",
+        "## Results — LAGGING→IMPROVING headline composites",
+        "",
+        "Pooled rows use the full-sample pooled event-velocity quantiles; "
+        "cross-sectional rows use the contemporaneous universe velocity "
+        "rank described above.",
+        "",
+    ]
+    L += _composite_stats_table(headline, baseline, horizons)
+    L += [
+        "",
+        "## Results — IMPROVING→LEADING golden-cross controls",
+        "",
+    ]
+    L += _composite_stats_table(controls, baseline, horizons)
+    L += [
+        "",
+        "## Results — velocity decomposition, attribution, and controls",
+        "",
+    ]
+    L += _composite_stats_table(decomp, baseline, horizons)
+
+    L += [
+        "",
+        "## Verdicts per composite",
+        "",
+    ]
+    for fam in (headline, controls, decomp):
+        for sig, hs in fam.items():
+            L.append(_composite_verdict_line(sig, hs, baseline))
+
+    L += [
+        "",
+        "## Interpretation notes and honest caveats",
+        "",
+        "- **Small-n warning:** the top-10% composites are expected to be "
+        "sparse. Any n<100 row is LOW-POWER even before considering "
+        "clustering; do not read a large mean or t-statistic on such a row "
+        "as confirmation.",
+        "- **Multiple testing:** although this is a small pre-registered "
+        "family, 15 constructs × 3 horizons still create 45 cells. The "
+        f"report uses |NW t|≥{COMPOSITE_EDGE_T_BAR:.1f}; conventional "
+        "|t|≈2 is only a candidate.",
+        "- **Clustering carry-over:** event overlap, same-week cross-asset "
+        "correlation, and autocorrelated overlapping returns are only "
+        "partially corrected by weekly aggregation + Newey-West.",
+        "- **Sparse-event NW approximation:** weeks with no events are "
+        "absent from a signal's weekly series, so Newey-West treats the "
+        "remaining observations as contiguous despite calendar gaps. The "
+        "T1 gap-aware sensitivity moved the maximum |NW t| only slightly "
+        "(2.872→2.891), but sparse composites still warrant caution.",
+        "- **Pooled quantiles are full-sample conditioning:** the primary "
+        "pooled thresholds are computed using events across the whole "
+        "2012→2026 sample. They answer the research question as posed, but "
+        "they are not point-in-time tradable thresholds. The cross-sectional "
+        "rows are closer to information available at the event close.",
+        "- **Attribution is not proof of causality:** the NE-only and "
+        "velocity-only context rows help separate ingredients, but "
+        "selection into high-thrust rotations may still proxy for broader "
+        "market states or sectors.",
+        "- **Execution/costs:** signal at Friday close, return from that "
+        "close; no transaction costs. A small positive mean differential "
+        "can be consumed by turnover and slippage.",
+        "",
+    ]
+    return "\n".join(L)
 
 
 def render_report(frames: dict, study: dict, universe: Sequence[str],
@@ -894,9 +1475,11 @@ def render_report(frames: dict, study: dict, universe: Sequence[str],
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         description="RRA-EDGE signal-efficacy event study.")
-    parser.add_argument("--out", default=str(OUT_PATH),
-                        help="report path (default docs/rra/"
-                             "rra_signal_efficacy.md)")
+    parser.add_argument("--out", default=None,
+                        help="report path (default depends on study mode)")
+    parser.add_argument("--composites", action="store_true",
+                        help="run the RRG-EDGE-T2 composite-signal study "
+                             "and write rra_signal_efficacy_composites.md")
     parser.add_argument("--no-write", action="store_true",
                         help="compute + print summary; write nothing")
     args = parser.parse_args(argv)
@@ -911,21 +1494,38 @@ def main(argv: Optional[list] = None) -> int:
         pivot, universe, BENCHMARK, RRG_PRESETS["ETFs"]["period"],
         min_valid=min_valid)
     fwd = forward_return_frames(pivot, BENCHMARK)
-    study = run_study(frames, fwd)
-    report = render_report(frames, study, universe)
-
-    b1, b4 = study["baseline"][1], study["baseline"][4]
-    lead = study["families"]["residence"]["LEADING"][1]
-    ld, ldt = _diff(lead, b1)
     print(f"pool: {int(baseline_mask(frames).to_numpy().sum()):,} "
           f"ticker-weeks on {len(frames['dates'])} dates")
-    print(f"baseline 4w: mean exc {_pct(b4['exc_mean'])}, n={b4['n']}")
-    print(f"LEADING residence 1w: mean exc {_pct(lead['exc_mean'])} vs "
-          f"base {_pct(b1['exc_mean'])} (Δ={_pct(ld)}, "
-          f"Δt={_num(ldt)}), n={lead['n']}")
+
+    if args.composites:
+        study = run_composite_study(frames, fwd)
+        report = render_composites_report(frames, study, universe)
+        out = args.out or str(COMPOSITE_OUT_PATH)
+        headline = study["families"][
+            "LAGGING→IMPROVING headline composites"]
+        name = "LAGGING→IMPROVING × NE × velocity top-25% pooled"
+        s = headline[name][4]
+        cl = _cluster(s)
+        b4 = study["baseline"][4]
+        print(f"headline composite L→I×NE×top-25% velocity 4w: "
+              f"ret {_pct(s['ret_mean'])}, exc {_pct(s['exc_mean'])}, "
+              f"wkΔ {_pct(cl['mean'])}, NW t={_num(cl['nw_t'])}, "
+              f"n={s['n']}; baseline 4w exc {_pct(b4['exc_mean'])}")
+    else:
+        study = run_study(frames, fwd)
+        report = render_report(frames, study, universe)
+        out = args.out or str(OUT_PATH)
+        b1, b4 = study["baseline"][1], study["baseline"][4]
+        lead = study["families"]["residence"]["LEADING"][1]
+        ld, ldt = _diff(lead, b1)
+        print(f"baseline 4w: mean exc {_pct(b4['exc_mean'])}, n={b4['n']}")
+        print(f"LEADING residence 1w: mean exc {_pct(lead['exc_mean'])} vs "
+              f"base {_pct(b1['exc_mean'])} (Δ={_pct(ld)}, "
+              f"Δt={_num(ldt)}), n={lead['n']}")
+
     if not args.no_write:
-        Path(args.out).write_text(report, encoding="utf-8")
-        print(f"wrote {args.out}")
+        Path(out).write_text(report, encoding="utf-8")
+        print(f"wrote {out}")
     return 0
 
 

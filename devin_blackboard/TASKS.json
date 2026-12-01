@@ -5891,7 +5891,7 @@
     "title": "RRA composite-signal study: LAGGING->IMPROVING and other key transitions conditioned on heading (NE/↗) and velocity magnitude quantiles — the early-rotation-with-thrust hypothesis; reuse rra_signal_study machinery incl. Newey-West inference",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-EDGE-T1"
     ],
