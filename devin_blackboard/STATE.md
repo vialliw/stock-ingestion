@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (executor: RRA-DOCS-T1 done; remote README updated and pushed)
+Last Updated: 2026-12-01 (critic: RRA-DOCS-T1 final acceptance BLOCKED — public README link/wording polish required)
 Current Branch: main
 
 ## RRA-DOCS-T1 Executor completion (2026-12-01) — remote README updated
@@ -5319,3 +5319,115 @@ no composite clears significance+economics.
 trade):** the rs_ratio≥105×SW anti-fade anomaly, direct SW-minus-not-SW
 contrast +1.65%/13w, contiguous NW 3.12. Positive because high-stretch NE is
 weak, not because SW trends down. Watch out-of-sample.
+---
+
+## RRA-DOCS-T1 Challenger review (2026-12-01) — APPROVED-WITH-ADVISORIES
+
+Independent probe of origin/main (fresh fetch; ls-remote = e5f831b confirmed).
+All six probe areas passed: (1) every quoted number verified exact against
+docs/rra/rra_signal_efficacy.md, _composites.md, _fade.md,
+portfolio_backtest.json, portfolio_longwindow.json — no wrong/overstated
+figures; (2) not cherry-picked — WEAKENING 13w inconclusive-positive candidate
+disclosed as forward-observation-only, framing properly hedged to "in this
+construction"; (3) RRG scrub complete — uppercase RRG exactly 1 line (the legal
+note itself, line 566), all 15 lowercase occurrences are literal identifiers
+(filenames/scripts/skill names, confirmed against both repo trees); (4) legal
+wording professional; de Kempenaer credit without ® appropriate; (5) all three
+study links resolve — files confirmed on origin/main of vialliw/stock-ingestion;
+(6) diff hygiene clean — README.md only, 69+/14−, no unintended deletions.
+
+Non-blocking advisories for future doc passes: (a) thrust bullet slightly
+overgeneralizes the direct thrust-minus-drift contrast (positive in 1/3
+horizons at 1w; correct at 4w/13w); (b) "mean-reversion candidate" mislabels
+what the study calls inconclusive-but-positive persistence — substance is
+accurate/conservative; (c) "11-year" window actually ~11.9yr — immaterial;
+(d) universe-drag nuance not disclosed — acceptable, conclusions survive both
+yardsticks; (e) pre-existing stale quick-start reference to src/plot_rrg_chart.py
+(not T1 scope). Full evidence in EVENTS.log.
+
+---
+
+## RRA-DOCS-T1 Critic final acceptance (2026-12-01) — BLOCKED / NEEDS POLISH
+
+**Verdict: NOT ACCEPTED YET.** The two structured acceptance criteria pass
+and the RRG→RRA scrub is verified, but final public-facing spot verification
+found one broken evidence link plus two wording inaccuracies that are material
+in a docs-only task whose deliverable is public accuracy.
+
+Independent gates/evidence:
+
+1. `python scripts/poll_tasks.py --verify RRA-DOCS-T1` — **2/2 PASS**:
+   AC1 printed `section present`; AC2 found exactly **1 residual uppercase
+   RRG line**, the legal naming note.
+2. Mandatory `python scripts/check_loops.py --src-dir src` — **exit 0**
+   (`No unjustified loops found. (17 files checked)`).
+3. Remote identity — `.tmp/rrg-dash` origin is
+   `https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard.git`;
+   `git ls-remote ... refs/heads/main` and local `origin/main` both equal
+   `e5f831ba02e32ebef8ab9b6cc0679103ba2759b5`.
+4. Section presence/content — README lines 143-196 contain the new
+   Signal-Efficacy section, the tested metric families, headline negative
+   numbers, smoothing-lag/confirmation explanation, and honest
+   descriptive-not-predictive recommendation. The three full-study links at
+   lines 194-196 all returned HTTP 200.
+5. RRG scrub — `grep -n 'RRG'` on `origin/main:README.md` returns only line
+   566, the legal note: the project uses **RRA** and does not use the RRG®
+   trademark. Lowercase `rrg` occurrences are literal file/script/skill names.
+
+**Blocking finding — broken public evidence link:** README line 168 links
+[`portfolio.html`](report/portfolio.html), but `git ls-tree -r --name-only
+origin/main | grep -i portfolio` in the dashboard repo is empty, and the
+GitHub blob URL for `report/portfolio.html` returns **404**. The generated
+HTML artifacts exist only as ignored local files in stock-ingestion
+(`.gitignore:24 docs/rra/*.html`) and are absent from public `origin/main`;
+the directly linkable public evidence is the markdown/JSON documentation.
+Because the sentence asks readers to inspect negative evidence, a 404 is not
+cosmetic.
+
+Exact required replacement for the portfolio bullet (also avoids the
+imprecise "11-year" label):
+
+```markdown
+- **Both portfolio implementations lost to SPY.** The published 130/30
+  rules book finished **−8.69% net vs −0.97% for SPY** on its 29-week
+  window; even the long-window fitted candidate made **+67% vs +333% for
+  SPY**. The [130/30 backtest](https://github.com/vialliw/stock-ingestion/blob/main/docs/rra/portfolio.md)
+  and [long-window candidate](https://github.com/vialliw/stock-ingestion/blob/main/docs/rra/portfolio_longwindow.md)
+  are retained as honest negative evidence rather than as live trading
+  endorsements.
+```
+
+**C advisory judgment:** because this task is public-facing documentation,
+(a) and (b) are material enough to fix in the same polish commit, although
+neither changes the bottom-line "do not trade" recommendation.
+
+- (a) Thrust bullet: the blanket claim that high-velocity entries
+  "underperformed even lower-velocity drift entries" is contradicted at 1w
+  by small positive direct contrasts (+0.06%/+0.36%/+0.23%, all noisy) even
+  though 4w/13w are negative. Exact required replacement:
+
+  ```markdown
+  - **The thrust hypothesis failed.** At 4w/13w, high-velocity “thrust”
+    entries generally underperformed lower-velocity drift entries (the 1w
+    direct contrast was small, positive, and noisy); velocity did not turn
+    an otherwise late crossing into an early signal.
+  ```
+
+- (b) "WEAKENING 13-week mean-reversion candidate" mislabels the study's
+  inconclusive positive baseline-adjusted persistence/anti-fade observation.
+  Exact required replacement:
+
+  ```markdown
+  The WEAKENING 13-week positive-persistence candidate remains inconclusive
+  and is a forward-observation item only — not an actionable edge.
+  ```
+
+Remaining C advisories are forward/non-blocking: universe-drag nuance is
+acceptable for a lay README because conclusions survive both yardsticks, and
+the stale `src/plot_rrg_chart.py` quick-start reference is pre-existing and
+outside T1 scope.
+
+**Required next action:** executor/orchestrator should apply the exact remote
+README polish above in `vialliw/Relative-Rotation-Analysis-Dashboard`, push a
+new commit, then request critic re-verification. Do not edit stock-ingestion
+`src/` or tests for this documentation-only rework.
