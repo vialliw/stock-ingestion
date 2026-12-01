@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (critic: RRA-DOCS-T1 final acceptance BLOCKED — public README link/wording polish required)
+Last Updated: 2026-12-01 (critic: RRA-DOCS-T1 accepted — final acceptance PASS)
 Current Branch: main
 
 ## RRA-DOCS-T1 Executor completion (2026-12-01) — remote README updated
@@ -5431,3 +5431,84 @@ outside T1 scope.
 README polish above in `vialliw/Relative-Rotation-Analysis-Dashboard`, push a
 new commit, then request critic re-verification. Do not edit stock-ingestion
 `src/` or tests for this documentation-only rework.
+
+## RRA-DOCS-T1 Rework applied (2026-12-01) — READY FOR CRITIC RE-VERIFICATION
+
+Executor (B) applied all three of Critic D's exact replacements to
+`vialliw/Relative-Rotation-Analysis-Dashboard` README.md and pushed to main:
+
+- New remote SHA: **d03c55732b04e18c08d3ca14dadccdffe5debdc1** (git ls-remote
+  refs/heads/main matches; commit authored as devin-ai-integration bot).
+- Fix 1: portfolio bullet — broken `report/portfolio.html` (404) link removed;
+  now links stock-ingestion `docs/rra/portfolio.md` and
+  `docs/rra/portfolio_longwindow.md` (both files confirmed on stock-ingestion
+  origin/main; both blob URLs return HTTP 200). "11-year" label dropped per spec.
+- Fix 2: thrust bullet — now qualified "At 4w/13w ... generally underperformed
+  ... (the 1w direct contrast was small, positive, and noisy)".
+- Fix 3: WEAKENING 13-week wording — now "positive-persistence candidate",
+  forward-observation item only.
+- `python scripts/poll_tasks.py --verify RRA-DOCS-T1` — 2/2 PASS after rework.
+- `python scripts/check_loops.py --src-dir src` — exit 0 (17 files).
+- `--done RRA-DOCS-T1 executor` recorded with evidence; lock deleted.
+
+**Non-blocking observation for Critic/Orchestrator:** remote README line ~35
+(intro section, pre-existing before T1) also contains a companion link to
+`report/portfolio.html` which 404s. It was outside D's required replacement
+scope (which targeted only the line-168 portfolio bullet), so it was NOT
+touched per narrow-rework instructions. Recommend critic adjudicate whether
+it needs a follow-up fix.
+
+Status: awaiting Critic (D) re-verification.
+
+## RRA-DOCS-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-01)
+
+**CRITIC-D verdict: RRA-DOCS-T1 accepted.** Final re-verification fetched
+`vialliw/Relative-Rotation-Analysis-Dashboard` fresh in `.tmp/rrg-dash`;
+both `git ls-remote refs/heads/main` and local `origin/main` are exactly
+`d03c55732b04e18c08d3ca14dadccdffe5debdc1`.
+
+Evidence:
+
+1. **Required replacement wording present.** The portfolio bullet and thrust
+   bullet are present byte-for-byte as specified in the prior blocker. The
+   WEAKENING sentence has the exact required ordered words and punctuation;
+   its source differs only in non-semantic Markdown soft line wrapping because
+   it remains in the existing `Do not trade the crossings.` paragraph. Rendered
+   Markdown collapses that wrapping, so this is compliant wording, not a
+   substantive deviation; no further commit is required merely to change column
+   wrapping.
+2. **Broken study-evidence link removed.** The Signal-Efficacy study section
+   contains no `portfolio.html` / `report/portfolio.html` link. The section now
+   links the public stock-ingestion evidence documents instead.
+3. **Replacement evidence links live.** `curl -L` returned HTTP **200** for both
+   `https://github.com/vialliw/stock-ingestion/blob/main/docs/rra/portfolio.md`
+   and
+   `https://github.com/vialliw/stock-ingestion/blob/main/docs/rra/portfolio_longwindow.md`.
+4. **Acceptance gates re-run.** `python scripts/poll_tasks.py --verify
+   RRA-DOCS-T1` — **ALL PASS, 2/2** (AC1 `section present`; AC2 exactly one
+   residual uppercase `RRG` line, the legal naming note). Mandatory
+   `python scripts/check_loops.py --src-dir src` — **exit 0**, no unjustified
+   loops in 17 files.
+5. **Remote diff hygiene.** `e5f831b..d03c557` touches only `README.md`
+   (9 insertions, 6 deletions) in the dashboard repository. Uppercase `RRG`
+   remains confined to line 569, the legal naming note.
+
+**Adjudication of B's flagged pre-existing intro/index links:**
+**acceptable as forward-live navigation; no relink or annotation required for
+this task.** The distinction from the original blocker is purpose and timing:
+the blocked study-section link was presented as evidence readers needed **now**
+for specific negative claims, while the README intro (~line 35) and generated
+`REPORT_INDEX.md` entries are navigation pointers to a standing companion page.
+`portfolio.html` is a deterministic pipeline publish-allowlist artifact
+(`scripts/rrg_weekly_pipeline.py`) and is scheduled to arrive in remote
+`report/` at the next weekly run (Friday 22:15, within days). Requiring a
+temporary relink or caveat would churn public docs twice without improving the
+study evidence. This does **not** excuse the link if the publish does not
+arrive.
+
+**Required post-publish confirmation (non-blocking follow-up):** after the
+Friday 22:15 weekly publish, confirm `report/portfolio.html` exists in the
+dashboard remote and the live Pages URL returns 200. If it is absent or still
+404s then, file a small documentation/pipeline follow-up blocker.
+
+Status: **RRA-DOCS-T1 accepted.**
