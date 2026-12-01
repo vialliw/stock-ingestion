@@ -1,6 +1,80 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (executor: RRG-EDGE-T3 fade study implementation complete; next Challenger C review)
+Last Updated: 2026-12-01 (challenger: RRG-EDGE-T3 APPROVED-WITH-ADVISORIES; next Critic D acceptance)
 Current Branch: main
+
+## RRG-EDGE-T3 Challenger C review (2026-12-01) — APPROVED-WITH-ADVISORIES
+
+Trusted nothing: independently reloaded the real Flight-backed price/metric
+data, verified the metric calendar is exactly 774 contiguous 7-day weeks,
+rebuilt forward returns positionally from the weekly pivot grid, reconstructed
+masks/baseline/weekly cross-sectional differentials, and recomputed naive,
+contiguous-Newey-West, and exact-calendar gap-aware inference. No blocking
+finding: B's numerical machinery, verdict consistency, hygiene, and scope all
+pass; the fade/short and mirror/long **DEAD** verdicts are supported.
+
+1. **Key rows reproduce exactly.** rs_ratio≥110 13w: n=6154, ret +4.476%,
+   excess -0.375%, wkΔ +0.6684%, contiguous NW 0.7765, gap-aware
+   0.7658/0.7829, 709/774 weeks. lead_w7+×SE/SW 13w: n=14346, ret +3.2347%,
+   excess -0.8780%, wkΔ +0.5434%, naive t=3.4027, contiguous NW 1.5275,
+   gap-aware 1.5256/1.5275, 755/774 weeks. rs_ratio≥105×SW 13w: n=3831,
+   ret +3.7373%, excess -0.8399%, wkΔ +1.2157%, contiguous NW 1.7856,
+   gap-aware 1.7503/1.8174, 666/774 weeks. The direct stretch SW-minus-not-SW
+   contrast independently reconstructs to 655 shared weeks, mean +1.6483%,
+   contiguous NW 3.1156, gap-aware 3.1198/3.1854 — matching the report.
+2. **Non-gating the rollover mask on current LEADING is defensible and not
+   verdict-changing.** The exact composite is 57.2% currently LEADING
+   (8,205/14,346 events) and 42.8% already outside LEADING. At 13w the
+   ungated composite is +0.543%/NW1.53; current-LEADING-only is stronger at
+   +0.801%/NW1.92; outside-LEADING is still positive at +0.308%/NW0.74.
+   Thus the broad mask does not create a false anti-fade result; if anything
+   gating strengthens the anti-fade. Advisory: disclose this composition or
+   sensitivity in future because “rollover” otherwise remains ambiguous.
+3. **The strict bar is conservative; nothing is marginal enough to flip.**
+   Exact two-sided Bonferroni z for 54 signal×horizon cells is about 3.312
+   (the report’s “~3.36” parenthetical is imprecise). If the six attribution
+   contrasts×3 horizons are counted as inferential rows too, 72 total cells
+   give z≈3.392, making the stated 3.4 bar essentially exact. Either way the
+   maximum pre-registered row is |NW|=2.63 and the strongest anti-fade
+   contrast is only 3.19, below the bar.
+4. **The positive anti-fade contrast is not actionable and is not simple
+   heading-momentum persistence.** Within rs_ratio≥105 at 13w, heading
+   decomposition vs baseline is NE -0.862%/NW-1.62, SE +0.336%/NW0.39,
+   SW +1.216%/NW1.79, NW +0.621%/NW0.90. SW-minus-not-SW is positive largely
+   because high-stretch NE is weak; this is an in-sample anti-fade anomaly
+   suitable only for forward observation, not a confirmed edge. The broader
+   level-bucket positivity still supports relative-strength persistence
+   rather than overextension fade.
+5. **Short-economics arithmetic verified exactly.** IBKR Fixed at a
+   representative $100/share gives 0.5bps commission/side; with 5bps
+   slippage/side the round trip is 11bps. Adding 50bps/year borrow produces
+   0.119589%/0.148356%/0.234658% at 1/4/13w, matching the report. These are
+   best-case values and the report discloses omitted borrow spikes, recall,
+   dividend friction, extra market impact, and long-basket-leg costs. Even a
+   1% annual dividend yield adds ~0.0192% per 1w horizon, lifting the 1w
+   break-even to ~0.1388%, above the sole marginal 0.13% capture. Advisory:
+   baseline-adjusted capture is also not harvestable as an unhedged
+   standalone short; the screen should be read as a friction-minimized
+   relative-value screen. Verdict unaffected because the row is insignificant.
+6. **Lower-mirror verdict verified.** No actionable positive is hidden:
+   lag_w7+ 13w -0.1766%/NW-0.4726; rs≤95×NE -0.4582%/NW-1.0608;
+   rs≤90 -0.5894%/NW-1.1174; rs90–95 -0.7353%/NW-2.6328. Mild 98–100 is
+   positive (+0.289%/NW1.21) but insignificant and not deep oversold; the
+   oversold-NE-minus-not-NE attribution is only about +0.45%/NW1.03 while the
+   absolute oversold-NE row remains negative.
+7. **Hygiene/scope pass.** Independent `pytest tests/test_rra_signal_study.py
+   -x -q` 34/34; `python scripts/check_loops.py --src-dir src` exit 0 (17
+   files); `python scripts/rra_signal_study.py --fade --no-write` reproduces
+   the headline row. Implementation commit scope is exactly declared output
+   files plus blackboard; no `src/` edits.
+
+Non-blocking mask-consistency advisory: rs_ratio-only level masks include 382
+ratio-valid/momentum-invalid ticker-weeks outside the 71,111 valid baseline
+pool. Base-gating sensitivity is small and changes no direction/verdict
+(e.g. ≥110 13w +0.668%→+0.630%; 90–95 -0.735%→-0.694%), but future work
+should either intersect all masks with baseline validity or disclose the
+mismatch explicitly.
+
+Status: Challenger review complete; next Critic D final acceptance.
 
 ## RRG-EDGE-T3 Executor completion (2026-12-01) — fade/overextension study ready for Challenger C
 
@@ -5191,3 +5265,28 @@ Required rework is narrow: revise inference/verdict wording for the sparse
 golden-cross control, preferably add calendar-gap-aware sensitivity and direct
 thrust-vs-drift contrasts. Masks, event definitions, tables, and the primary
 "dead as framed" conclusion do not need replacement.
+
+---
+
+## RRG-EDGE-T3 accepted (Critic final acceptance)
+
+**Verdict: ACCEPTED.** All 3 acceptance criteria independently verified in the
+critic session (sections/format ok; pytest 34/34), `check_loops.py` exit 0,
+commit scope exactly declared output_files + blackboard, no affirmative edge
+claims anywhere in the report. C advisories are non-blocking documentation
+items for future reports.
+
+**Bottom line for the user:** the fade/opposite hypothesis is DEAD in both
+directions. Momentum persistence is the dominant pattern — stretched leaders
+keep beating peers even while rolling over (upper-stretch wkΔ positive +0.32%
+to +0.67%/13w in every rs_ratio bucket; lead7+×SE/SW rollover +0.54%/13w;
+rs≥105×SW +1.22%/13w), and extended laggards keep falling (no mean-reversion
+in the lower mirror). Short economics never clear significance+costs. Combined
+with T1 (rotation timing DEAD) and T2 (thrust/velocity DEAD), this closes the
+book on RRA timing signals in this construction: no long, no short, no fade,
+no composite clears significance+economics.
+
+**Forward-observation item (in-sample only, below the 3.4 bar — do not
+trade):** the rs_ratio≥105×SW anti-fade anomaly, direct SW-minus-not-SW
+contrast +1.65%/13w, contiguous NW 3.12. Positive because high-stretch NE is
+weak, not because SW trends down. Watch out-of-sample.
