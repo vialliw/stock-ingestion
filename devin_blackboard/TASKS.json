@@ -5968,7 +5968,7 @@
     "title": "Remote README update: document the RRA signal-efficacy findings (no predictive edge — descriptive tool conclusion + honest recommendation) in a new section, and scrub 'RRG' wording to 'RRA' throughout for license safety",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "RRG-EDGE-T3"
     ],

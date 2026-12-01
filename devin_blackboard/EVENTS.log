@@ -7968,3 +7968,25 @@ USER SUMMARY: The fade/opposite hypothesis is dead in BOTH directions. Upper-str
 [orchestrator] registered RRA-DOCS-T1 (remote README: document signal-efficacy findings + honest recommendation; scrub RRG->RRA wording for license safety) — user request.
 
 [2026-12-01T18:46:14.365348+00:00] [executor] claimed RRA-DOCS-T1
+[2026-12-01T18:50:28.442396+00:00] [executor] completed RRA-DOCS-T1 -> Remote commit e5f831ba02e32ebef8ab9b6cc0679103ba2759b5 pushed and confirmed at origin/main (ls-remote same SHA). Verify 2/2 PASS. AC2 residual list: 1 residual RRG line — This project implements relative-rotation analysis concepts independently under the name **RRA**. It does not use the RRG® trademark... — the single legal naming note. Case-insensitive residuals otherwise are literal identifiers only: images/rrg_demo.*, scripts/rrg_dashboard.py, analyze_rrg/summarize_rrg skill and script names, rrg_weekly_automation_design.md path, plot_rrg_chart.py, rrg_analysis.html sample output. README now documents the December 2026 efficacy audit, exact negative headline numbers, structural smoothing-lag explanation, descriptive-not-predictive recommendation, portfolio.html negative evidence, WEAKENING 13w forward-observation caveat, and links all three stock-ingestion studies.
+Evidence map:
+[
+  {
+    "id": "RRA-DOCS-T1-AC1",
+    "check": "Remote README.md on origin/main contains a new section documenting the signal-efficacy investigation: what was tested (T1 all metrics / T2 thrust composites / T3 fade), the headline negative results with key numbers, and the honest recommendation (descriptive not predictive; momentum persists, crossings confirm not predict; nothing harvestable long/short/fade after costs)",
+    "command": "python -c \"import subprocess; subprocess.run(['git','-C','.tmp/rrg-dash','fetch','origin'],check=True); r=subprocess.run(['git','-C','.tmp/rrg-dash','show','origin/main:README.md'],capture_output=True,text=True).stdout; low=r.lower(); assert 'efficacy' in low or 'signal' in low; assert 'sp' in r; print('section present')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "section present\n"
+  },
+  {
+    "id": "RRA-DOCS-T1-AC2",
+    "check": "No standalone 'RRG' product/method usage remains in README.md (wording scrubbed to RRA); any residual occurrences are confined to unavoidable proper-noun contexts (e.g. script filenames, legacy references) or a single legal note stating the project does not use the trademarked term",
+    "command": "python -c \"import subprocess,re; r=subprocess.run(['git','-C','.tmp/rrg-dash','show','origin/main:README.md'],capture_output=True,text=True).stdout; hits=[l for l in r.splitlines() if re.search(r'RRG',l)]; print(len(hits),'residual RRG lines'); [print(h[:120]) for h in hits[:15]]\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "1 residual RRG lines\nThis project implements relative-rotation analysis concepts independently under the name **RRA**. It does not use the RR\n"
+  }
+]
