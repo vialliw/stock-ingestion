@@ -1,6 +1,46 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-03 (executor: RRG-SPEED-T1 done — playback speed control implemented + verified 4/4)
+Last Updated: 2026-12-03 (critic D: RRG-SPEED-T1 FINAL ACCEPTANCE — PASS, 4/4 ACs re-verified independently)
 Current Branch: main
+
+## RRG-SPEED-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-03)
+
+**CRITIC-D verdict: ACCEPTED.** Re-ran every acceptance criterion verbatim
+in the critic session against implementation commit `8ff104e`; trusted
+nothing from B or C reports.
+
+- `python scripts/poll_tasks.py --verify RRG-SPEED-T1` — **ALL PASS, 4/4**.
+- AC1 (`python -c` structure check): **PASS** — `structure ok`. Signature
+  default `frame_ms: int = 200`; Play `frame.duration == 200`; second
+  updatemenus present; labels `['0.5x','1x','2x','4x']`; durations
+  `[400,200,100,50]`; all buttons `fromcurrent: True`.
+- AC2 (`python -c` override check): **PASS** — `override ok`. At
+  `frame_ms=100`: play duration 100, presets `[200,100,50,25]`.
+- AC3 (`python -m pytest tests/test_rrg_dashboard.py -x -q`): **PASS** —
+  **55 passed in 6.82s** (includes 6 new TestPlaybackSpeedControl tests).
+- AC4 (`python scripts/check_loops.py --src-dir src`): **PASS** — exit 0,
+  `No unjustified loops found. (17 files checked)`.
+- Scope (`git show --stat 8ff104e`): touches ONLY the two declared
+  output_files — `scripts/rrg_dashboard.py` (+22/-7) and
+  `tests/test_rrg_dashboard.py` (+89/-0). No `src/` edits.
+- Diff spot-check (`git show 8ff104e`): signature gains trailing
+  `frame_ms: int = 200` (line 393); Play uses `frame_ms` (line 531); second
+  menu `x=0.22, y=0.99, direction='right'` with animate args
+  `mode:'immediate', fromcurrent:True` on all four buttons (lines 541-544).
+  Matches the approved contract verbatim.
+- Independent serialization sanity: built the figure at default and
+  `frame_ms=100`, round-tripped `fig.to_json()` → `layout.updatemenus`
+  parses correctly in both cases — 2 menus, correct durations
+  ([400,200,100,50] default / [200,100,50,25] at 100ms), mode immediate +
+  fromcurrent true per speed button. Same layout consumed by the published
+  `write_html` dashboard.
+
+Carried non-blocking advisory (from C): no `frame_ms` validation — 0 or
+non-multiple-of-4 values produce 0-duration frames (plotly treats 0 as
+instant); no caller passes such values.
+
+Status: **RRG-SPEED-T1 accepted by Critic D.** Orchestrator may close the
+cycle.
+
 
 ## RRG-SPEED-T1 Executor completion (2026-12-03) — RRG playback speed control
 
