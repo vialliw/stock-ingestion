@@ -390,6 +390,7 @@ def build_rrg_figure(
     tickers: Sequence[str],
     benchmark: str,
     trail: int,
+    frame_ms: int = 200,
 ):
     """Build the animated 4-row RRG figure (legacy construction
     verbatim).  ``plotly`` is imported lazily so this module stays
@@ -523,13 +524,27 @@ def build_rrg_figure(
         xaxis2=dict(range=[dates[0], dates[-1]]),
         yaxis2=dict(visible=False),
         template="plotly_white",
-        updatemenus=[{
-            "type": "buttons", "x": 0.06, "y": 0.99,
-            "buttons": [
-                {"label": "▶ Play", "method": "animate", "args": [None, {"frame": {"duration": 100, "redraw": True}}]},
-                {"label": "⏸ Pause", "method": "animate", "args": [[None], {"mode": "immediate"}]}
-            ]
-        }],
+        updatemenus=[
+            {
+                "type": "buttons", "x": 0.06, "y": 0.99,
+                "buttons": [
+                    {"label": "▶ Play", "method": "animate", "args": [None, {"frame": {"duration": frame_ms, "redraw": True}}]},
+                    {"label": "⏸ Pause", "method": "animate", "args": [[None], {"mode": "immediate"}]}
+                ]
+            },
+            # Speed presets beside Play/Pause.  fromcurrent=True lets the
+            # speed change mid-playback without restarting the animation.
+            {
+                "type": "buttons", "x": 0.22, "y": 0.99,
+                "direction": "right",
+                "buttons": [
+                    {"label": "0.5x", "method": "animate", "args": [None, {"frame": {"duration": frame_ms * 2, "redraw": True}, "mode": "immediate", "fromcurrent": True}]},
+                    {"label": "1x", "method": "animate", "args": [None, {"frame": {"duration": frame_ms, "redraw": True}, "mode": "immediate", "fromcurrent": True}]},
+                    {"label": "2x", "method": "animate", "args": [None, {"frame": {"duration": frame_ms // 2, "redraw": True}, "mode": "immediate", "fromcurrent": True}]},
+                    {"label": "4x", "method": "animate", "args": [None, {"frame": {"duration": frame_ms // 4, "redraw": True}, "mode": "immediate", "fromcurrent": True}]},
+                ]
+            },
+        ],
         sliders=[{
             "active": len(frames) - 1,
             "x": 0.06, "y": 0.66, "len": 0.92,

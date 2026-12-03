@@ -15,6 +15,7 @@ collection does not require them either).
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 from datetime import date, datetime, timedelta
@@ -521,6 +522,94 @@ class TestBuildRrgFigure:
         # Play / pause updatemenu.
         labels = [b.label for b in fig.layout.updatemenus[0].buttons]
         assert labels == ["▶ Play", "⏸ Pause"]
+
+
+# ------------------------------------------------------------------
+# build_rrg_figure frame_ms + speed-preset buttons (RRG-SPEED-T1)
+# ------------------------------------------------------------------
+
+
+class TestPlaybackSpeedControl:
+    """The animation speed is user-controllable in-figure: a
+    ``frame_ms`` keyword (default 200) drives the Play duration, and a
+    second updatemenu beside Play/Pause carries 0.5x/1x/2x/4x preset
+    buttons whose animate args use ``fromcurrent: True`` so the speed
+    changes mid-playback without restarting."""
+
+    def _figure(self, **kwargs):
+        p = _pivot(30)
+        tickers = ["AAA", "BBB"]
+        res = rrg_dashboard.compute_rrg(p, tickers, "SPY", 2)
+        return rrg_dashboard.build_rrg_figure(
+            res["clean_ratio"],
+            res["clean_momo"],
+            p,
+            res["tickers"],
+            "SPY",
+            3,
+            **kwargs,
+        )
+
+    @staticmethod
+    def _play_button(fig):
+        return [
+            b
+            for b in fig.layout.updatemenus[0].buttons
+            if "Play" in str(b.label)
+        ][0]
+
+    def test_frame_ms_default_is_200(self):
+        sig = inspect.signature(rrg_dashboard.build_rrg_figure)
+        assert "frame_ms" in sig.parameters
+        assert sig.parameters["frame_ms"].default == 200
+
+    def test_play_duration_equals_frame_ms_default(self):
+        fig = self._figure()
+        play = self._play_button(fig)
+        assert play.args[1]["frame"]["duration"] == 200
+
+    def test_speed_menu_exists_beside_play_pause(self):
+        fig = self._figure()
+        menus = fig.layout.updatemenus
+        assert len(menus) >= 2
+        sm = menus[1]
+        assert sm.type == "buttons"
+        assert sm.x == 0.22
+        assert sm.y == 0.99
+        assert sm.direction == "right"
+
+    def test_speed_menu_labels_and_default_durations(self):
+        fig = self._figure()
+        sm = fig.layout.updatemenus[1]
+        assert [str(b.label) for b in sm.buttons] == [
+            "0.5x",
+            "1x",
+            "2x",
+            "4x",
+        ]
+        durs = [b.args[1]["frame"]["duration"] for b in sm.buttons]
+        assert durs == [400, 200, 100, 50]
+
+    def test_speed_buttons_carry_animate_fromcurrent(self):
+        fig = self._figure()
+        # justified: per-button arg assertions — plotly buttons are a
+        # tuple of Button objects, not a vectorized structure.
+        for b in fig.layout.updatemenus[1].buttons:
+            assert b.method == "animate"
+            assert b.args[0] is None
+            assert b.args[1]["frame"]["redraw"] is True
+            assert b.args[1]["mode"] == "immediate"
+            assert b.args[1]["fromcurrent"] is True
+
+    def test_frame_ms_override_rescales_everything(self):
+        fig = self._figure(frame_ms=100)
+        play = self._play_button(fig)
+        assert play.args[1]["frame"]["duration"] == 100
+        durs = [
+            b.args[1]["frame"]["duration"]
+            for b in fig.layout.updatemenus[1].buttons
+        ]
+        assert durs == [200, 100, 50, 25]
 
 
 # ------------------------------------------------------------------
