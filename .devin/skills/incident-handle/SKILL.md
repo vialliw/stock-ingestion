@@ -197,13 +197,47 @@ code task on `scripts/incident_watch.py` via the blackboard (INC-T5 pattern:
 registered, executor B, challenger, critic) — NOT a suppression entry. Tell
 the orchestrator; do not hand-edit `src/`/`scripts/` from a handler session.
 
-## Step 6 — record (plain-English writeup)
+## Step 6 — record (plain-English writeup) — MANDATORY before finishing
 
-Every resolved folder gets a `resolution_note` in its `incident.json`, and
-each incident gets a **closed GitHub issue** in `vialliw/stock-ingestion`
-(labels `incident` + `sevN` + `resolved`; title `[INC YYYY-MM-DD] …`;
-GitHub can't backdate — the body carries the true timeline table: incident
-key, severity, check, first/last seen, severity history, verbatim report).
+**Documentation is part of resolution, not optional follow-up.** Every
+folder in `resolved/` must end up with BOTH:
+
+1. a `resolution_note` field in its `incident.json`, and
+2. a **closed GitHub issue** in `vialliw/stock-ingestion`
+   (labels `incident` + `sevN` + `resolved`; title `[INC YYYY-MM-DD] …`;
+   GitHub can't backdate — the body carries the true timeline table:
+   incident key, severity, check, first/last seen, severity history,
+   verbatim report).
+
+**Scope = the whole `resolved/` directory, not just what you touched.**
+Folders auto-resolve between handler sessions whenever a finding clears
+on its own — self-healed fetch misses, suppressed delistings, findings
+that morph into another check (gap → stale). Those never pass through a
+handler, so they silently accumulate undocumented. On 2026-12-03 a sweep
+found 11 resolved folders with no issue (backfilled as #43–53).
+
+**Coverage check — run before declaring the queue done:**
+
+```bash
+# every resolved folder key vs. every issue title — eyeball the diff
+ls "C:/Intel/incidents/stock-ingestion/resolved/" | sort
+gh issue list --repo vialliw/stock-ingestion --state all --limit 200 \
+  --json number,title -q '.[] | "\(.number)\t\(.title)"' | sort -n
+```
+
+Match each folder's `YYYYMMDD` + ticker/identity token to an issue title
+(`[INC YYYY-MM-DD] … TICKER …`). Anything unmatched → file it now,
+reconstructing the story from `incident.json` (severity_history,
+resolved_ts), `report.json` (verbatim evidence), and `events.jsonl` (the
+`resolved` event + surrounding suppressed/created lines explain *how* it
+cleared). `acknowledged_delisted` + `quarantined_rows` in
+`_config/suppressions.json` name which tickers died and which bars were
+removed — the fastest way to reconstruct a delisting story.
+
+When one event produces multiple folders (a gap that became a stale, or a
+rename flagged on both aliases), file one issue per folder and
+cross-reference them — e.g. the 11-25 BKH gap's issue points at the 12-01
+stale issue that closed the story.
 
 Write the Resolution in plain English — three parts:
 
