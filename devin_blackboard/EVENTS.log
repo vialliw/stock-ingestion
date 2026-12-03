@@ -8066,4 +8066,4 @@ Evidence map:
     "passed": true,
     "output": "No unjustified loops found. (17 files checked)\n"
   }
-]
+]2026-12-03 | RRG-SPEED-T1 | executor (B) | DONE — build_rrg_figure frame_ms=200 default drives Play duration; second updatemenus (x=0.22) adds 0.5x/1x/2x/4x animate buttons with fromcurrent:True, durations frame_ms*2//1//2//4. 6 new tests; verify 4/4 PASS, pytest 55/55, check_loops exit 0. Impl commit 8ff104e.

@@ -1,6 +1,30 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-01 (critic: RRA-DOCS-T1 accepted — final acceptance PASS)
+Last Updated: 2026-12-03 (executor: RRG-SPEED-T1 done — playback speed control implemented + verified 4/4)
 Current Branch: main
+
+## RRG-SPEED-T1 Executor completion (2026-12-03) — RRG playback speed control
+
+Implemented the orchestrator-approved speed-control design in
+`scripts/rrg_dashboard.py` (implementation commit `8ff104e`):
+
+- `build_rrg_figure` gained trailing keyword `frame_ms: int = 200`; the
+  Play button's `frame.duration` now uses `frame_ms` (was hardcoded 100).
+- Second `updatemenus` entry beside Play/Pause (`x=0.22`, `y=0.99`,
+  `type=buttons`, `direction=right`) with 4 animate buttons labeled
+  `0.5x`/`1x`/`2x`/`4x`; each carries `mode: immediate` and
+  `fromcurrent: True` so speed changes mid-playback without restart.
+  Durations: `frame_ms*2`, `frame_ms`, `frame_ms//2`, `frame_ms//4`.
+- No caller changes — `report_app.py:2156` and the `~line 842` call use
+  the default.
+- New `TestPlaybackSpeedControl` (6 tests) in
+  `tests/test_rrg_dashboard.py`: default 200, play duration==frame_ms,
+  labels/durations [400,200,100,50] default and [200,100,50,25] at
+  frame_ms=100, fromcurrent/mode/redraw on every speed button.
+- Verify: `--verify RRG-SPEED-T1` **4/4 PASS**;
+  `pytest tests/test_rrg_dashboard.py -x -q` **55/55**;
+  `check_loops --src-dir src` **exit 0** (17 files).
+
+Status: executor done; next Challenger C / Critic D review.
 
 ## RRA-DOCS-T1 Executor completion (2026-12-01) — remote README updated
 
