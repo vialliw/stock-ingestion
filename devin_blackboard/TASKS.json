@@ -5999,7 +5999,7 @@
     "title": "RRG chart playback-speed control: default 200ms (was 100ms) + in-figure speed preset buttons (0.5x/1x/2x/4x)",
     "role": "executor",
     "assigned_to": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [],
     "input_files": [
       "scripts/rrg_dashboard.py",

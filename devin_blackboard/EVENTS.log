@@ -8027,3 +8027,43 @@ Evidence map:
 2026-12-03T14:16:02Z | 2026-12-03T14:16:02Z | backfilled GitHub issues #43-53 for 11 resolved incident folders that never got documented (20261103 KVUE/LXP/MGPI/EWTX, 20261108 SEV1 probe, 20261117 MGPI, 20261119 BKH/PTLE/TCBI, 20261125 BKH, 20261129 metadata_warn); created sev1 label. All resolved folders now have closed issues. | sparkly-tarsal
 
 [2026-12-03T14:32:39.378611+00:00] [executor] claimed RRG-SPEED-T1
+[2026-12-03T14:36:21.255138+00:00] [executor] completed RRG-SPEED-T1 -> build_rrg_figure gained frame_ms: int = 200; Play frame.duration now uses frame_ms; added second updatemenus entry (x=0.22, y=0.99, direction=right) with 0.5x/1x/2x/4x animate buttons carrying fromcurrent: True and durations frame_ms*2/frame_ms/frame_ms//2/frame_ms//4. New TestPlaybackSpeedControl class (6 tests) asserts default=200, play duration==frame_ms, labels, durations [400,200,100,50] default and [200,100,50,25] at frame_ms=100, and fromcurrent/mode/redraw on all speed buttons. Verify: 4/4 AC PASS (structure ok / override ok / 55 tests passed / check_loops exit 0, 17 files). Implementation commit 8ff104e; no caller changes needed (report_app.py:2156 and ~line 842 use the default).
+Evidence map:
+[
+  {
+    "id": "RRG-SPEED-T1-AC1",
+    "check": "build_rrg_figure accepts frame_ms keyword (default 200); Play button args carry frame.duration == frame_ms; second updatemenus entry exists with 4 buttons labeled 0.5x/1x/2x/4x whose durations are frame_ms*2, frame_ms, frame_ms//2, frame_ms//4 and whose animate args include fromcurrent: True",
+    "command": "python -c \"import inspect,sys; sys.path.insert(0,'scripts'); import rrg_dashboard as m; import pandas as pd, numpy as np; sig=inspect.signature(m.build_rrg_figure); assert 'frame_ms' in sig.parameters and sig.parameters['frame_ms'].default==200, 'frame_ms default'; dates=pd.date_range('2026-01-01',periods=8,freq='7D'); tickers=['AAA','BBB']; cr=pd.DataFrame(np.random.RandomState(0).rand(8,2)*20+95,index=dates,columns=tickers); cm=pd.DataFrame(np.random.RandomState(1).rand(8,2)*20+95,index=dates,columns=tickers); pv=pd.DataFrame(np.random.RandomState(2).rand(8,1)*5,index=dates,columns=['SPY']); fig=m.build_rrg_figure(cr,cm,pv,tickers,'SPY',3); menus=fig.layout.updatemenus; assert len(menus)>=2,'second updatemenu missing'; play=[b for b in menus[0].buttons if 'Play' in str(b.label)][0]; assert play.args[1]['frame']['duration']==200,'play duration'; sm=menus[1]; labels=[str(b.label) for b in sm.buttons]; assert labels==['0.5x','1x','2x','4x'],labels; durs=[b.args[1]['frame']['duration'] for b in sm.buttons]; assert durs==[400,200,100,50],durs; assert all(b.args[1].get('fromcurrent')==True for b in sm.buttons),'fromcurrent'; print('structure ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "structure ok\n"
+  },
+  {
+    "id": "RRG-SPEED-T1-AC2",
+    "check": "frame_ms override rescales the whole row (frame_ms=100 -> play 100, presets 200/100/50/25)",
+    "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import rrg_dashboard as m; import pandas as pd, numpy as np; dates=pd.date_range('2026-01-01',periods=8,freq='7D'); tickers=['AAA','BBB']; cr=pd.DataFrame(np.random.RandomState(0).rand(8,2)*20+95,index=dates,columns=tickers); cm=pd.DataFrame(np.random.RandomState(1).rand(8,2)*20+95,index=dates,columns=tickers); pv=pd.DataFrame(np.random.RandomState(2).rand(8,1)*5,index=dates,columns=['SPY']); fig=m.build_rrg_figure(cr,cm,pv,tickers,'SPY',3,frame_ms=100); menus=fig.layout.updatemenus; play=[b for b in menus[0].buttons if 'Play' in str(b.label)][0]; assert play.args[1]['frame']['duration']==100; durs=[b.args[1]['frame']['duration'] for b in menus[1].buttons]; assert durs==[200,100,50,25],durs; print('override ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "override ok\n"
+  },
+  {
+    "id": "RRG-SPEED-T1-AC3",
+    "check": "Existing tests still pass plus new speed-control unit tests",
+    "command": "python -m pytest tests/test_rrg_dashboard.py -x -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ".......................................................                  [100%]\n55 passed in 10.08s\n"
+  },
+  {
+    "id": "RRG-SPEED-T1-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (17 files checked)\n"
+  }
+]
