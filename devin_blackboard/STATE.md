@@ -1,6 +1,66 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (executor B: LC-T1 Deep-Dive backend complete, verify 3/3 PASS)
+Last Updated: 2026-12-05 (Challenger C: LC-T1 independent review APPROVED)
 Current Branch: main
+
+## LC-T1 Challenger C independent review (2026-12-05) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every gate in the challenger session and probed the contract
+adversarially. No blocking findings; three non-blocking advisories noted.
+
+- `python scripts/poll_tasks.py --verify LC-T1` — **ALL PASS, 3/3** (AC1
+  pytest, AC2 api constants, AC3 loop gate). Evidence map: 87 passed in
+  1.97s, "api ok", "No unjustified loops found. (18 files checked)".
+- `python -m pytest tests/test_deep_dive.py -q` — **87 passed in 1.97s**
+  (exit 0).
+- `python scripts/check_loops.py --src-dir src` — **exit 0**, 18 files.
+- Scope (`git show --stat` on cfe14dd, 58a6021, 205c6a3, e459274):
+  implementation commit 205c6a3 touches ONLY the two declared output_files
+  (`src/deep_dive.py` +509, `tests/test_deep_dive.py` +599) plus
+  blackboard files. No other `src/` or `tests/` edits. Clean.
+- SQL injection safety: symbol gated by `^[A-Z0-9._^=\-]{1,20}$`,
+  timeframe whitelist-branched, dates strict ISO via `_coerce_iso_date`
+  (rejects `2026-13-01`, `2026-02-30`, `20260105`). 10 injection vectors
+  in `TestBuildOholcvSql` all rejected.
+- SQL aggregation semantics: weekly key
+  `(date_trunc('week', Date)::DATE + 4)` nominal Friday, monthly key
+  `last_day(Date)` calendar month-end, `arg_min(Open,Date)` /
+  `arg_max(Close,Date)` / `max(High)` / `min(Low)` / `sum(Volume)`.
+  Independently executed generated weekly+monthly SQL against fresh
+  in-memory DuckDB — output exactly matches hand-derived goldens.
+  `RawClose` absent from all generated SQL.
+- Indicators (all vectorized): WMA rolling dot-product weights 1..n
+  (newest heaviest); PPO `ewm(adjust=False)` with `.mask(ema_slow==0)`
+  divide-by-zero guard (yields NaN, verified by probe); Bollinger
+  population sd (ddof=0, documented + tested; contract explicitly allows
+  sample/population choice); ATR True Range + Wilder `ewm(alpha=1/n)`
+  smoothing. Hand-verified WMA[2..4], PPO allclose, BB sd=sqrt(8/3),
+  ATR=[1.0,1.75,1.375,1.9375] — all match test goldens.
+- Payload: NaN/inf dropped via `_finite_mask`; `json.dumps(allow_nan=False)`
+  test passes; times ascending unique `YYYY-MM-DD`; meta/options/series
+  (candles+volume+9 indicator lines)/toggles (6 keys, default false)
+  match contract. Probe with all-NaN Close -> candles=[] (volume kept).
+- Tests non-vacuous: 87 tests, hand-derived goldens (not tautological),
+  in-memory DuckDB weekly/monthly/partial-week, parametrized injection
+  + validation rejection (16 bad inputs).
+- Param validation: `_positive_int` rejects bool/0/neg/non-integer;
+  `_positive_float` rejects bool/non-numeric/<=0/inf/nan. `add_indicators`
+  does NOT enforce fast<slow (contract forbids; `test_fast_may_exceed_slow`
+  confirms).
+
+Non-blocking advisories (do not gate LC-T1):
+A. PPO divide-by-zero guard (`.mask(ema_slow == 0.0)` -> NaN) is
+   undocumented in the module docstring; suggest documenting. No caller
+   passes a zero-price series in practice.
+B. Weekly/monthly SQL `GROUP BY 1, 2` includes Ticker redundantly (WHERE
+   already restricts to one ticker). Harmless; would benefit a future
+   multi-ticker variant.
+C. `_positive_int` accepts float-valued integers (e.g. `4.0`) by design.
+   Lenient but reasonable; not a contract violation.
+
+Status: **LC-T1 Challenger review APPROVED.** Ready for Critic D final
+acceptance. LC-T2 (component) remains unblocked pending Critic D.
+
 
 ## LC-T1 Executor completion (2026-12-05) — Deep-Dive chart backend
 

@@ -8130,3 +8130,38 @@ Evidence map:
     "output": "No unjustified loops found. (18 files checked)\n"
   }
 ]
+[2026-12-05T22:55:00Z] [CHALLENGER-C] LC-T1 independent review: APPROVED. Trusted nothing; re-ran every gate and probed the contract adversarially.
+
+VERDICT: APPROVED (no blocking findings). Three non-blocking advisories noted at the end.
+
+Independent re-runs (all in challenger session):
+- `python scripts/poll_tasks.py --verify LC-T1` -> ALL PASS, 3/3 (AC1 pytest, AC2 api constants, AC3 loop gate). Evidence map confirms 87 passed in 1.97s, "api ok", "No unjustified loops found. (18 files checked)".
+- `python -m pytest tests/test_deep_dive.py -q` -> 87 passed in 1.97s (exit 0).
+- `python scripts/check_loops.py --src-dir src` -> exit 0, "No unjustified loops found. (18 files checked)".
+
+Scope audit (`git show --stat` on every LC-T1 commit):
+- cfe14dd (planner register): blackboard only (EVENTS.log +2, STATE.md +10, TASKS.json +139). OK.
+- 58a6021 (claim): blackboard only (EVENTS.log +2, TASKS.json +/-1, locks/LC-T1.lock +1). OK.
+- 205c6a3 (done): src/deep_dive.py +509, tests/test_deep_dive.py +599, plus blackboard (EVENTS.log, TASKS.json, locks/LC-T1.lock). Touches ONLY declared output_files plus blackboard. No other src/ or tests/ files. OK.
+- e459274 (STATE completion record): STATE.md only. OK.
+No src/ or tests/ edits outside the two declared output_files. Scope clean.
+
+Correctness audit (adversarial):
+1. SQL injection safety (src/deep_dive.py:93,199-211): symbol gated by `^[A-Z0-9._^=\-]{1,20}$` then upper-cased; timeframe is whitelist-branched (never interpolated); dates are strict ISO `YYYY-MM-DD` via `_coerce_iso_date` (lines 123-147) which rejects `2026-13-01`, `2026-02-30`, `20260105`, etc. Embedding is `Ticker = '%s'` + `DATE '%s'` — safe by construction. Test class `TestBuildOhlcvSql` covers 10 injection vectors incl. `AAPL' OR '1'='1`, `; DROP TABLE`, `UNION SELECT`, newline injection, 21-char overflow. All rejected. Confirmed.
+2. SQL aggregation semantics (lines 222-244): weekly key `(date_trunc('week', Date)::DATE + 4)` = nominal Friday; monthly key `last_day(Date)` = calendar month-end; `arg_min(Open, Date)` / `arg_max(Close, Date)` / `max(High)` / `min(Low)` / `sum(Volume)`; `GROUP BY 1,2` + `ORDER BY Date ASC`. Independently executed the generated weekly+monthly SQL against a fresh in-memory DuckDB with the test fixture rows — output exactly matches the hand-derived goldens (week 2026-01-09: O=10.0 C=11.2 H=12.0 L=9.0 V=300; partial week 2026-01-16: O=11.2 C=11.0 V=90; month 2026-01-31: O=10.0 C=11.0 H=12.0 L=9.0 V=390; 2026-02-28: O=11.0 C=11.4 V=110). `RawClose` absent from all generated SQL (test_no_rawclose_anywhere). Confirmed.
+3. Adjusted-OHLCV contract: `OHLCV_COLUMNS` (line 64) = Date/Ticker/Open/High/Low/Close/Volume; no `RawClose` anywhere in src/deep_dive.py. Confirmed.
+4. WMA (lines 288-300): single vectorized rolling dot-product with weights `1..n` (newest heaviest), `min_periods=window` so leading bars are NaN. Hand-verified WMA[2]=(10+22+36)/6, WMA[3]=(11+24+39)/6, WMA[4]=(12+26+42)/6 for closes [10..14] window=3. Matches `test_wma_hand_computed`.
+5. PPO (lines 353-358): `ewm(span=n, adjust=False, min_periods=0)` recursive EMA; `ppo = 100*(fast-slow)/slow` with `.mask(ema_slow == 0.0)` guarding divide-by-zero (yields NaN, not inf — verified by probe with all-zero Close). signal = EMA(ppo, ppo_signal); histogram = ppo - signal. Independent `_ema` helper in test (alpha=2/(span+1)) matches `ewm(span=n, adjust=False)` exactly — `test_ppo_hand_computed` asserts allclose. Confirmed.
+6. Bollinger (lines 362-366): `central = SMA(window)`; `sd = rolling.std(ddof=0)` (population); `upper/lower = central +/- bollinger_std * sd`. Population choice is documented in module docstring (lines 23-25) and tested (`test_bollinger_population_std_hand_computed` asserts ddof=0, explicitly distinguishes from sample sd=sqrt(4)). Contract explicitly allows "sample/population choice documented and tested" — implementation satisfies both. Confirmed.
+7. ATR (lines 372-379): True Range = max(high-low, |high-prev_close|, |low-prev_close|) via `pd.concat(...).max(axis=1)` (first bar's TR correctly = high-low because prev_close is NaN and `max` skips NaN). Wilder smoothing via `ewm(alpha=1/atr_window, adjust=False, min_periods=0)`. Hand-verified for closes=[9.5,11.0,10.5,12.0] highs=[10,12,11,13] lows=[9,10,10,11] window=2: TR=[1.0,2.5,1.0,2.5], ATR=[1.0,1.75,1.375,1.9375]. Matches `test_atr_wilder_style_hand_computed`.
+8. NaN/inf handling in payload (lines 389-494): `_finite_mask` drops non-finite values per-series; candle rows require all OHLC finite (`candle_mask`); volume and indicator line points use `_line_points` which filters on `_finite_mask`. Probe with all-NaN Close -> candles=[] (volume still 3 points, as designed). Probe with inf in Close -> that row dropped from candles. `test_json_serializable_no_nan` uses `json.dumps(payload, allow_nan=False)` which would raise on any NaN/inf — passes. Confirmed.
+9. Payload time ordering/types/toggles (lines 436-508): `frame` sorted ascending stable, dedup on Date last-wins; `times = frame["Date"].dt.strftime("%Y-%m-%d")` -> ISO business-day strings; `meta` = {symbol, timeframe, price_basis='adjusted', bar_count}; `options` = {theme:'light'}; `series` has candles + volume + 9 indicator line series; `toggles` echoes all 6 TOGGLE_KEYS with `bool(toggles.get(key, False))` default-false. `test_candle_shape_and_times` asserts ascending+unique+regex `\d{4}-\d{2}-\d{2}` + float OHLC types. `test_toggles_echoed_and_default_false` covers both full and partial toggle maps. Confirmed.
+10. Tests non-vacuous: 87 tests across TestBuildOhlcvSql (15 cases, parametrized injection/whitelist/date), TestLoadOhlcvSqlSemantics (10 cases incl. in-memory DuckDB weekly/monthly/partial-week goldens + empty/None/dupe/missing-column), TestIndicators (15+ cases incl. hand-computed WMA/PPO/BB/ATR + parametrized validation rejection), TestBuildChartPayload (15+ cases incl. JSON-allow_nan=False, NaN-drop, dedup, empty-frame, non-finite, invalid-inputs), test_public_constants. Goldens are hand-derived, not tautological. Confirmed non-vacuous.
+11. Param validation (lines 150-178): `_positive_int` rejects bool, 0, negatives, non-integer floats, strings; `_positive_float` rejects bool, non-numeric, <=0, inf/nan. `test_non_positive_or_non_numeric_params_rejected` covers 16 parametrized bad inputs. `add_indicators` does NOT enforce fast<slow (contract forbids it); `test_fast_may_exceed_slow` confirms. Confirmed.
+
+Non-blocking advisories (do not gate LC-T1):
+A. PPO divide-by-zero guard uses `.mask(ema_slow == 0.0)` -> NaN (not inf). Behaviour is sensible (a flat-zero price series is degenerate) but undocumented in the module docstring. Suggest documenting alongside the PPO bullet. No caller passes a zero-price series in practice.
+B. Weekly/monthly SQL `GROUP BY 1, 2` includes Ticker in the group key even though `WHERE Ticker = '<sym>'` already restricts to one ticker. Redundant but harmless (single-ticker queries only). A future multi-ticker variant would benefit; not a defect for LC-T1.
+C. `_positive_int` accepts float-valued integers (e.g. `4.0`) by design (lines 156-157). Lenient but reasonable; not a contract violation.
+
+CHALLENGER-C verdict: APPROVED. LC-T1 is ready for Critic D final acceptance.
