@@ -6127,7 +6127,7 @@
     "title": "Integrate Deep Dive as a new top-level tab in report_app.py with configured-universe controls and Flight SQL data path",
     "role": "executor",
     "assigned_to": "B",
-    "status": "todo",
+    "status": "in_progress",
     "depends_on": [
       "LC-T2"
     ],
