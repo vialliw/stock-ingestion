@@ -1,6 +1,51 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Critic D: LC-T2 FINAL ACCEPTANCE PASS)
+Last Updated: 2026-12-05 (Executor B: LC-T3 done — Deep Dive tab integrated)
 Current Branch: main
+
+## LC-T3 Executor completion (2026-12-05) — Deep Dive tab integration
+
+Integrated the approved Lightweight Charts Deep Dive stack into
+`scripts/report_app.py` as a NEW tenth top-level tab labelled exactly
+`Deep Dive` (last, after Correlation) — existing `st.tabs` structure
+kept, no multipage restructure, all nine existing tabs untouched.
+
+- `_render_deep_dive_tab(st, config)` — chart-first layout: chart slot
+  declared via `st.container()` BEFORE the controls so the chart owns
+  the main area; every control sits in a collapsed `st.expander`
+  ("Deep Dive controls", expanded=False).
+- Controls: symbol selectbox over `config.ingestion.tickers`
+  (configured universe; empty -> st.warning + early return); timeframe
+  selectbox daily/weekly/monthly (daily default via index 0);
+  start/end `st.date_input` defaulting to the latest 3 years
+  (`DEFAULT_LOOKBACK_YEARS`); WMA fast/slow `st.number_input`
+  (defaults 4/14); six INDEPENDENT checkboxes for
+  wma_fast/wma_slow/ppo/bollinger/atr/volume_profile; Refresh button
+  clears the shared `st.cache_data` wrapper.
+- Data path: `cached_fetch_dataframe(st, sql, config)` (Flight-first,
+  read-only DuckDB fallback — no writable connection) wrapped in a
+  `fetch_fn` closure into `deep_dive.load_ohlcv` ->
+  `add_indicators(wma_fast=, wma_slow=)` -> `build_chart_payload` ->
+  `lightweight_deep_dive.render_deep_dive_chart(payload, height=760)`
+  (`_DEEP_DIVE_CHART_HEIGHT`). None fetch -> `st.error` (distinct from
+  empty -> `st.info`); ValueError from validation -> `st.error`,
+  never raised.
+- `tests/test_deep_dive_integration.py` (new, 17 tests): subprocess
+  import-safety (no streamlit), tab label/wiring in `main()` source,
+  key-dispatching MagicMock st harness covering configured-universe
+  options, control defaults, toggle independence, custom WMA lengths,
+  daily/weekly/monthly SQL branches, empty/failed/inverted-date paths,
+  refresh-cache clear, plus a real read-only-DuckDB end-to-end class
+  (seeded daily_close -> verbatim SQL -> payload bar counts).
+- `tests/test_report_app.py` unchanged (existing tests still pass as
+  contractually required).
+
+Verify: `--verify LC-T3` **ALL PASS 4/4** — AC1 focused tests
+**110 passed in 15.86s**; AC2 `integration api ok`; AC3 full suite
+**2455 passed, 2 warnings in 233.60s**; AC4 `No unjustified loops
+found. (18 files checked)`.
+
+Status: executor done; next Challenger C / Critic D review.
+
 
 ## LC-T2 — Critic D FINAL ACCEPTANCE: PASS (2026-12-05)
 

@@ -8370,3 +8370,43 @@ Status: LC-T2 stands done. LC-T3 unblocked.
 [2026-12-05T00:00:00+00:00] [ORCHESTRATOR] LC-T2 cycle closed: executor done, challenger APPROVED, critic FINAL ACCEPTANCE PASS. Proceeding to LC-T3 report_app integration.
 
 [2026-12-05T22:41:17.426889+00:00] [EXECUTOR] claimed LC-T3
+[2026-12-05T22:54:10.802048+00:00] [EXECUTOR] completed LC-T3 -> LC-T3 complete: 'Deep Dive' tenth top-level tab in report_app (chart-first, collapsed controls expander). _render_deep_dive_tab(st,config): configured-universe symbol selectbox from config.ingestion.tickers, daily/weekly/monthly selectbox (daily default), 3-year default date range, WMA lengths 4/14, six independent toggles (wma_fast/wma_slow/ppo/bollinger/atr/volume_profile). Data via cached_fetch_dataframe Flight-first read-only path -> src.deep_dive load/add/build -> lightweight_deep_dive.render_deep_dive_chart (height=760, light theme, candles only). None->st.error, empty->st.info, no writable DuckDB, import-safe (streamlit lazy). New tests/test_deep_dive_integration.py: 17 tests incl. subprocess import-safety, tab wiring, keyed fake-st harness, real read-only-DuckDB end-to-end. Verify: ALL PASS 4/4 — AC1 110 passed in 15.86s; AC2 'integration api ok'; AC3 full suite 2455 passed in 233.60s; AC4 no unjustified loops (18 files).
+Evidence map:
+[
+  {
+    "id": "LC-T3-AC1",
+    "check": "Deep-dive integration and report-app focused tests pass",
+    "command": "python -m pytest tests/test_deep_dive_integration.py tests/test_report_app.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 65%]\n......................................                                   [100%]\n110 passed in 17.07s\n"
+  },
+  {
+    "id": "LC-T3-AC2",
+    "check": "Deep Dive renderer exists and report_app remains import-safe",
+    "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import report_app; assert callable(report_app._render_deep_dive_tab); src=open('scripts/report_app.py',encoding='utf-8').read(); assert 'Deep Dive' in src; print('integration api ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "integration api ok\n"
+  },
+  {
+    "id": "LC-T3-AC3",
+    "check": "Full test suite passes",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2455 passed, 2 warnings in 231.98s (0:03:51)\n"
+  },
+  {
+    "id": "LC-T3-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  }
+]

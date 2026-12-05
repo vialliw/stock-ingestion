@@ -1,6 +1,7 @@
-"""Interactive Streamlit report app with nine tabs — the three weekly
+"""Interactive Streamlit report app with ten tabs — the three weekly
 reports first, then the two daily ones, then Market Breadth, then
-Relative Rotation (RRG), then Fear & Greed, then Correlation:
+Relative Rotation (RRG), then Fear & Greed, then Correlation, then
+Deep Dive:
 
 * **"Weekly — Combined Regimes"**: the combined weekly report from
   ``docs/report_idea/report_weekly_trends.md`` — all four non-Normal
@@ -87,6 +88,22 @@ Relative Rotation (RRG), then Fear & Greed, then Correlation:
   window radio slices post-query (``1M/3M/6M/YTD/1Y/2Y/Max``, default
   ``Max``); configured tickers absent from ``daily_close`` are dropped
   with a warning — never a crash.
+* **"Deep Dive"**: the interactive Lightweight Charts candlestick
+  explorer (LC-T3).  All data/indicator logic lives in
+  ``src/deep_dive.py`` (injection-safe OHLCV SQL over ``daily_close``
+  with daily/weekly/monthly aggregation, vectorized WMA/PPO/
+  Bollinger/ATR, payload serialization) and rendering goes through the
+  project-owned static component ``scripts/lightweight_deep_dive``
+  (vendored Lightweight Charts v5.0.8, no CDN).  Chart-first layout —
+  the chart owns the main area while every control sits inside a
+  collapsed "Deep Dive controls" expander: a symbol selectbox over the
+  configured universe (``config.ingestion.tickers``), a
+  daily/weekly/monthly timeframe selectbox (daily default), start/end
+  date inputs defaulting to the latest 3 years, WMA fast/slow length
+  inputs (defaults 4/14), and six independent indicator toggles.
+  Fetches go through :func:`cached_fetch_dataframe` (Flight first,
+  read-only DuckDB fallback) — no writable connection; empty/failed
+  data renders ``st.info``/``st.error``, never an exception.
 
 The weekly tabs aggregate ``daily_close`` into weekly bars
 (``DATE_TRUNC('week', Date)``, first-Open/last-Close via
@@ -234,6 +251,10 @@ DEFAULT_TOP_K = 50             # liquidity filter for tab B
 # liquidity bound (50) intentionally reuse the daily constants.
 DEFAULT_WEEKLY_STRONG_DECEL = 0.50  # weekly rvol <= -> 'Strong Deceleration'
 DEFAULT_WEEKLY_DECEL = 0.70         # weekly rvol <= -> 'Deceleration'
+
+# Deep Dive tab — fixed desktop-appropriate component height (px).  The
+# theme is pinned to "light" inside src.deep_dive.build_chart_payload.
+_DEEP_DIVE_CHART_HEIGHT = 760
 
 # Fixed whitelist of volume_regime labels the SQL CASE can emit.  The
 # tab-A multiselect is restricted to these values and the builder
@@ -2651,6 +2672,185 @@ def _render_correlation_tab(st, config: PipelineConfig) -> None:
         )
 
 
+def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
+    """Deep Dive — interactive Lightweight Charts candlestick explorer.
+
+    Chart-first layout: the chart owns the main area (the slot is
+    reserved via ``st.container`` *before* the controls) and every
+    control lives inside a collapsed ``st.expander`` so widgets never
+    dominate the view.
+
+    All data/indicator logic is delegated to :mod:`src.deep_dive`
+    (LC-T1 — injection-safe OHLCV SQL over ``daily_close``, load /
+    normalize, vectorized WMA / PPO / Bollinger / ATR, payload
+    serialization) and rendering goes through the project-owned static
+    component ``scripts/lightweight_deep_dive`` (LC-T2) — candlesticks
+    only, fixed light theme, desktop-appropriate height.  The symbol
+    universe comes from ``config.ingestion.tickers``; data is fetched
+    through the shared :func:`cached_fetch_dataframe` Flight-first /
+    read-only-DuckDB path like every other tab — no writable DuckDB
+    connection is ever opened here.  A failed fetch surfaces as
+    ``st.error`` and an empty result as ``st.info``, never exceptions.
+    """
+    from datetime import date as _date, timedelta as _timedelta
+
+    from src import deep_dive
+    import lightweight_deep_dive
+
+    tickers = list(config.ingestion.tickers or [])
+    if not tickers:
+        st.warning(
+            "No tickers are configured (ingestion.tickers is empty) — "
+            "add symbols to src/config.yaml to use the Deep Dive tab."
+        )
+        return
+
+    # Chart-first: declare the chart slot BEFORE the controls so the
+    # chart renders above the collapsed expander on the page.
+    chart_slot = st.container()
+
+    with st.expander("Deep Dive controls", expanded=False):
+        col_sym, col_dates, col_wma = st.columns(3)
+        with col_sym:
+            symbol = st.selectbox(
+                "Symbol", options=tickers, index=0, key="dd_symbol"
+            )
+            timeframe = st.selectbox(
+                "Timeframe",
+                options=list(deep_dive.TIMEFRAMES),
+                index=0,  # "daily" default
+                key="dd_timeframe",
+            )
+        with col_dates:
+            # Defaults: the latest 3 years where possible
+            # (DEFAULT_LOOKBACK_YEARS).
+            end_default = _date.today()
+            start_default = end_default - _timedelta(
+                days=365 * deep_dive.DEFAULT_LOOKBACK_YEARS
+            )
+            start_date = st.date_input(
+                "Start date", value=start_default, key="dd_start"
+            )
+            end_date = st.date_input(
+                "End date", value=end_default, key="dd_end"
+            )
+        with col_wma:
+            wma_fast_len = st.number_input(
+                "WMA fast length",
+                min_value=1,
+                max_value=500,
+                value=deep_dive.DEFAULT_WMA_FAST,  # 4
+                step=1,
+                key="dd_wma_fast_len",
+            )
+            wma_slow_len = st.number_input(
+                "WMA slow length",
+                min_value=1,
+                max_value=500,
+                value=deep_dive.DEFAULT_WMA_SLOW,  # 14
+                step=1,
+                key="dd_wma_slow_len",
+            )
+        # Six independent indicator toggles (payload echo keys match
+        # src.deep_dive.TOGGLE_KEYS).
+        tcol1, tcol2, tcol3 = st.columns(3)
+        with tcol1:
+            show_wma_fast = st.checkbox(
+                "WMA fast", value=True, key="dd_show_wma_fast"
+            )
+            show_ppo = st.checkbox("PPO", value=False, key="dd_show_ppo")
+        with tcol2:
+            show_wma_slow = st.checkbox(
+                "WMA slow", value=True, key="dd_show_wma_slow"
+            )
+            show_bollinger = st.checkbox(
+                "Bollinger bands", value=False, key="dd_show_bollinger"
+            )
+        with tcol3:
+            show_volume_profile = st.checkbox(
+                "Volume profile",
+                value=True,
+                key="dd_show_volume_profile",
+            )
+            show_atr = st.checkbox("ATR", value=False, key="dd_show_atr")
+        if st.button("Refresh data", key="dd_refresh"):
+            _get_cached_fetch(st).clear()
+
+    toggles = {
+        "wma_fast": bool(show_wma_fast),
+        "wma_slow": bool(show_wma_slow),
+        "ppo": bool(show_ppo),
+        "bollinger": bool(show_bollinger),
+        "atr": bool(show_atr),
+        "volume_profile": bool(show_volume_profile),
+    }
+
+    # cached_fetch_dataframe returns None when BOTH the Flight path and
+    # the read-only DuckDB fallback failed — record that distinctly
+    # from an empty result so the UI errors rather than "no data".
+    fetch_state = {"failed": False}
+
+    def _fetch(sql: str):
+        frame = cached_fetch_dataframe(st, sql, config)
+        if frame is None:
+            fetch_state["failed"] = True
+        return frame
+
+    with chart_slot:
+        try:
+            ohlcv = deep_dive.load_ohlcv(
+                symbol,
+                timeframe,
+                start_date,
+                end_date,
+                fetch_fn=_fetch,
+            )
+        except ValueError as exc:
+            st.error(f"Invalid Deep Dive parameters: {exc}")
+            return
+
+        if fetch_state["failed"]:
+            st.error(
+                "Could not fetch Deep Dive data — the Flight server "
+                "is unreachable and the direct read-only DuckDB "
+                "fallback failed (the database write lock is "
+                "probably held by another process, or the database "
+                "file is unavailable)."
+            )
+            return
+        if ohlcv.empty:
+            st.info(
+                f"No daily_close data for {symbol} between "
+                f"{start_date} and {end_date} — widen the date "
+                "range or pick another symbol."
+            )
+            return
+
+        try:
+            frame = deep_dive.add_indicators(
+                ohlcv,
+                wma_fast=wma_fast_len,
+                wma_slow=wma_slow_len,
+            )
+            payload = deep_dive.build_chart_payload(
+                frame, symbol, timeframe, toggles
+            )
+        except ValueError as exc:
+            st.error(f"Invalid Deep Dive parameters: {exc}")
+            return
+
+        meta = payload["meta"]
+        st.caption(
+            f"{meta['symbol']} · {meta['timeframe']} · "
+            f"{meta['bar_count']} bars · adjusted OHLC"
+        )
+        lightweight_deep_dive.render_deep_dive_chart(
+            payload,
+            height=_DEEP_DIVE_CHART_HEIGHT,
+            key="dd_chart",
+        )
+
+
 def main() -> None:
     """Streamlit entrypoint — run via ``streamlit run scripts/report_app.py``."""
     import streamlit as st
@@ -2676,6 +2876,7 @@ def main() -> None:
         tab_rrg,
         tab_fear_greed,
         tab_correlation,
+        tab_deep_dive,
     ) = st.tabs(
         [
             "Weekly — Combined Regimes",
@@ -2687,6 +2888,7 @@ def main() -> None:
             "Relative Rotation (RRG)",
             "Fear & Greed",
             "Correlation",
+            "Deep Dive",
         ]
     )
     with tab_weekly_combined:
@@ -2707,6 +2909,8 @@ def main() -> None:
         _render_fear_greed_tab(st, config)
     with tab_correlation:
         _render_correlation_tab(st, config)
+    with tab_deep_dive:
+        _render_deep_dive_tab(st, config)
 
 
 # ``streamlit run`` executes this file as __main__, while unit tests
