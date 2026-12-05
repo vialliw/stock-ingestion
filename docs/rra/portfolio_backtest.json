@@ -1,48 +1,48 @@
 {
-  "generated_at": "2026-12-01T09:09:52",
+  "generated_at": "2026-12-05T20:39:53",
   "rules_version": "cal-1.0",
   "calibrated_through": "2026-11-27",
   "nav_start": 100000.0,
   "universe_size": 99,
   "eval_window": {
     "first": "2026-05-15",
-    "last": "2026-11-27",
-    "n_weeks": 29
+    "last": "2026-12-04",
+    "n_weeks": 30
   },
   "execution": "signal-Friday-close (same bar as signal; lookahead-free, mildly optimistic vs next-session)",
   "stats": {
     "rra_130_30_net": {
-      "n_intervals": 28,
-      "cum_return": -0.0869,
-      "ann_return": -0.1554,
-      "ann_vol": 0.0662,
-      "sharpe": -1.766,
-      "max_drawdown": -0.1039,
-      "hit_rate_vs_spy": 0.393,
+      "n_intervals": 29,
+      "cum_return": -0.0966,
+      "ann_return": -0.1666,
+      "ann_vol": 0.0657,
+      "sharpe": -1.981,
+      "max_drawdown": -0.1104,
+      "hit_rate_vs_spy": 0.379,
       "best_week": 0.0151,
       "worst_week": -0.0187,
-      "avg_turnover_per_rebal": 1.5308,
-      "avg_long_seats": 5.38,
-      "avg_short_seats": 2.59,
-      "cost_drag_total": 2738.38
+      "avg_turnover_per_rebal": 1.5316,
+      "avg_long_seats": 5.37,
+      "avg_short_seats": 2.6,
+      "cost_drag_total": 2826.63
     },
     "rra_130_30_gross": {
-      "n_intervals": 28,
-      "cum_return": -0.0366,
-      "ann_return": -0.0669,
-      "ann_vol": 0.0666,
-      "sharpe": -1.007,
-      "max_drawdown": -0.0702,
-      "hit_rate_vs_spy": 0.464,
+      "n_intervals": 29,
+      "cum_return": -0.0445,
+      "ann_return": -0.0784,
+      "ann_vol": 0.066,
+      "sharpe": -1.204,
+      "max_drawdown": -0.0721,
+      "hit_rate_vs_spy": 0.448,
       "best_week": 0.0162,
       "worst_week": -0.0178
     },
     "spy_100": {
-      "n_intervals": 28,
-      "cum_return": -0.0097,
+      "n_intervals": 29,
+      "cum_return": -0.01,
       "ann_return": -0.0179,
-      "ann_vol": 0.1796,
-      "sharpe": -0.012,
+      "ann_vol": 0.1764,
+      "sharpe": -0.016,
       "max_drawdown": -0.114,
       "hit_rate_vs_spy": 0.0,
       "best_week": 0.0558,
@@ -3169,12 +3169,123 @@
       "costs": {
         "commission": 27.32,
         "slippage": 104.37,
-        "borrow": 0.0
+        "borrow": 1.57
       },
       "turnover": 2.288419,
       "nav_net": 91216.38,
       "nav_gross": 96341.73,
       "nav_spy": 99031.28,
+      "ret_net": -0.009702,
+      "ret_gross": -0.008241,
+      "ret_spy": -0.00033
+    },
+    {
+      "date": "2026-12-04",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.59,
+      "longs": [
+        {
+          "ticker": "IWD",
+          "score": 25.0,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "XBI",
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IFRA",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IYT",
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "JETS",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "VNM",
+          "score": 25.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "BCD",
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "FCG",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "DIA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IYR",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "KBWP",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XLC",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "EWC",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "NANR",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XBI",
+          "side": "short",
+          "reason": "ratio_recovered_100"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "IWD": 0.118,
+        "XBI": 0.118,
+        "IFRA": 0.118,
+        "IYT": 0.118,
+        "JETS": 0.118,
+        "SGOV": 0.59,
+        "VNM": -0.06,
+        "BCD": -0.06,
+        "FCG": -0.06
+      },
+      "costs": {
+        "commission": 16.57,
+        "slippage": 70.11,
+        "borrow": 0.0
+      },
+      "turnover": 1.553837,
+      "nav_net": 90244.7,
+      "nav_gross": 95547.76,
+      "nav_spy": 98998.65,
       "ret_net": null,
       "ret_gross": null,
       "ret_spy": null

@@ -1,6 +1,6 @@
 # RRA Portfolio Backtest — 130/30 RRG rules book
 
-Generated: 2026-12-01T09:09:52 · rules version `cal-1.0` · calibrated_through: 2026-11-27
+Generated: 2026-12-05T20:39:53 · rules version `cal-1.0` · calibrated_through: 2026-11-27
 
 ## Methodology
 
@@ -16,11 +16,11 @@ Generated: 2026-12-01T09:09:52 · rules version `cal-1.0` · calibrated_through:
 
 | Series | Cum | Ann | Vol | Sharpe | MaxDD | Hit vs SPY | Turnover/rebal | Cost drag |
 |---|---|---|---|---|---|---|---|---|
-| RRA-130/30 (net) | -8.7% | -15.5% | 6.6% | -1.77 | -10.4% | 39% | 153.1% | $2,738 |
-| RRA-130/30 (gross) | -3.7% | -6.7% | 6.7% | -1.01 | -7.0% | 46% | — | — |
-| SPY 100% | -1.0% | -1.8% | 18.0% | -0.01 | -11.4% | 0% | — | — |
+| RRA-130/30 (net) | -9.7% | -16.7% | 6.6% | -1.98 | -11.0% | 38% | 153.2% | $2,827 |
+| RRA-130/30 (gross) | -4.5% | -7.8% | 6.6% | -1.20 | -7.2% | 45% | — | — |
+| SPY 100% | -1.0% | -1.8% | 17.6% | -0.02 | -11.4% | 0% | — | — |
 
-~28 weekly intervals — illustrative; parameters per the rules file version above (seed until T2 calibration, calibrated thereafter).
+~29 weekly intervals — illustrative; parameters per the rules file version above (seed until T2 calibration, calibrated thereafter).
 
 ## Weekly book
 
@@ -54,7 +54,8 @@ Generated: 2026-12-01T09:09:52 · rules version `cal-1.0` · calibrated_through:
 | 2026-11-06 | XBI,XLB,XLY | EWZ,CPER | SGOV 78% | 0.25% | 2.59% | 92,103 |
 | 2026-11-13 | XLF,XRT,INDA,VNM | — | SGOV 60% | -1.36% | -8.56% | 92,276 |
 | 2026-11-20 | CORN,IYF,ITB,VBR,HYG,TLT,UNG,XLU,IYR | CLOU,ARKK,GDX | SGOV 12% | 0.49% | 5.58% | 90,902 |
-| 2026-11-27 | KBWP,DIA,IYR,XLC | XBI,EWC,NANR | SGOV 71% |  |  | 91,216 |
+| 2026-11-27 | KBWP,DIA,IYR,XLC | XBI,EWC,NANR | SGOV 71% | -0.97% | -0.03% | 91,216 |
+| 2026-12-04 | IWD,XBI,IFRA,IYT,JETS | VNM,BCD,FCG | SGOV 59% |  |  | 90,245 |
 
 ## Caveats
 

@@ -5576,3 +5576,15 @@ dashboard remote and the live Pages URL returns 200. If it is absent or still
 404s then, file a small documentation/pipeline follow-up blocker.
 
 Status: **RRA-DOCS-T1 accepted.**
+
+## LIGHTWEIGHT-CHART-BRAINSTORM (2026-12-05) — implementation plan requested
+
+User interview completed for a proposed Lightweight Charts analysis workbench. Agreed v1 direction: new chart-first Streamlit single-symbol deep-dive page; Flight SQL; adjusted OHLCV; bars/candles; daily/weekly/monthly; 3-year default; continuous left-edge visible-range volume profile using typical-price automatic binning; SMA/EMA + MACD + Bollinger/ATR menu; OHLCV+indicator crosshair readout; hybrid SQL/Python + client-side visible-range calculations; fastest prototype path but extensible architecture. No implementation authorized yet.
+
+## LIGHTWEIGHT-CHART-BRAINSTORM revision (2026-12-05)
+
+User revised v1 scope: candlesticks only; PPO fast/slow/histogram replaces MACD; user-defined WMA overlays replace SMA/EMA with defaults fast=4 and slow=14; all technical indicators must be toggle-able. Other prior decisions unchanged unless explicitly revised.
+
+## LIGHTWEIGHT-CHART-BRAINSTORM integration decision (2026-12-05)
+
+User confirmed integration target: new top-level tab inside existing `scripts/report_app.py`, not a separate Streamlit multipage page.
