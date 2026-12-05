@@ -8099,3 +8099,34 @@ Verdict: APPROVED. No blocking findings. Non-blocking advisories: (a) no frame_m
 [2026-12-05T00:00:00+00:00] [ORCHESTRATOR] registered LC-T1/LC-T2/LC-T3 Lightweight Charts Deep Dive implementation DAG. Tasks are executor-owned, sequential via depends_on, with structured acceptance criteria. No implementation performed by orchestrator.
 
 [2026-12-05T22:18:15.996096+00:00] [EXECUTOR] claimed LC-T1
+[2026-12-05T22:23:35.660718+00:00] [EXECUTOR] completed LC-T1 -> src/deep_dive.py: injection-safe build_ohlcv_sql (validated ticker token, whitelist timeframe, strict ISO dates); daily ASC + weekly nominal-Friday (date_trunc('week',Date)::DATE+4) / monthly last_day aggregation with arg_min/arg_max/max/min/sum; load_ohlcv via fetch_fn with normalization; vectorized add_indicators (WMA rolling dot, EMA PPO line/signal/histogram, Bollinger population sd ddof=0, Wilder-style ATR ewm alpha=1/n); build_chart_payload emits JSON-safe candles/volume/9 indicator series/toggles. tests/test_deep_dive.py: 87 tests incl. in-memory DuckDB goldens (weekly/monthly/partial-week), hand-computed WMA/PPO/BB/ATR goldens, JSON-serialization/allow_nan=False, injection+validation. --verify LC-T1: 3/3 PASS (pytest 87/87, api ok, check_loops 18 files).
+Evidence map:
+[
+  {
+    "id": "LC-T1-AC1",
+    "check": "Deep-dive backend unit and golden tests pass",
+    "command": "python -m pytest tests/test_deep_dive.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 82%]\n...............                                                          [100%]\n87 passed in 2.06s\n"
+  },
+  {
+    "id": "LC-T1-AC2",
+    "check": "Public API constants and functions exist with approved defaults",
+    "command": "python -c \"import src.deep_dive as m; assert m.TIMEFRAMES==('daily','weekly','monthly'); assert m.DEFAULT_LOOKBACK_YEARS==3; assert m.DEFAULT_WMA_FAST==4; assert m.DEFAULT_WMA_SLOW==14; assert m.DEFAULT_PPO_FAST==12; assert m.DEFAULT_PPO_SLOW==26; assert m.DEFAULT_PPO_SIGNAL==9; assert callable(m.build_ohlcv_sql) and callable(m.load_ohlcv) and callable(m.add_indicators) and callable(m.build_chart_payload); print('api ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "api ok\n"
+  },
+  {
+    "id": "LC-T1-AC3",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  }
+]
