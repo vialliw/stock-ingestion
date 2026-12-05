@@ -8220,3 +8220,104 @@ Evidence map:
     "output": "No unjustified loops found. (18 files checked)\n"
   }
 ]
+
+## LC-T2 Challenger C independent review (2026-12-05) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every gate in the challenger session and adversarially audited the
+JS contract, vendored library, and static tests. No blocking findings;
+four non-blocking advisories noted.
+
+- `python scripts/poll_tasks.py --verify LC-T2` — **ALL PASS, 4/4**
+  (AC1 pytest 45 passed in 1.45s; AC2 static contract ok; AC3 wrapper
+  api ok; AC4 loop gate exit 0, 18 files).
+- `python -m pytest tests/test_lightweight_deep_dive_component.py -q` —
+  **45 passed in 1.56s** (exit 0).
+- `python scripts/check_loops.py --src-dir src` — **exit 0**, 18 files.
+- Scope (`git show --stat` on f08e134, a37e52d, fd9f15b): implementation
+  commit a37e52d touches ONLY the six declared output_files
+  (`scripts/lightweight_deep_dive/__init__.py` +98,
+  `frontend/index.html` +59, `frontend/deep_dive_chart.js` +735,
+  `frontend/vendor/lightweight-charts.standalone.production.js` +7,
+  `frontend/vendor/LIGHTWEIGHT_CHARTS_LICENSE.txt` +201,
+  `tests/test_lightweight_deep_dive_component.py` +381) plus blackboard
+  files. Claim f08e134 and STATE fd9f15b are blackboard-only. No stray
+  `src/` or `tests/` edits; tree clean.
+- Vendored library: `lightweight-charts.standalone.production.js` is
+  180,427 bytes; header `TradingView Lightweight Charts™ v5.0.8`,
+  Apache-2.0; tail `version:function(){return"5.0.8"}` and
+  `window.LightweightCharts=vr`. License file 11,347 bytes, Apache 2.0.
+  No CDN/network dependency (component JS+HTML have no `http://` /
+  `https://` / `fetch(` / `XMLHttpRequest` / `import(` / `axios` /
+  `cdn.`; index.html script srcs are relative and verified present).
+- v5 API correctness (audited by inspection — no Node available):
+  `chart.addSeries(LightweightCharts.CandlestickSeries|LineSeries|
+  HistogramSeries, options, paneIndex)` matches the v5 series-definition
+  API; `candleSeries.attachPrimitive(primitive)` with
+  `attached({chart,series,requestUpdate})` / `detached()` /
+  `paneViews()` / `updateAllViews()` / `autoscaleInfo()->null` /
+  `useMediaCoordinateSpace` / `series.priceToCoordinate(price)` are all
+  valid v5 primitive patterns. `chart.panes()[i].getHeight()` and
+  `setStretchFactor()` are valid v5 pane API. The volume profile
+  primitive redraws on visible-range change:
+  `subscribeVisibleLogicalRangeChange(scheduleVolumeProfileRecalc)` →
+  rAF (throttled by `rafPending` flag, at most one recalc per frame —
+  per-frame throttle, NOT debounce) → `setProfile()` →
+  `_requestUpdate()` → chart redraw → `paneViews().renderer().draw()`.
+- Contract audit (file:line): candlesticks only, pane 0
+  (deep_dive_chart.js:560-571); volume histogram pane 1 with
+  `priceFormat:{type:'volume'}` (:588-593); WMA fast/slow + Bollinger
+  overlays on pane 0 only when toggled (:598-608); PPO
+  line/signal/histogram + ATR in dynamic lower panes via `nextPane`
+  counter only when toggled (:610-642); pane stretch 4:1 (:644-650);
+  volume profile primitive anchored LEFT edge `PROFILE_ANCHOR_X=0`,
+  `fillRect(PROFILE_ANCHOR_X, y, w, h)` (:58, :265); typical price
+  `(bar.high+bar.low+bar.close)/3` (:106-108); bin count
+  `clamp(24,80,floor(paneHeightPx/8))` (:97-103, :61-63); widths
+  normalized to max bin volume `bin.volume/profile.maxVolume` (:263);
+  POC highlighted (:240-248, :264); `autoscaleInfo()->null` (:209-211);
+  crosshair readout `subscribeCrosshairMove(updateLegend)` with
+  time/OHLCV + enabled indicator rows (:675, :412-457); all six toggles
+  honored `wma_fast/wma_slow/ppo/bollinger/atr/volume_profile`
+  (:598-668); empty-state div + `chart.remove()` + `ResizeObserver`
+  (:53, :471-477, :679-693); component-protocol shim
+  `componentReady`/`streamlit:render`/`setFrameHeight` (:724, :702-722,
+  :89-91); lazy `declare_component` with no import side effects
+  (__init__.py:35-44); strict-JSON `allow_nan=False` payload validation
+  (__init__.py:59-65).
+- Tests non-vacuous: 45 tests. Static JS contract checks use structural
+  regexes (not bare token-greps) — e.g.
+  `test_volume_histogram_in_lower_pane` regex-pins `addSeries(
+  HistogramSeries, {priceFormat:{type:'volume'}...}, 1)`;
+  `test_no_autoscale_impact` regex-pins
+  `autoscaleInfo = function() { return null`;
+  `test_typical_price_expression` regex-pins the exact formula;
+  `test_automatic_bin_count_rule` pins the clamp constants and floor
+  division. `TestVolumeProfileReference` is a Python-readable mirror
+  that pins binning semantics (golden values, clamp edges 24/80, flat
+  price single-bin, empty input) — meaningful even though it is a
+  Python re-implementation, not the JS itself. Wrapper tests exercise
+  real `build_chart_payload` round-trip with `allow_nan=False`.
+
+Non-blocking advisories (do not gate LC-T2):
+A. The static tests cannot execute the JS (no Node installed), so v5
+   runtime API correctness is verified by inspection only. The
+   implementation matches documented v5 patterns; this is an inherent
+   limitation acknowledged by the contract, not a defect.
+B. `_draw` skips any bin where `priceToCoordinate` returns null for
+   either edge (deep_dive_chart.js:255-259). A bin partially in view
+   (one edge above/below the visible price range) is skipped entirely
+   rather than clipped. Minor visual gap; not a contract violation.
+C. `test_no_http_or_https_in_component_files` checks only
+   `deep_dive_chart.js` + `index.html`, NOT the vendored library,
+   whose header comment contains `https://www.apache.org/licenses/
+   LICENSE-2.0`. Intentional — a license URL in a comment is not a
+   runtime dependency. Documented here for transparency.
+D. `TestVolumeProfileReference` is a Python mirror of the binning
+   algorithm, not the JS itself. If the JS and Python diverge, only
+   the JS regex contract tests would catch it. Acceptable given no
+   Node; the regex tests pin the structural invariants.
+
+Status: **LC-T2 Challenger review APPROVED.** Ready for Critic D final
+acceptance. LC-T3 (report_app tab integration) remains unblocked
+pending Critic D.

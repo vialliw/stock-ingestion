@@ -1,6 +1,90 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Executor B: LC-T2 done — Deep Dive static component)
+Last Updated: 2026-12-05 (Challenger C: LC-T2 review APPROVED)
 Current Branch: main
+
+## LC-T2 Challenger C independent review (2026-12-05) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every gate in the challenger session and adversarially audited the
+JS contract, vendored library, and static tests. No blocking findings;
+four non-blocking advisories noted.
+
+- `python scripts/poll_tasks.py --verify LC-T2` — **ALL PASS, 4/4**
+  (AC1 pytest 45 passed; AC2 static contract ok; AC3 wrapper api ok;
+  AC4 loop gate exit 0, 18 files).
+- `python -m pytest tests/test_lightweight_deep_dive_component.py -q` —
+  **45 passed in 1.56s** (exit 0).
+- `python scripts/check_loops.py --src-dir src` — **exit 0**, 18 files.
+- Scope (`git show --stat` on f08e134, a37e52d, fd9f15b): implementation
+  commit a37e52d touches ONLY the six declared output_files plus
+  blackboard. Claim and STATE commits are blackboard-only. No stray
+  `src/` or `tests/` edits; tree clean.
+- Vendored library: 180,427 bytes; header `Lightweight Charts™ v5.0.8`,
+  Apache-2.0; tail `version:function(){return"5.0.8"}` +
+  `window.LightweightCharts=vr`. License 11,347 bytes, Apache 2.0. No
+  CDN/network dependency (no `http(s)://`, `fetch(`, `XMLHttpRequest`,
+  `import(`, `axios`, `cdn.` in component JS+HTML; index.html script
+  srcs are relative and verified present).
+- v5 API correctness (audited by inspection — no Node): `addSeries(
+  CandlestickSeries|LineSeries|HistogramSeries, options, paneIndex)`
+  matches the v5 series-definition API; `attachPrimitive` with
+  `attached/detached/paneViews/updateAllViews/autoscaleInfo()->null/
+  useMediaCoordinateSpace/priceToCoordinate` are valid v5 primitive
+  patterns; `chart.panes()[i].getHeight()/setStretchFactor()` valid v5
+  pane API. Volume profile redraws on visible-range change:
+  `subscribeVisibleLogicalRangeChange` → rAF (per-frame `rafPending`
+  throttle, NOT debounce) → `setProfile` → `_requestUpdate` → redraw.
+- Contract audit (file:line): candlesticks only pane 0 (:560-571);
+  volume histogram pane 1 `priceFormat:{type:'volume'}` (:588-593);
+  WMA fast/slow + Bollinger overlays on pane 0 only when toggled
+  (:598-608); PPO line/signal/histogram + ATR in dynamic lower panes
+  via `nextPane` counter only when toggled (:610-642); pane stretch 4:1
+  (:644-650); volume profile anchored LEFT edge `PROFILE_ANCHOR_X=0`,
+  `fillRect(PROFILE_ANCHOR_X, y, w, h)` (:58, :265); typical price
+  `(bar.high+bar.low+bar.close)/3` (:106-108); bin count
+  `clamp(24,80,floor(paneHeightPx/8))` (:97-103, :61-63); widths
+  normalized to max bin volume (:263); POC highlighted (:240-248,
+  :264); `autoscaleInfo()->null` (:209-211); crosshair readout
+  `subscribeCrosshairMove(updateLegend)` with time/OHLCV + enabled
+  indicator rows (:675, :412-457); all six toggles honored
+  (:598-668); empty-state + `chart.remove()` + `ResizeObserver`
+  (:53, :471-477, :679-693); component-protocol shim
+  `componentReady`/`streamlit:render`/`setFrameHeight` (:724,
+  :702-722, :89-91); lazy `declare_component` no side effects
+  (__init__.py:35-44); strict-JSON `allow_nan=False` validation
+  (__init__.py:59-65).
+- Tests non-vacuous: 45 tests. Static JS contract checks use structural
+  regexes (not bare token-greps) — e.g.
+  `test_volume_histogram_in_lower_pane` regex-pins the exact
+  `addSeries(HistogramSeries, {priceFormat:{type:'volume'}...}, 1)`;
+  `test_no_autoscale_impact` regex-pins
+  `autoscaleInfo = function() { return null`;
+  `test_typical_price_expression` regex-pins the exact formula;
+  `test_automatic_bin_count_rule` pins the clamp constants and floor
+  division. `TestVolumeProfileReference` is a Python-readable mirror
+  that pins binning semantics (golden values, clamp edges 24/80, flat
+  price single-bin, empty input). Wrapper tests exercise real
+  `build_chart_payload` round-trip with `allow_nan=False`.
+
+Non-blocking advisories (do not gate LC-T2):
+A. Static tests cannot execute the JS (no Node); v5 runtime API
+   correctness is verified by inspection only. Inherent limitation
+   acknowledged by the contract, not a defect.
+B. `_draw` skips any bin where `priceToCoordinate` returns null for
+   either edge (deep_dive_chart.js:255-259). A bin partially in view is
+   skipped entirely rather than clipped. Minor visual gap; not a
+   contract violation.
+C. `test_no_http_or_https_in_component_files` checks only
+   `deep_dive_chart.js` + `index.html`, NOT the vendored library,
+   whose header contains `https://www.apache.org/licenses/LICENSE-2.0`.
+   Intentional — a license URL in a comment is not a runtime dependency.
+D. `TestVolumeProfileReference` is a Python mirror of the binning
+   algorithm, not the JS itself. If JS and Python diverge, only the JS
+   regex contract tests would catch it. Acceptable given no Node.
+
+Status: **LC-T2 Challenger review APPROVED.** Ready for Critic D final
+acceptance. LC-T3 (report_app tab integration) remains unblocked pending
+Critic D.
 
 ## LC-T2 Executor completion (2026-12-05) — Deep Dive static component
 
