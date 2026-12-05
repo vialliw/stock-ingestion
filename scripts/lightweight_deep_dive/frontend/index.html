@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Dive Chart</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+  }
+  #chart-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  #legend {
+    position: absolute;
+    left: 12px;
+    top: 8px;
+    z-index: 20;
+    padding: 4px 8px;
+    font: 12px/1.6 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #374151;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 3px;
+    pointer-events: none;
+    white-space: pre-wrap;
+  }
+  #empty-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 14px -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #6b7280;
+    background: #ffffff;
+    z-index: 30;
+  }
+  #empty-state[hidden] {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div id="chart-container">
+  <div id="legend"></div>
+  <div id="empty-state" hidden>No chart data for this selection.</div>
+</div>
+<!-- Vendored Lightweight Charts standalone build (v5.0.8, Apache-2.0). -->
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="deep_dive_chart.js"></script>
+</body>
+</html>

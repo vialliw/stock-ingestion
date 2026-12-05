@@ -8180,3 +8180,43 @@ Verdict: LC-T1 stands done. Deep-dive backend accepted. LC-T2 remains unblocked 
 [2026-12-05T00:00:00+00:00] [ORCHESTRATOR] LC-T1 cycle closed: executor done, challenger APPROVED, critic FINAL ACCEPTANCE PASS. Proceeding to LC-T2 executor implementation.
 
 [2026-12-05T22:27:08.378627+00:00] [EXECUTOR] claimed LC-T2
+[2026-12-05T22:29:57.236613+00:00] [EXECUTOR] completed LC-T2 -> Static Lightweight Charts Deep Dive component implemented. Vendored exact Lightweight Charts v5.0.8 standalone production bundle (180KB, window.LightweightCharts global verified) + Apache-2.0 license in frontend/vendor — no CDN/network dependency. Python wrapper scripts/lightweight_deep_dive/__init__.py uses streamlit.components.v1.declare_component with static path (lazy declaration, zero import side effects) and exports render_deep_dive_chart(payload, height=720, key=None) with strict-JSON allow_nan=False validation. Frontend (plain HTML/JS, no build): candlesticks in main pane 0; volume histogram pane 1; WMA fast/slow + Bollinger overlays when toggled; PPO line/signal/histogram and ATR in dynamic lower panes only when toggled; crosshair legend readout (time, OHLCV, enabled indicator values); visible-range volume profile as series primitive anchored at left edge (fillRect x=0), typical price (h+l+c)/3, bin count clamp(24,80,floor(height/8)), widths normalized to max bin volume, autoscaleInfo returns null (no autoscale impact), continuous recalc via subscribeVisibleLogicalRangeChange + requestAnimationFrame (at most one per frame, rafPending flag). ResizeObserver + dispose + empty-state handled. Verify: ALL PASS 4/4 — AC1 pytest tests/test_lightweight_deep_dive_component.py 45 passed in 1.52s; AC2 static contract ok; AC3 wrapper api ok; AC4 check_loops exit 0 (18 files).
+Evidence map:
+[
+  {
+    "id": "LC-T2-AC1",
+    "check": "Static component unit/contract tests pass",
+    "command": "python -m pytest tests/test_lightweight_deep_dive_component.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ".............................................                            [100%]\n45 passed in 1.48s\n"
+  },
+  {
+    "id": "LC-T2-AC2",
+    "check": "Vendored chart library, license, component wrapper, and no-CDN invariant are present",
+    "command": "python -c \"from pathlib import Path; root=Path('scripts/lightweight_deep_dive/frontend'); assert (root/'vendor/lightweight-charts.standalone.production.js').stat().st_size>100000; assert (root/'vendor/LIGHTWEIGHT_CHARTS_LICENSE.txt').stat().st_size>1000; js=(root/'deep_dive_chart.js').read_text(encoding='utf-8'); html=(root/'index.html').read_text(encoding='utf-8'); assert 'http://' not in js+html and 'https://' not in js+html; assert 'CandlestickSeries' in js and 'subscribeVisibleLogicalRangeChange' in js and 'requestAnimationFrame' in js; print('static contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "static contract ok\n"
+  },
+  {
+    "id": "LC-T2-AC3",
+    "check": "Python wrapper exposes render_deep_dive_chart",
+    "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import lightweight_deep_dive as m; assert callable(m.render_deep_dive_chart); print('wrapper api ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "wrapper api ok\n"
+  },
+  {
+    "id": "LC-T2-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  }
+]

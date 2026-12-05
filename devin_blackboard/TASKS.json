@@ -6078,7 +6078,7 @@
     "title": "Static Lightweight Charts component: candlesticks, panes, toggled indicators, crosshair readout, and continuous left-edge visible-range volume profile",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T1"
     ],
