@@ -6032,5 +6032,144 @@
         "command": "python scripts/check_loops.py --src-dir src"
       }
     ]
+  },
+  {
+    "id": "LC-T1",
+    "title": "Deep-dive chart backend: OHLCV SQL adapter, timeframe aggregation, indicator engine, and chart payload schema",
+    "role": "executor",
+    "assigned_to": "B",
+    "status": "todo",
+    "depends_on": [],
+    "input_files": [
+      "src/db.py",
+      "src/db_challenger.py",
+      "src/config.py",
+      "scripts/report_app.py",
+      "README.md"
+    ],
+    "output_files": [
+      "src/deep_dive.py",
+      "tests/test_deep_dive.py"
+    ],
+    "note": "Implement the backend for the user-approved Lightweight Charts Deep Dive tab. Requirements verbatim/contract: (1) New module src/deep_dive.py only; tests in tests/test_deep_dive.py. (2) Data source is daily_close. Date/Ticker/Open/High/Low/Close/Volume are the adjusted OHLCV contract; do not use RawClose for chart prices. (3) Public constants: TIMEFRAMES=('daily','weekly','monthly'), DEFAULT_LOOKBACK_YEARS=3, DEFAULT_WMA_FAST=4, DEFAULT_WMA_SLOW=14, DEFAULT_PPO_FAST=12, DEFAULT_PPO_SLOW=26, DEFAULT_PPO_SIGNAL=9, DEFAULT_BOLLINGER_WINDOW=20, DEFAULT_BOLLINGER_STD=2.0, DEFAULT_ATR_WINDOW=14. (4) Public functions: build_ohlcv_sql(symbol,timeframe,start_date,end_date), load_ohlcv(symbol,timeframe,start_date,end_date,fetch_fn), add_indicators(df, wma_fast=4,wma_slow=14,ppo_fast=12,ppo_slow=26,ppo_signal=9,bollinger_window=20,bollinger_std=2.0,atr_window=14), build_chart_payload(df,symbol,timeframe,toggles). Validate timeframe against TIMEFRAMES and positive integer/float parameters; do not enforce fast<slow because the user said user-defined. (5) SQL must be injection-safe by construction: symbol is a validated ticker token or embedded only after strict validation; timeframe is whitelist branching; dates are ISO yyyy-mm-dd. (6) daily selects rows ordered by Date ascending. weekly/monthly aggregate in SQL from daily_close: first Open by Date using arg_min(Open,Date), last Close by Date using arg_max(Close,Date), max High, min Low, sum Volume. Weekly key MUST match the project convention nominal Friday (date_trunc('week', Date)::DATE + 4). Monthly key should be the calendar month-end date. Output ordered ascending. (7) Indicators must be vectorized pandas/numpy, no explicit loops. WMA fast/slow on Close. PPO is standard EMA-based PPO: fast EMA and slow EMA of Close, ppo=100*(fast-slow)/slow, signal=EMA(ppo,ppo_signal), histogram=ppo-signal. Bollinger central=SMA(window), upper/lower=central +/- std multiplier * standard deviation, with sample/population choice documented and tested. ATR uses True Range and Wilder-style or clearly documented EMA smoothing consistently tested. (8) build_chart_payload returns JSON-serializable primitive types suitable for Lightweight Charts: meta (symbol,timeframe,price_basis='adjusted'), options including light theme, series mapping containing candles, volume, wma_fast, wma_slow, ppo, ppo_signal, ppo_histogram, bollinger_upper, bollinger_central, bollinger_lower, atr; toggles echoing user-provided enable flags for wma_fast,wma_slow,ppo,bollinger,atr,volume_profile. Drop NaN/None indicator points while preserving ascending unique times. Dates may use 'YYYY-MM-DD' business-day strings. (9) Tests must be meaningful: in-memory DuckDB golden tests for daily/weekly/monthly SQL semantics including partial period ordering; hand-computed golden tests for WMA/PPO/BB/ATR; payload JSON serialization test proving required keys/toggles/no NaN; validation tests. (10) Follow project performance hierarchy; no unjustified Python loops. Do not edit any file outside output_files plus blackboard files.",
+    "acceptance_criteria": [
+      {
+        "id": "LC-T1-AC1",
+        "check": "Deep-dive backend unit and golden tests pass",
+        "command": "python -m pytest tests/test_deep_dive.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T1-AC2",
+        "check": "Public API constants and functions exist with approved defaults",
+        "command": "python -c \"import src.deep_dive as m; assert m.TIMEFRAMES==('daily','weekly','monthly'); assert m.DEFAULT_LOOKBACK_YEARS==3; assert m.DEFAULT_WMA_FAST==4; assert m.DEFAULT_WMA_SLOW==14; assert m.DEFAULT_PPO_FAST==12; assert m.DEFAULT_PPO_SLOW==26; assert m.DEFAULT_PPO_SIGNAL==9; assert callable(m.build_ohlcv_sql) and callable(m.load_ohlcv) and callable(m.add_indicators) and callable(m.build_chart_payload); print('api ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T1-AC3",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      }
+    ]
+  },
+  {
+    "id": "LC-T2",
+    "title": "Static Lightweight Charts component: candlesticks, panes, toggled indicators, crosshair readout, and continuous left-edge visible-range volume profile",
+    "role": "executor",
+    "assigned_to": "B",
+    "status": "todo",
+    "depends_on": [
+      "LC-T1"
+    ],
+    "input_files": [
+      "src/deep_dive.py",
+      "tests/test_deep_dive.py"
+    ],
+    "output_files": [
+      "scripts/lightweight_deep_dive/__init__.py",
+      "scripts/lightweight_deep_dive/frontend/index.html",
+      "scripts/lightweight_deep_dive/frontend/deep_dive_chart.js",
+      "scripts/lightweight_deep_dive/frontend/vendor/lightweight-charts.standalone.production.js",
+      "scripts/lightweight_deep_dive/frontend/vendor/LIGHTWEIGHT_CHARTS_LICENSE.txt",
+      "tests/test_lightweight_deep_dive_component.py"
+    ],
+    "note": "Implement the project-owned static Streamlit component for the approved Deep Dive tab. Requirements verbatim/contract: (1) Use Lightweight Charts v5.0.8 exactly unless download is impossible; vendor scripts/lightweight_deep_dive/frontend/vendor/lightweight-charts.standalone.production.js and LIGHTWEIGHT_CHARTS_LICENSE.txt in the repo. No CDN or runtime internet dependency. If 5.0.8 cannot be used, document the exact substitute version in the component report and tests must assert the chosen version constant. (2) Plain static HTML/JS component, no React and no Node build required (node is not installed). Use streamlit.components.v1.declare_component with a static path in scripts/lightweight_deep_dive/__init__.py and export render_deep_dive_chart(payload,height=720,key=None). Keep import side effects minimal enough for tests. (3) Frontend uses the payload contract produced by src.deep_dive.build_chart_payload: candles, volume, wma_fast, wma_slow, ppo, ppo_signal, ppo_histogram, bollinger_upper, bollinger_central, bollinger_lower, atr, plus toggles. Candlesticks only; do not implement an OHLC-bar toggle. Fixed light theme. (4) Render price candles in main pane; volume histogram in a lower pane; PPO line/signal/histogram in a dynamic lower pane only when toggled; ATR in a dynamic lower pane only when toggled; WMA fast/slow and Bollinger overlays only when toggled. All technical indicators are toggle-able, including volume_profile. (5) Crosshair/legend readout shows time, OHLCV, and current values for enabled indicators. (6) Implement visible-range volume profile as a Lightweight Charts primitive/custom overlay anchored at the LEFT edge of the main price pane. It must not affect price autoscaling. Typical-price binning exactly (high+low+close)/3. Automatic bin count rule: clamp(24,80,floor(main pane height px / 8)). Widths normalized to max visible bin volume. Recalculate continuously during zoom/pan by subscribing to visible logical range changes and scheduling at most one recalculation per requestAnimationFrame (this is continuous per-frame throttling, not a debounce). (7) Handle resize/dispose and missing/empty data defensively. No external network calls. No secrets. (8) Tests must be meaningful despite no Node: validate files exist and are non-trivial; validate no http(s) CDN references in HTML/JS; validate exact version/license metadata; validate Python wrapper API and JSON serialization behavior; statically validate key behavioral contracts in the JS source (candlestick series, pane indices, visible logical-range subscription, requestAnimationFrame, typical-price expression, left-edge anchoring, autoscale disabled/null, all toggle keys). If feasible, factor profile binning into a pure JS function with a Python-readable reference fixture, but do not add a Node dependency. Do not edit files outside output_files plus blackboard files.",
+    "acceptance_criteria": [
+      {
+        "id": "LC-T2-AC1",
+        "check": "Static component unit/contract tests pass",
+        "command": "python -m pytest tests/test_lightweight_deep_dive_component.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2-AC2",
+        "check": "Vendored chart library, license, component wrapper, and no-CDN invariant are present",
+        "command": "python -c \"from pathlib import Path; root=Path('scripts/lightweight_deep_dive/frontend'); assert (root/'vendor/lightweight-charts.standalone.production.js').stat().st_size>100000; assert (root/'vendor/LIGHTWEIGHT_CHARTS_LICENSE.txt').stat().st_size>1000; js=(root/'deep_dive_chart.js').read_text(encoding='utf-8'); html=(root/'index.html').read_text(encoding='utf-8'); assert 'http://' not in js+html and 'https://' not in js+html; assert 'CandlestickSeries' in js and 'subscribeVisibleLogicalRangeChange' in js and 'requestAnimationFrame' in js; print('static contract ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2-AC3",
+        "check": "Python wrapper exposes render_deep_dive_chart",
+        "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import lightweight_deep_dive as m; assert callable(m.render_deep_dive_chart); print('wrapper api ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2-AC4",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      }
+    ]
+  },
+  {
+    "id": "LC-T3",
+    "title": "Integrate Deep Dive as a new top-level tab in report_app.py with configured-universe controls and Flight SQL data path",
+    "role": "executor",
+    "assigned_to": "B",
+    "status": "todo",
+    "depends_on": [
+      "LC-T2"
+    ],
+    "input_files": [
+      "scripts/report_app.py",
+      "src/config.py",
+      "src/config.yaml",
+      "src/deep_dive.py",
+      "scripts/lightweight_deep_dive/__init__.py",
+      "tests/test_report_app.py"
+    ],
+    "output_files": [
+      "scripts/report_app.py",
+      "tests/test_report_app.py",
+      "tests/test_deep_dive_integration.py"
+    ],
+    "note": "Integrate the approved Lightweight Charts Deep Dive module into the existing Streamlit report app. Requirements verbatim/contract: (1) Add a NEW top-level tab inside existing scripts/report_app.py st.tabs structure; label exactly 'Deep Dive'. Do not restructure to Streamlit multipage. Existing tabs and behavior must remain intact. (2) Implement _render_deep_dive_tab(st,config) in scripts/report_app.py, delegating data/indicator logic to src.deep_dive and rendering through scripts/lightweight_deep_dive.render_deep_dive_chart. Keep report_app importable without streamlit side effects. (3) Symbol selector choices come from config.ingestion.tickers (configured universe). Chart-first layout: controls inside a compact sidebar or collapsed expander, not dominating the chart. (4) Controls: symbol selectbox; timeframe selectbox daily/weekly/monthly with daily default; start/end date controls defaulting to latest 3 years where possible; toggles for wma_fast,wma_slow,ppo,bollinger,atr,volume_profile; user-defined WMA fast and slow lengths defaulting 4 and 14. All indicator toggles must be independent. Candlesticks only. (5) Data retrieval uses the existing Flight-first cached path cached_fetch_dataframe(st, sql, config), then src.deep_dive.load/add/build pipeline. Do not open a writable DuckDB connection. Handle empty/failed data with st.warning/info, not exceptions. (6) Keep heights desktop-appropriate and fixed light theme. (7) Add meaningful tests in tests/test_deep_dive_integration.py (and update tests/test_report_app.py only if needed): import safety; tab label and wiring; control defaults/toggle keys through a fake st harness or factored helper; SQL/data path uses cached_fetch_dataframe; empty data path; full regression protection. Do not edit files outside output_files plus blackboard files.",
+    "acceptance_criteria": [
+      {
+        "id": "LC-T3-AC1",
+        "check": "Deep-dive integration and report-app focused tests pass",
+        "command": "python -m pytest tests/test_deep_dive_integration.py tests/test_report_app.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T3-AC2",
+        "check": "Deep Dive renderer exists and report_app remains import-safe",
+        "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import report_app; assert callable(report_app._render_deep_dive_tab); src=open('scripts/report_app.py',encoding='utf-8').read(); assert 'Deep Dive' in src; print('integration api ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T3-AC3",
+        "check": "Full test suite passes",
+        "command": "python -m pytest tests/ -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T3-AC4",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      }
+    ]
   }
 ]

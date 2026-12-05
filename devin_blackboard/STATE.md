@@ -5588,3 +5588,13 @@ User revised v1 scope: candlesticks only; PPO fast/slow/histogram replaces MACD;
 ## LIGHTWEIGHT-CHART-BRAINSTORM integration decision (2026-12-05)
 
 User confirmed integration target: new top-level tab inside existing `scripts/report_app.py`, not a separate Streamlit multipage page.
+
+## LC Deep Dive implementation cycle registered (2026-12-05)
+
+Registered sequential executor tasks:
+
+- **LC-T1** backend data adapter + indicators + payload schema (`src/deep_dive.py`, tests).
+- **LC-T2** static vendored Lightweight Charts component + continuous visible-range volume profile.
+- **LC-T3** `report_app.py` top-level **Deep Dive** tab integration.
+
+Key approved scope: candlesticks only; configured-universe symbol selector; adjusted OHLCV via Flight SQL; daily/weekly/monthly; 3-year default; user-defined WMA fast/slow default 4/14; PPO line/signal/histogram; Bollinger; ATR; every indicator toggle-able; left-edge continuous visible-range volume profile using typical price and automatic binning; chart-first light-theme desktop layout.
