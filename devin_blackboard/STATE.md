@@ -1,6 +1,43 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Challenger C: LC-T1 independent review APPROVED)
+Last Updated: 2026-12-05 (Critic D: LC-T1 FINAL ACCEPTANCE: PASS)
 Current Branch: main
+
+## LC-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-05)
+
+**CRITIC-D verdict: ACCEPTED.** Trusted nothing from B or C; re-ran every
+acceptance criterion verbatim in the critic session and probed the
+contract independently (HEAD 704da43; implementation commit 205c6a3).
+
+- `python scripts/poll_tasks.py --verify LC-T1` — **ALL PASS, 3/3**:
+  AC1 `pytest tests/test_deep_dive.py -q` **87 passed in 1.89s**;
+  AC2 API constants/functions `api ok`; AC3 `check_loops --src-dir src`
+  `No unjustified loops found. (18 files checked)`.
+- Independent re-run: `pytest tests/test_deep_dive.py -q` **87 passed**
+  (exit 0); `check_loops --src-dir src` **exit 0**, 18 files.
+- Scope (`git show --stat`): impl 205c6a3 touches ONLY declared
+  output_files `src/deep_dive.py` (+509) and `tests/test_deep_dive.py`
+  (+599) plus blackboard; claim/STATE/challenger commits are
+  blackboard-only. No stray `src/` or `tests/` edits; tree clean.
+- Contract audit (file:line + own probes): adjusted OHLCV only
+  (deep_dive.py:64; `RawClose` docstring-only, absent from SQL).
+  Executed generated SQL on fresh in-memory DuckDB: weekly nominal
+  Friday `(date_trunc('week', Date)::DATE + 4)` (:227) and monthly
+  `last_day(Date)` (:229) aggregates match hand-derived goldens;
+  `arg_min/arg_max/max/min/sum` confirmed. Indicators all vectorized,
+  signature defaults 4/14/12/26/9/20/2.0/14 verified via
+  `inspect.signature`; PPO EMA fast/slow/signal/histogram; Bollinger
+  population sd documented+tested; ATR True Range + Wilder ewm.
+  Payload `json.dumps(allow_nan=False)` clean; meta/options/series/
+  6-toggle contract verified live. 6 injection vectors + 4 malformed
+  dates rejected; real-world tokens accepted.
+- Tests non-vacuous: real in-memory DuckDB goldens + hand-computed
+  WMA/PPO/BB/ATR + 16 parametrized validation rejections.
+- Challenger advisories A/B/C concur non-blocking: document the PPO
+  zero-guard; redundant Ticker in GROUP BY is harmless;
+  `_positive_int(4.0)` leniency is reasonable.
+
+Status: **LC-T1 accepted by Critic D — stands done.** Orchestrator may
+close the cycle; LC-T2 (component) remains unblocked.
 
 ## LC-T1 Challenger C independent review (2026-12-05) — APPROVED
 
