@@ -1,6 +1,48 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Critic D: LC-T1 FINAL ACCEPTANCE: PASS)
+Last Updated: 2026-12-05 (Executor B: LC-T2 done — Deep Dive static component)
 Current Branch: main
+
+## LC-T2 Executor completion (2026-12-05) — Deep Dive static component
+
+Implemented the project-owned static Streamlit component (commit
+`a37e52d`), consuming the `src.deep_dive.build_chart_payload` contract:
+
+- `scripts/lightweight_deep_dive/frontend/vendor/` — exact vendored
+  Lightweight Charts **v5.0.8** standalone production bundle (180 KB,
+  `window.LightweightCharts` global, `version()=="5.0.8"` verified) +
+  `LIGHTWEIGHT_CHARTS_LICENSE.txt` (Apache-2.0). No CDN/network calls.
+- `scripts/lightweight_deep_dive/__init__.py` —
+  `streamlit.components.v1.declare_component` with static path; lazy
+  declaration (zero import side effects); exports
+  `render_deep_dive_chart(payload, height=720, key=None)` with
+  strict-JSON `allow_nan=False` payload validation.
+- `frontend/index.html` + `frontend/deep_dive_chart.js` — plain HTML/JS
+  (no build/Node): candlesticks main pane 0; volume histogram pane 1;
+  WMA fast/slow + Bollinger overlays when toggled; PPO
+  line/signal/histogram and ATR in dynamic lower panes only when
+  toggled; all 6 contract toggles incl. `volume_profile`; crosshair
+  legend readout (time, OHLCV, enabled indicator values); inline
+  component-protocol shim (componentReady/render/setFrameHeight);
+  ResizeObserver + dispose + empty-state handling.
+- Volume profile = series primitive anchored at the LEFT edge
+  (`fillRect` x=0): typical price `(h+l+c)/3`, bin count
+  `clamp(24,80,floor(paneHeightPx/8))`, widths normalized to max bin
+  volume, POC highlighted, `autoscaleInfo -> null` (no autoscale
+  impact). Continuous recalc via
+  `subscribeVisibleLogicalRangeChange` + `requestAnimationFrame`
+  (at most one recalc per frame — `rafPending` throttle, not debounce).
+- `tests/test_lightweight_deep_dive_component.py` — 45 tests: file
+  presence/size, no-http(s) invariant, vendored version/license
+  metadata, wrapper API + NaN/inf rejection + real-payload validation,
+  static JS contract (series types, pane indices, subscription, rAF,
+  typical price, left-edge anchor, autoscale null, all toggles), plus a
+  Python-readable reference mirror of the binning algorithm.
+
+Verify: `--verify LC-T2` **ALL PASS 4/4**; pytest **45/45**;
+`check_loops --src-dir src` exit 0 (18 files).
+
+Status: executor done; next Challenger C / Critic D review. LC-T3
+(report_app tab integration) remains unblocked pending review.
 
 ## LC-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-05)
 
