@@ -1,6 +1,44 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-03 (critic D: RRG-SPEED-T1 FINAL ACCEPTANCE — PASS, 4/4 ACs re-verified independently)
+Last Updated: 2026-12-05 (executor B: LC-T1 Deep-Dive backend complete, verify 3/3 PASS)
 Current Branch: main
+
+## LC-T1 Executor completion (2026-12-05) — Deep-Dive chart backend
+
+Implemented `src/deep_dive.py` + `tests/test_deep_dive.py` (commit
+`205c6a3`), the backend for the user-approved Lightweight Charts Deep
+Dive tab:
+
+- `build_ohlcv_sql` — injection-safe by construction: ticker token
+  validated against `^[A-Z0-9._^=\-]{1,20}$` before embedding, timeframe
+  whitelist branching (never interpolated), dates strictly ISO
+  `YYYY-MM-DD`. Daily = ASC select; weekly/monthly aggregate
+  `daily_close` with `arg_min(Open,Date)`/`arg_max(Close,Date)`/
+  `max(High)`/`min(Low)`/`sum(Volume)`. Weekly key = project convention
+  nominal Friday `(date_trunc('week', Date)::DATE + 4)`; monthly key =
+  `last_day(Date)` calendar month-end. RawClose never used (adjusted
+  OHLCV contract).
+- `load_ohlcv(symbol,timeframe,start,end,fetch_fn)` — any
+  `sql -> DataFrame|None` callable (compatible with report_app's
+  `cached_fetch_dataframe` partial); normalizes columns, dedups on Date
+  (last wins), sorts ASC; None/empty → empty contract frame.
+- `add_indicators` — all vectorized: WMA fast/slow (rolling dot-product
+  weights 1..n), EMA PPO line/signal/histogram (adjust=False), Bollinger
+  central SMA + population sd (ddof=0, documented), ATR True Range with
+  Wilder-style `ewm(alpha=1/n)` (documented). Positive param validation;
+  fast need not be < slow (user-defined).
+- `build_chart_payload` — JSON-serializable primitives:
+  `meta{symbol,timeframe,price_basis='adjusted',bar_count}`,
+  `options{theme:'light'}`, `series` with candles + volume + 9 indicator
+  line series, `toggles` echoing the six enable flags. NaN/non-finite
+  points dropped; ascending unique `YYYY-MM-DD` times.
+- Verify: `--verify LC-T1` **3/3 PASS**; `pytest tests/test_deep_dive.py`
+  **87/87** (in-memory DuckDB weekly/monthly/partial-week goldens,
+  hand-computed WMA/PPO/BB/ATR, JSON `allow_nan=False`, injection +
+  validation); `check_loops --src-dir src` exit 0 (18 files).
+
+Status: executor done; next Challenger C / Critic D review. LC-T2
+(component) now unblocked.
+
 
 ## RRG-SPEED-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-03)
 
