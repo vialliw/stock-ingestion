@@ -6038,7 +6038,7 @@
     "title": "Deep-dive chart backend: OHLCV SQL adapter, timeframe aggregation, indicator engine, and chart payload schema",
     "role": "executor",
     "assigned_to": "B",
-    "status": "todo",
+    "status": "in_progress",
     "depends_on": [],
     "input_files": [
       "src/db.py",
