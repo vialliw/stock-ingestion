@@ -1,6 +1,75 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Challenger C: LC-T2 review APPROVED)
+Last Updated: 2026-12-05 (Critic D: LC-T2 FINAL ACCEPTANCE PASS)
 Current Branch: main
+
+## LC-T2 — Critic D FINAL ACCEPTANCE: PASS (2026-12-05)
+
+**CRITIC-D verdict: ACCEPTED.** Trusted nothing from B or C; re-ran every
+acceptance criterion verbatim in the critic session and audited the JS
+implementation line-by-line against the user-critical contract points
+(HEAD 065d62b; implementation commit a37e52d).
+
+- `python scripts/poll_tasks.py --verify LC-T2` — **ALL PASS, 4/4**:
+  AC1 pytest `45 passed in 1.56s`; AC2 `static contract ok`; AC3
+  `wrapper api ok`; AC4 `No unjustified loops found. (18 files checked)`.
+- Independent re-run: `python -m pytest
+  tests/test_lightweight_deep_dive_component.py -q` — **45 passed in
+  1.46s** (exit 0); `python scripts/check_loops.py --src-dir src` —
+  **exit 0**, 18 files. Full-suite regression `pytest tests/ -q` —
+  **2437 passed, 2 warnings in 202.88s** (exit 0).
+- Scope (`git show --stat` on f08e134, a37e52d, fd9f15b, 065d62b):
+  implementation commit a37e52d touches ONLY the six declared
+  output_files (`scripts/lightweight_deep_dive/__init__.py` +98,
+  `frontend/index.html` +59, `frontend/deep_dive_chart.js` +735,
+  `frontend/vendor/lightweight-charts.standalone.production.js` +7,
+  `frontend/vendor/LIGHTWEIGHT_CHARTS_LICENSE.txt` +201,
+  `tests/test_lightweight_deep_dive_component.py` +381) plus blackboard.
+  Claim/STATE/challenger commits are blackboard-only. `git status`
+  clean. No stray `src/` or `tests/` edits.
+- Vendored library (verified by byte inspection, not trust): header
+  `TradingView Lightweight Charts™ v5.0.8`, Apache-2.0; tail
+  `version:function(){return"5.0.8"}` + `window.LightweightCharts=vr`;
+  180,427 bytes. License 11,347 bytes Apache 2.0. index.html script
+  srcs are relative (`vendor/...`, `deep_dive_chart.js`) — no runtime
+  CDN.
+- Contract audit (file:line, independent read of deep_dive_chart.js):
+  candlesticks only pane 0 (:560-571); volume histogram pane 1
+  `priceFormat:{type:'volume'}` (:588-593); WMA fast/slow + Bollinger
+  overlays pane 0 only when toggled (:598-608); PPO
+  line/signal/histogram + ATR dynamic lower panes via `nextPane` only
+  when toggled (:611-642); pane stretch 4:1 (:645-650); volume profile
+  LEFT-edge `PROFILE_ANCHOR_X=0` + `fillRect(PROFILE_ANCHOR_X,...)`
+  (:58,:265); typical price `(h+l+c)/3` (:106-108); bin count
+  `clamp(24,80,floor(px/8))` (:97-103,:61-63); widths normalized to max
+  bin volume (:263); POC highlighted (:240-248,:264);
+  `autoscaleInfo()->null` (:209-211); continuous visible-range recalc
+  `subscribeVisibleLogicalRangeChange` + rAF `rafPending` per-frame
+  throttle (:663-666,:304-318), also fired on ResizeObserver (:690);
+  crosshair readout `subscribeCrosshairMove(updateLegend)` time/OHLCV +
+  enabled-indicator rows (:675,:412-457); all six toggles honored
+  (:598-668); empty-state + `chart.remove()` + ResizeObserver
+  (:522-531,:462-490,:679-693); component shim
+  `componentReady`/`streamlit:render`/`setFrameHeight`
+  (:724,:702-722,:89-91); lazy `declare_component` no side effects
+  (__init__.py:35-44); strict-JSON `allow_nan=False`
+  (__init__.py:59-65).
+- Tests non-vacuous: 45 tests use structural regexes pinning exact
+  API-call shapes (pane-1 `addSeries(HistogramSeries,{priceFormat:
+  {type:'volume'}},1)`; `autoscaleInfo = function() { return null`;
+  typical-price expression; clamp constants 24/80/8), version/license
+  metadata pinned to 5.0.8 head+tail, real `build_chart_payload`
+  round-trip with `allow_nan=False`, and a Python-readable binning
+  mirror with golden values + clamp edges 24/80 + flat-price/empty
+  cases.
+- Challenger advisories A–D evaluated: all non-blocking. (A) no-Node
+  static-only verification is an inherent, contract-acknowledged
+  limitation; (B) partially-visible bin skipped not clipped — minor
+  visual gap only; (C) no-http test excludes vendored lib header
+  license URL — comment, not a runtime dep; (D) Python binning mirror
+  guarded by JS regex contract tests.
+
+Status: **LC-T2 accepted by Critic D — stands done.** LC-T3 (report_app
+tab integration) is unblocked for the executor.
 
 ## LC-T2 Challenger C independent review (2026-12-05) — APPROVED
 
