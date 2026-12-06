@@ -5973,3 +5973,13 @@ Registered sequential executor tasks:
 - **LC-T3** `report_app.py` top-level **Deep Dive** tab integration.
 
 Key approved scope: candlesticks only; configured-universe symbol selector; adjusted OHLCV via Flight SQL; daily/weekly/monthly; 3-year default; user-defined WMA fast/slow default 4/14; PPO line/signal/histogram; Bollinger; ATR; every indicator toggle-able; left-edge continuous visible-range volume profile using typical price and automatic binning; chart-first light-theme desktop layout.
+
+## LC-T3 blocker — subagent quota exhausted (2026-12-05)
+
+Executor B completed LC-T3 and reported all structured acceptance criteria passing, including the full test suite. However, the required Challenger C subagent failed before review because weekly usage quota was exhausted. Per role-boundary rules, the orchestrator must not substitute itself for C/D or implement/review code directly. Workflow is paused pending user direction.
+
+Current status:
+
+- LC-T1: done; Challenger approved; Critic final acceptance PASS.
+- LC-T2: done; Challenger approved; Critic final acceptance PASS.
+- LC-T3: executor done; independent Challenger/Critic acceptance **missing** due quota blocker.
