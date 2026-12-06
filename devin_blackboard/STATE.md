@@ -6255,3 +6255,7 @@ User supplied a reference screenshot and asked for that kind of volume profile, 
 ### Live smoke after LC-T2R (fresh :8502)
 
 A fresh Streamlit instance now renders the Deep Dive chart after the component protocol fix: candles, WMA overlays, volume pane, axes, and legend are visible. This is positive evidence for LC-T2R pending formal C/D acceptance. However, no discernible volume-profile bars appear even though the toggle defaults enabled. LC-T4 was updated to require diagnosing actual primitive visibility/drawing in addition to matching the user's broader reference style.
+
+### LC-T2R challenger crash recovery
+
+Challenger subagent `cb05e2b5` produced no output or blackboard commits after extended repeated waits and is treated as hung/orphaned. A replacement Challenger is being spawned for one LC-T2R review pass. Any later output from the orphaned agent is non-authoritative duplicate evidence.
