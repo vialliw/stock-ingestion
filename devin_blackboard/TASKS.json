@@ -6177,7 +6177,7 @@
     "title": "Corrective rework: static component must send standards-compliant Streamlit protocol messages so the iframe becomes visible and renders",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T3"
     ],

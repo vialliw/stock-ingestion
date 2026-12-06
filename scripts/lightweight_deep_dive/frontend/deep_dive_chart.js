@@ -6,6 +6,10 @@
  * Communicates with the Streamlit host through the standard component
  * postMessage protocol (componentReady / streamlit:render /
  * setFrameHeight) implemented inline so no external script is needed.
+ * Every host-bound envelope carries isStreamlitMessage:true — the
+ * Streamlit host silently drops unflagged component messages, which is
+ * what kept this iframe display:none/0x0 in the LC-T3 deployment smoke
+ * until a compliant componentReady was posted (LC-T2R).
  *
  * Payload contract (src.deep_dive.build_chart_payload):
  *   series.candles           [{time, open, high, low, close}]
@@ -79,7 +83,17 @@
   function postToHost(message) {
     try {
       if (window.parent) {
-        window.parent.postMessage(message, '*');
+        // Streamlit host compliance: the component host drops every
+        // iframe->host message that is not flagged isStreamlitMessage:true
+        // (proven in the LC-T3 deployment smoke — without the flag the
+        // iframe stayed display:none at a 0x0 rect even though
+        // componentReady was posted).  Stamp it centrally, after the
+        // caller's fields so it can never be unset, so componentReady,
+        // setFrameHeight and any future setComponentValue all comply.
+        window.parent.postMessage(
+          Object.assign({}, message, { isStreamlitMessage: true }),
+          '*'
+        );
       }
     } catch (err) {
       /* host unreachable — ignore */

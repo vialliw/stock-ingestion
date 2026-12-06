@@ -305,6 +305,223 @@ class TestJsContract:
 
 
 # ---------------------------------------------------------------------------
+# Streamlit host<->iframe protocol compliance (LC-T2R).
+#
+# Live deployment smoke proved the component iframe stayed display:none at a
+# 0x0 rect because every host-bound message was posted WITHOUT the required
+# isStreamlitMessage:true flag — the Streamlit component host silently drops
+# unflagged messages, so componentReady never registered.  Posting a
+# compliant {isStreamlitMessage:true, type:'streamlit:componentReady',
+# apiVersion:1} from the same iframe made it visible and rendered the chart.
+#
+# These tests RESOLVE the actual envelope each postToHost({...}) call site
+# produces — a small Python mirror of the JS merge semantics — rather than
+# merely grepping for token names.  They fail on the defective
+# implementation (raw `postMessage(message, '*')`) therefore.
+# ---------------------------------------------------------------------------
+
+
+def _balanced_region(source: str, open_index: int, open_ch: str, close_ch: str) -> str:
+    """Return text between the balanced delimiter pair starting at
+    ``open_index`` (exclusive of the delimiters)."""
+    assert source[open_index] == open_ch
+    depth = 0
+    for i in range(open_index, len(source)):
+        ch = source[i]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return source[open_index + 1 : i]
+    raise AssertionError(f"unbalanced {open_ch}{close_ch} at index {open_index}")
+
+
+def _split_top_level(text: str) -> list:
+    """Split ``text`` on commas not nested inside (), [] or {}."""
+    parts, depth, current = [], 0, []
+    for ch in text:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    tail = "".join(current)
+    if tail.strip():
+        parts.append(tail)
+    return parts
+
+
+def _js_scalar(text: str):
+    """Parse a flat JS scalar; opaque expressions (Math.ceil(px)) pass
+    through as raw strings — only flag/type/apiVersion keys are asserted."""
+    t = text.strip()
+    if t == "true":
+        return True
+    if t == "false":
+        return False
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "'\"":
+        return t[1:-1]
+    if re.fullmatch(r"-?\d+", t):
+        return int(t)
+    return t
+
+
+def _parse_js_object_literal(expr: str) -> dict:
+    """Parse a flat ``{ key: scalar, ... }`` JS object literal to a dict."""
+    expr = expr.strip()
+    assert expr.startswith("{") and expr.endswith("}"), expr
+    result = {}
+    for pair in _split_top_level(expr[1:-1]):
+        key, sep, value = pair.partition(":")
+        assert sep, f"not a key:value pair: {pair!r}"
+        result[key.strip().strip("'\"")] = _js_scalar(value)
+    return result
+
+
+def _extract_function_body(source: str, name: str) -> str:
+    """Return the body text of ``function name(...) { ... }``."""
+    m = re.search(r"function\s+" + re.escape(name) + r"\s*\(", source)
+    assert m, f"function {name}() not found in JS source"
+    brace = source.index("{", m.end())
+    return _balanced_region(source, brace, "{", "}")
+
+
+def _post_to_host_body(js_source: str) -> str:
+    return _extract_function_body(js_source, "postToHost")
+
+
+def _posted_expression(js_source: str) -> str:
+    """First argument of window.parent.postMessage inside postToHost —
+    i.e. the exact expression that becomes event.data on the host."""
+    body = _post_to_host_body(js_source)
+    m = re.search(r"window\.parent\.postMessage\(", body)
+    assert m, "postToHost must post via window.parent.postMessage"
+    inner = _balanced_region(body, m.end() - 1, "(", ")")
+    return _split_top_level(inner)[0].strip()
+
+
+def _post_to_host_call_literals(js_source: str) -> list:
+    """Object-literal argument of every postToHost({...}) call site."""
+    literals = []
+    for m in re.finditer(r"postToHost\(\s*", js_source):
+        open_idx = m.end()
+        if open_idx < len(js_source) and js_source[open_idx] == "{":
+            inner = _balanced_region(js_source, open_idx, "{", "}")
+            literals.append("{" + inner + "}")
+    return literals
+
+
+def _resolve_envelope(posted_expr: str, message_literal: str) -> dict:
+    """Mirror postToHost: resolve which keys actually land in the envelope
+    posted to the host for one call-site message literal."""
+    if posted_expr == "message":
+        # Defective path: raw message posted, no flag stamped.
+        return _parse_js_object_literal(message_literal)
+    m = re.match(r"Object\.assign\((.*)\)\s*$", posted_expr, re.S)
+    assert m, f"unrecognized posted expression: {posted_expr!r}"
+    merged = {}
+    for src in _split_top_level(m.group(1)):
+        src = src.strip()
+        if src == "message":
+            merged.update(_parse_js_object_literal(message_literal))
+        elif src.startswith("{"):
+            merged.update(_parse_js_object_literal(src))
+        else:
+            raise AssertionError(f"unhandled assign source {src!r}")
+    return merged
+
+
+def _resolved_host_messages(js_source: str) -> list:
+    """Every postToHost({...}) call site resolved to the actual envelope
+    that reaches window.parent.postMessage."""
+    posted = _posted_expression(js_source)
+    return [
+        _resolve_envelope(posted, lit)
+        for lit in _post_to_host_call_literals(js_source)
+    ]
+
+
+class TestStreamlitHostProtocol:
+    """LC-T2R regression: every iframe->host message must carry
+    isStreamlitMessage:true or the Streamlit host drops it and the iframe
+    stays display:none (live-smoke proven defect)."""
+
+    def test_every_host_message_carries_is_streamlit_flag(self, js_source):
+        resolved = _resolved_host_messages(js_source)
+        assert resolved, "no postToHost({...}) call sites found"
+        for env in resolved:
+            assert env.get("isStreamlitMessage") is True, (
+                "host-bound message missing isStreamlitMessage:true — the "
+                "Streamlit host drops it and the iframe stays display:none "
+                f"at 0x0: {env}"
+            )
+
+    def test_component_ready_envelope_exact(self, js_source):
+        resolved = _resolved_host_messages(js_source)
+        ready = [
+            e for e in resolved if e.get("type") == "streamlit:componentReady"
+        ]
+        assert ready, "no componentReady postToHost call site"
+        assert ready[0] == {
+            "type": "streamlit:componentReady",
+            "apiVersion": 1,
+            "isStreamlitMessage": True,
+        }
+
+    def test_set_frame_height_envelope(self, js_source):
+        resolved = _resolved_host_messages(js_source)
+        height_msgs = [
+            e for e in resolved if e.get("type") == "streamlit:setFrameHeight"
+        ]
+        assert height_msgs, "no setFrameHeight postToHost call site"
+        for env in height_msgs:
+            assert env["isStreamlitMessage"] is True
+            assert "height" in env
+
+    def test_flag_stamped_after_caller_fields(self, js_source):
+        # The flag must be applied AFTER the caller's fields in the merge so
+        # no future call site (e.g. setComponentValue) can unset it.
+        posted = _posted_expression(js_source)
+        m = re.match(r"Object\.assign\((.*)\)\s*$", posted, re.S)
+        assert m, f"posted expression must stamp the flag: {posted!r}"
+        sources = [s.strip() for s in _split_top_level(m.group(1))]
+        last = _parse_js_object_literal(sources[-1])
+        assert last.get("isStreamlitMessage") is True
+
+    def test_single_post_message_sink_no_bypass(self, js_source):
+        # All host traffic must funnel through postToHost so nothing can
+        # post a raw, unflagged message around the stamp.
+        assert js_source.count("window.parent.postMessage") == 1
+        assert "window.parent.postMessage" in _post_to_host_body(js_source)
+
+    def test_post_message_target_origin_wildcard(self, js_source):
+        body = _post_to_host_body(js_source)
+        m = re.search(r"window\.parent\.postMessage\(", body)
+        inner = _balanced_region(body, m.end() - 1, "(", ")")
+        args = [a.strip() for a in _split_top_level(inner)]
+        assert args[-1] == "'*'", f"targetOrigin must be '*': {args[-1]!r}"
+
+    def test_render_listener_contract(self, js_source):
+        # Audit of the inbound direction: host->iframe render events are NOT
+        # flagged isStreamlitMessage, so the listener must gate on
+        # data.type === 'streamlit:render' only — requiring the flag inbound
+        # would be the same class of protocol mismatch in reverse.
+        body = _extract_function_body(js_source, "onHostMessage")
+        assert re.search(r"data\.type\s*!==\s*'streamlit:render'", body)
+        assert "args" in body, "render args must be read from event data"
+        assert "isStreamlitMessage" not in body, (
+            "inbound streamlit:render events are unflagged — gating the "
+            "listener on isStreamlitMessage would drop every render"
+        )
+        assert "addEventListener('message'" in js_source
+
+
+# ---------------------------------------------------------------------------
 # Reference mirror of the JS binning rule (Python-readable fixture).
 # The JS is not executable without Node, so the contract constants are
 # asserted statically above and the algorithm semantics are pinned here.

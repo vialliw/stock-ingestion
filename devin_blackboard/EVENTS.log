@@ -8438,3 +8438,43 @@ Status: LC-T3 accepted by Critic D. Blackboard updated; LC-T3 cycle ready for or
 [2026-12-06T00:00:00+00:00] [ORCHESTRATOR] DEPLOYMENT SMOKE DEFECT — after critic acceptance, live Streamlit smoke showed Deep Dive metadata (A daily 751 bars) but a collapsed component iframe. DOM evidence: iframe src/component lightweight_deep_dive present, heightAttr=760, but display:none and rect 0x0; iframe content loaded and window.DeepDiveChart existed. Root cause proven live: frontend postToHost omitted required isStreamlitMessage:true. Manually posting a compliant componentReady message changed iframe to display:inline 519.6875x760 and the chart rendered real candles/WMA. Registered corrective task LC-T2R; feature is not accepted/deployed until B→C→D completes.
 
 [2026-12-06T20:35:39.433540+00:00] [EXECUTOR] claimed LC-T2R
+[2026-12-06T20:41:52.005422+00:00] [EXECUTOR] completed LC-T2R -> Fix: postToHost now posts Object.assign({}, message, {isStreamlitMessage:true}) to window.parent — the flag is stamped centrally after caller fields so componentReady(apiVersion:1), setFrameHeight and any future setComponentValue are all standards-compliant (proven live: unflagged messages kept the iframe display:none/0x0). Audited related protocol points: single window.parent.postMessage sink (no bypass), targetOrigin '*', inbound streamlit:render listener correctly unflagged + reads data.args. Tests (+7, 52 total): envelope-resolution mirror that resolves each postToHost({...}) call site through the actual posted expression — verified to FAIL on the defective impl (resolved envelopes lack the flag) and PASS after fix; plus exact componentReady envelope {type, apiVersion:1, isStreamlitMessage:true}, flag-after-fields ordering, no-bypass sink, wildcard origin, inbound-listener contract. --verify LC-T2R: ALL PASS 4/4 (AC1 52 passed in 3.96s; AC2 'protocol flag present'; AC3 nested --verify LC-T2 all pass incl. 52 tests; AC4 check_loops clean, 18 files). Only declared output_files modified.
+Evidence map:
+[
+  {
+    "id": "LC-T2R-AC1",
+    "check": "Corrective protocol regression tests pass",
+    "command": "python -m pytest tests/test_lightweight_deep_dive_component.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "....................................................                     [100%]\n52 passed in 3.42s\n"
+  },
+  {
+    "id": "LC-T2R-AC2",
+    "check": "Frontend emits Streamlit messages with isStreamlitMessage true for componentReady and setFrameHeight",
+    "command": "python -c \"from pathlib import Path; s=Path('scripts/lightweight_deep_dive/frontend/deep_dive_chart.js').read_text(encoding='utf-8'); assert 'isStreamlitMessage' in s; assert 'streamlit:componentReady' in s and 'streamlit:setFrameHeight' in s; print('protocol flag present')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "protocol flag present\n"
+  },
+  {
+    "id": "LC-T2R-AC3",
+    "check": "Existing LC-T2 static contract remains green",
+    "command": "python scripts/poll_tasks.py --verify LC-T2",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "sys.path.insert(0,'scripts'); import lightweight_deep_dive as m; assert callable(m.render_deep_dive_chart); print('wrapper api ok')\\\"\",\n    \"expected_exit\": 0,\n    \"actual_exit\": 0,\n    \"passed\": true,\n    \"output\": \"wrapper api ok\\n\"\n  },\n  {\n    \"id\": \"LC-T2-AC4\",\n    \"check\": \"Loop hygiene gate\",\n    \"command\": \"python scripts/check_loops.py --src-dir src\",\n    \"expected_exit\": 0,\n    \"actual_exit\": 0,\n    \"passed\": true,\n    \"output\": \"No unjustified loops found. (18 files checked)\\n\"\n  }\n]\n"
+  },
+  {
+    "id": "LC-T2R-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  }
+]
