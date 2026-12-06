@@ -1,6 +1,37 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-06 (Critic D: LC-T3 FINAL ACCEPTANCE — PASS)
+Last Updated: 2026-12-06 (Executor B: LC-T2R corrective fix — done)
 Current Branch: main
+
+## LC-T2R — Executor completion (2026-12-06): Streamlit protocol fix
+
+Fixed the live-smoke-proven defect: the component iframe stayed
+display:none/0x0 because `postToHost` posted bare messages and the
+Streamlit host drops any iframe→host message without
+`isStreamlitMessage:true`.
+
+- `deep_dive_chart.js`: `postToHost` now posts
+  `Object.assign({}, message, { isStreamlitMessage: true })` — flag
+  stamped centrally, after caller fields so it cannot be unset;
+  covers componentReady (apiVersion:1), setFrameHeight and any future
+  setComponentValue. Header comment updated.
+- Protocol audit: single `window.parent.postMessage` sink (no bypass
+  path), targetOrigin `'*'`, inbound `streamlit:render` listener
+  correctly unflagged and reads `data.args` — verified, no other
+  mismatches found.
+- `tests/test_lightweight_deep_dive_component.py` (+7 tests, 52
+  total): `TestStreamlitHostProtocol` resolves each
+  `postToHost({...})` call site through the actual posted expression
+  via a Python mirror of the merge semantics — proven to FAIL on the
+  defective impl (resolved envelopes lack the flag) and PASS after
+  the fix. Also pins the exact componentReady envelope, flag-after-
+  fields ordering, no-bypass sink, wildcard origin, and the inbound
+  listener contract.
+- Verify: `--verify LC-T2R` ALL PASS 4/4 — AC1 52 passed in ~4s; AC2
+  `protocol flag present`; AC3 nested `--verify LC-T2` all pass; AC4
+  `No unjustified loops found. (18 files checked)`. Commit 6118ee1.
+
+Status: executor done; next Challenger C / Critic D review, then
+re-smoke before deployment.
 
 ## LC-T3 — Critic D FINAL ACCEPTANCE: PASS (2026-12-06)
 
