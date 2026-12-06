@@ -1,6 +1,150 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-05 (Executor B: LC-T3 done — Deep Dive tab integrated)
+Last Updated: 2026-12-06 (Challenger C: LC-T3 independent review — APPROVED)
 Current Branch: main
+
+## LC-T3 Challenger C independent review (2026-12-06) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the report_app integration semantics, Streamlit
+runtime pitfalls, and test non-vacuousness. No blocking findings; four
+non-blocking advisories noted. (HEAD 340eabd; implementation commit
+56892dd.)
+
+- AC1 `python -m pytest tests/test_deep_dive_integration.py
+  tests/test_report_app.py -q` — **110 passed in 17.23s** (exit 0).
+- AC2 import-safety + tab label + callable renderer —
+  `integration api ok` (exit 0).
+- AC3 `python -m pytest tests/ -q` — **2455 passed, 2 warnings in
+  245.30s** (exit 0). Run standalone in the challenger session (the
+  `poll_tasks.py --verify` wrapper confirmed AC1+AC2 PASS, then its AC3
+  subprocess stalled under system load >900s; the standalone AC3 run
+  is the independent evidence and matches B's 2455-passed report).
+- AC4 `python scripts/check_loops.py --src-dir src` — **exit 0**,
+  `No unjustified loops found. (18 files checked)`.
+- Scope (`git show --stat` on a0ccdf2, 56892dd): implementation commit
+  56892dd touches ONLY declared output_files `scripts/report_app.py`
+  (+208) and `tests/test_deep_dive_integration.py` (+646) plus
+  blackboard. `tests/test_report_app.py` (a declared output_file) was
+  NOT modified — the task note says "update only if needed"; B
+  correctly judged no update was needed (unchanged, contractually
+  fine; `git diff` is empty). No stray `src/` or other `tests/` edits;
+  tree clean.
+- Tab label/order: `"Deep Dive"` is the 10th/last tab in the single
+  `st.tabs([...])` call, after `"Correlation"` (report_app.py:2880-2893);
+  no `st.navigation`/`st.Page` multipage restructure. Test
+  `test_deep_dive_tab_label_and_wiring` pins order via
+  `inspect.getsource(report_app.main)`.
+- Configured-universe symbol list: `tickers = list(config.ingestion.tickers
+  or [])`; `st.selectbox("Symbol", options=tickers, index=0,
+  key="dd_symbol")`; empty -> `st.warning` + early return
+  (report_app.py:2700-2706). Test asserts options == config tickers
+  exactly.
+- Chart-first layout: `chart_slot = st.container()` declared BEFORE
+  `st.expander("Deep Dive controls", expanded=False)`; chart rendered
+  `with chart_slot:` after the expander block (report_app.py:2710,
+  2712, 2799). The container placeholder precedes the expander so the
+  chart renders above the collapsed controls. Test asserts expander
+  `expanded=False`.
+- Control defaults: timeframe `index=0` (daily); WMA fast/slow
+  `value=deep_dive.DEFAULT_WMA_FAST/SLOW` (4/14); start/end
+  `st.date_input` defaulting to `today - 365*DEFAULT_LOOKBACK_YEARS`
+  (report_app.py:2718-2752). Tests pin defaults + ~3-year span.
+- Six INDEPENDENT toggles: distinct checkboxes with unique keys
+  `dd_show_wma_fast/wma_slow/ppo/bollinger/atr/volume_profile`
+  (report_app.py:2756-2775). Test `test_toggles_are_independent`
+  overrides 3 and asserts the other 3 keep app defaults — 1:1 mapping
+  to `payload["toggles"]` keys.
+- WMA values actually passed: `add_indicators(ohlcv,
+  wma_fast=wma_fast_len, wma_slow=wma_slow_len)` (report_app.py:2830-
+  2833). Test `test_wma_lengths_reach_indicators` with 5/9 asserts
+  `len(wma_fast)==60-4` finite points — confirms lengths reach the
+  indicator engine, not just defaults.
+- Date handling/inversion: `start_date`/`end_date` are
+  `datetime.date` from `st.date_input`; inverted (start>end) ->
+  `build_ohlcv_sql` raises `ValueError` -> caught -> `st.error`, fetch
+  never called (report_app.py:2800-2810). Test
+  `test_inverted_dates_surface_error_not_raise` verifies.
+- Timeframe propagation: `timeframe` selectbox -> `load_ohlcv(symbol,
+  timeframe, ...)` and `build_chart_payload(frame, symbol, timeframe,
+  toggles)` (report_app.py:2801-2803, 2836). Tests verify daily (plain
+  ASC select, no `arg_min`), weekly (`date_trunc('week', Date)` +
+  `arg_min(Open, Date)`), monthly (`last_day(Date)`) SQL branches.
+- SQL construction: delegated to `deep_dive.build_ohlcv_sql`
+  (injection-safe, validated in LC-T1). Tests assert generated SQL
+  contains `FROM daily_close`, `Ticker = 'MSFT'`, `ORDER BY Date ASC`.
+- cached_fetch_dataframe Flight-first path: `_fetch` closure wraps
+  `cached_fetch_dataframe(st, sql, config)` and sets
+  `fetch_state["failed"]` on None (report_app.py:2791-2797). No
+  writable DuckDB connection opened here. Test
+  `test_fetch_via_cached_path_and_payload_rendered` monkeypatches
+  `cached_fetch_dataframe` and asserts it is called once with SQL.
+  `_fetch_dataframe_uncached` catches all exceptions from both Flight
+  and read-only DuckDB paths -> returns None (never raises), so no
+  uncaught exception can reach the Streamlit runtime.
+- Import safety: `from src import deep_dive` and `import
+  lightweight_deep_dive` are inside `_render_deep_dive_tab`
+  (report_app.py:2697-2698); module-level imports include no
+  streamlit. Subprocess test `test_report_app_importable_without_streamlit`
+  asserts `'streamlit' not in sys.modules` after `import report_app`.
+- Empty/failure handling: empty frame -> `st.info` (report_app.py:2821-
+  2827); None (both paths failed) -> `st.error` mentioning Flight
+  server (report_app.py:2812-2820); ValueError from validation ->
+  `st.error` (report_app.py:2808-2810, 2838-2840). Three tests verify
+  each path; renderer never called on empty/failed.
+- Refresh-cache: `if st.button("Refresh data", key="dd_refresh"):
+  _get_cached_fetch(st).clear()` (report_app.py:2776-2777). Test
+  `test_refresh_button_clears_cache` asserts `cached.clear` called
+  once.
+- Component rendering height/key: `render_deep_dive_chart(payload,
+  height=_DEEP_DIVE_CHART_HEIGHT, key="dd_chart")` with
+  `_DEEP_DIVE_CHART_HEIGHT=760` (report_app.py:257, 2847-2851). Test
+  asserts `kwargs["height"]==760` and `>=600`.
+- Streamlit runtime pitfalls audited: (a) all 14 widget keys unique —
+  no duplicate-key collisions; (b) `st.date_input` used with scalar
+  `value` (not a range tuple) — returns a single `date`, no
+  tuple/scalar mismatch; (c) container ordering — `st.container()`
+  placeholder precedes expander, chart renders at the placeholder
+  position above controls; (d) exceptions before chart render — fetch
+  path never raises (catches all), only ValueError escapes
+  load_ohlcv/add_indicators/build_chart_payload and is caught; (e)
+  component import path — `import lightweight_deep_dive` resolves via
+  scripts/ on sys.path (streamlit run adds script dir; tests insert
+  scripts/); (f) no `st.rerun()` — refresh just clears cache, no rerun
+  loop; (g) payload dates are `YYYY-MM-DD` strings from
+  build_chart_payload; (h) chart can never render before controls
+  block the fetch — controls execute first in source order, chart_slot
+  block runs after with widget values available.
+- Tests non-vacuous: 18 tests (B's self-report said 17 — minor
+  undercount, non-blocking). The key-dispatching MagicMock inspects
+  widget `key` kwargs and returns configured values (not bare token
+  greps). Tests assert on actual generated SQL, payload structure,
+  toggle independence, WMA-length effect on finite-point count,
+  weekly/monthly SQL branches, empty/failed/inverted paths, refresh
+  cache clear, and a real read-only-DuckDB end-to-end pipeline (seeded
+  daily_close -> verbatim SQL -> payload bar counts for
+  daily/weekly/monthly). The tab-label test uses `inspect.getsource`
+  for the static label/order contract — reasonable.
+
+Non-blocking advisories (do not gate LC-T3):
+A. The `st.container()` chart-first pattern renders `st.error`/
+   `st.info` (empty/failed messages) INSIDE the chart slot, i.e. above
+   the collapsed expander. Intentional and consistent with chart-first
+   layout; not a defect.
+B. B's self-report test count (17) is off by one from the actual (18).
+   Cosmetic; all pass.
+C. The `_fetch` closure uses a mutable `fetch_state` dict to propagate
+   the None (failed) result out of `load_ohlcv`'s `fetch_fn` contract
+   (which returns an empty frame for both None and empty). Deliberate
+   pattern to distinguish "fetch failed" (st.error) from "empty
+   result" (st.info); correct and tested.
+D. `tests/test_report_app.py` was a declared output_file but left
+   unchanged. Task note permits this ("update only if needed"). The
+   focused AC1 run includes it (92 of the 110 tests) and all pass —
+   no regression.
+
+Status: **LC-T3 Challenger review APPROVED.** Ready for Critic D
+final acceptance.
 
 ## LC-T3 Executor completion (2026-12-05) — Deep Dive tab integration
 
