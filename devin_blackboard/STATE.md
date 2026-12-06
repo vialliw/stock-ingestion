@@ -6212,3 +6212,7 @@ Current status:
 - LC-T1: done; Challenger approved; Critic final acceptance PASS.
 - LC-T2: done; Challenger approved; Critic final acceptance PASS.
 - LC-T3: executor done; independent Challenger/Critic acceptance **missing** due quota blocker.
+
+## LC-T2R corrective task registered (2026-12-06) — deployment smoke defect
+
+Live orchestrator smoke test found that the accepted static tests missed a real Streamlit protocol defect: the component iframe stayed `display:none`/0x0 because frontend host messages omitted `isStreamlitMessage:true`. Injecting a compliant `componentReady` message made the iframe visible and the chart render. Registered **LC-T2R** for executor rework with a targeted regression test. Prior LC-T1/LC-T2/LC-T3 acceptance remains evidence of their written ACs, but the overall feature is **not complete** until this corrective cycle passes and live smoke succeeds.

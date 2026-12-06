@@ -6171,5 +6171,52 @@
         "expected_exit": 0
       }
     ]
+  },
+  {
+    "id": "LC-T2R",
+    "title": "Corrective rework: static component must send standards-compliant Streamlit protocol messages so the iframe becomes visible and renders",
+    "role": "executor",
+    "assigned_to": "B",
+    "status": "todo",
+    "depends_on": [
+      "LC-T3"
+    ],
+    "input_files": [
+      "scripts/lightweight_deep_dive/__init__.py",
+      "scripts/lightweight_deep_dive/frontend/index.html",
+      "scripts/lightweight_deep_dive/frontend/deep_dive_chart.js",
+      "tests/test_lightweight_deep_dive_component.py"
+    ],
+    "output_files": [
+      "scripts/lightweight_deep_dive/frontend/deep_dive_chart.js",
+      "tests/test_lightweight_deep_dive_component.py"
+    ],
+    "note": "Deployment smoke test after LC-T3 found a real defect missed by static ACs: the custom component iframe remained display:none with 0x0 rect even though the component files loaded and window.DeepDiveChart existed. Root cause proven live: deep_dive_chart.js postToHost sends bare messages such as {type:'streamlit:componentReady',apiVersion:1} and {type:'streamlit:setFrameHeight',height:...}, but Streamlit's component host expects messages carrying isStreamlitMessage:true. Manually posting {isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1} from the same iframe immediately changed the iframe to display:inline with rect 519.6875x760 and the chart rendered with real A daily data. REQUIRED FIX: update the frontend protocol shim so every postToHost message is standards-compliant, specifically including isStreamlitMessage:true on componentReady, setFrameHeight, and any future setComponentValue message. Audit the render listener too against Streamlit's vanilla static-component protocol; preserve existing behavior. Add targeted non-vacuous regression tests in tests/test_lightweight_deep_dive_component.py that inspect the exact postToHost implementation/messages rather than merely grepping for componentReady. The test must fail on the current defective implementation and pass after the fix. Also audit for closely related protocol mismatches that would prevent rendering in real Streamlit. Do not edit files outside output_files plus blackboard files.",
+    "acceptance_criteria": [
+      {
+        "id": "LC-T2R-AC1",
+        "check": "Corrective protocol regression tests pass",
+        "command": "python -m pytest tests/test_lightweight_deep_dive_component.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2R-AC2",
+        "check": "Frontend emits Streamlit messages with isStreamlitMessage true for componentReady and setFrameHeight",
+        "command": "python -c \"from pathlib import Path; s=Path('scripts/lightweight_deep_dive/frontend/deep_dive_chart.js').read_text(encoding='utf-8'); assert 'isStreamlitMessage' in s; assert 'streamlit:componentReady' in s and 'streamlit:setFrameHeight' in s; print('protocol flag present')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2R-AC3",
+        "check": "Existing LC-T2 static contract remains green",
+        "command": "python scripts/poll_tasks.py --verify LC-T2",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T2R-AC4",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      }
+    ]
   }
 ]
