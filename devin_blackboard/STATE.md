@@ -6247,3 +6247,7 @@ Current status:
 ## LC-T2R corrective task registered (2026-12-06) — deployment smoke defect
 
 Live orchestrator smoke test found that the accepted static tests missed a real Streamlit protocol defect: the component iframe stayed `display:none`/0x0 because frontend host messages omitted `isStreamlitMessage:true`. Injecting a compliant `componentReady` message made the iframe visible and the chart render. Registered **LC-T2R** for executor rework with a targeted regression test. Prior LC-T1/LC-T2/LC-T3 acceptance remains evidence of their written ACs, but the overall feature is **not complete** until this corrective cycle passes and live smoke succeeds.
+
+## LC-T4 registered (2026-12-06) — reference-style dynamic volume profile
+
+User supplied a reference screenshot and asked for that kind of volume profile, dynamic according to the shown period. Registered LC-T4 dependent on LC-T2R: broad translucent light-blue horizontal volume-at-price bars behind candles, left anchored, max visible bin roughly 70% of pane width with no fixed 240px cap, continuously recomputed from the visible period during zoom/pan. This refines the visual presentation; dynamic visible-period calculation remains mandatory.

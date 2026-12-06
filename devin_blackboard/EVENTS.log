@@ -8478,3 +8478,4 @@ Evidence map:
     "output": "No unjustified loops found. (18 files checked)\n"
   }
 ]
+[2026-12-06T00:00:00+00:00] [ORCHESTRATOR] USER REQUIREMENT REFINEMENT — user supplied a reference volume-profile screenshot and asked for that kind of profile, dynamic according to the shown period. Registered LC-T4 after LC-T2R: broad translucent left-anchored horizontal volume-at-price bars behind candles, max visible bin approximately 70% pane width/no fixed 240px cap, continuously recomputed from visible bars during zoom/pan. No immediate executor edit; corrective LC-T2R review must finish first.
