@@ -8413,3 +8413,4 @@ Evidence map:
 [2026-12-05T00:00:00+00:00] [ORCHESTRATOR] BLOCKER — LC-T3 challenger review could not run because the local subagent invocation failed with weekly usage quota exhaustion. Executor B completed LC-T3 and all structured ACs passed, but mandatory independent C/D acceptance has not occurred. Orchestrator is stopping the workflow pending user direction; no direct implementation or review substitution performed.
 
 [2026-12-06T09:00:27.783629+00:00] [RRG-WEEKLY] published 33 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit 14329f8); skipped 6 unenriched; 0 remote deleted, 0 held
+[2026-12-06T00:00:00+00:00] [ORCHESTRATOR] Resume requested by user. Quota blocker appears cleared or user chose to continue; resuming mandatory Challenger C review for LC-T3 before Critic D and deployment.
