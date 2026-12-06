@@ -6251,3 +6251,7 @@ Live orchestrator smoke test found that the accepted static tests missed a real 
 ## LC-T4 registered (2026-12-06) — reference-style dynamic volume profile
 
 User supplied a reference screenshot and asked for that kind of volume profile, dynamic according to the shown period. Registered LC-T4 dependent on LC-T2R: broad translucent light-blue horizontal volume-at-price bars behind candles, left anchored, max visible bin roughly 70% of pane width with no fixed 240px cap, continuously recomputed from the visible period during zoom/pan. This refines the visual presentation; dynamic visible-period calculation remains mandatory.
+
+### Live smoke after LC-T2R (fresh :8502)
+
+A fresh Streamlit instance now renders the Deep Dive chart after the component protocol fix: candles, WMA overlays, volume pane, axes, and legend are visible. This is positive evidence for LC-T2R pending formal C/D acceptance. However, no discernible volume-profile bars appear even though the toggle defaults enabled. LC-T4 was updated to require diagnosing actual primitive visibility/drawing in addition to matching the user's broader reference style.
