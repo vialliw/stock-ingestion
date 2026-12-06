@@ -1,6 +1,91 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-06 (Challenger C: LC-T3 independent review — APPROVED)
+Last Updated: 2026-12-06 (Critic D: LC-T3 FINAL ACCEPTANCE — PASS)
 Current Branch: main
+
+## LC-T3 — Critic D FINAL ACCEPTANCE: PASS (2026-12-06)
+
+**CRITIC-D verdict: ACCEPTED.** Trusted nothing from B or C; re-ran every
+acceptance criterion in the critic session (including the full suite via
+the `--verify` wrapper — no timeout workaround needed this time) and
+audited the implementation line-by-line against every user-critical
+contract point. (HEAD 7f7a0ff; implementation commit 56892dd.)
+
+- `python scripts/poll_tasks.py --verify LC-T3` — **ALL PASS, 4/4,
+  exit 0** (evidence map produced in the critic session):
+  - AC1 `pytest tests/test_deep_dive_integration.py
+    tests/test_report_app.py -q` — **110 passed in 20.47s** (exit 0);
+    independently re-run standalone earlier in the session:
+    **110 passed in 18.13s**, EXIT=0.
+  - AC2 import-safety + callable renderer + label — `integration api ok`
+    (exit 0); independently re-run verbatim earlier: `integration api ok`.
+  - AC3 `pytest tests/ -q` — **2455 passed, 2 warnings in 436.99s**
+    (exit 0). Slower than B/C runs (~233-245s) due to system load —
+    process was monitored and was consuming ~1 CPU-s/s throughout —
+    but passed cleanly in the critic session.
+  - AC4 `check_loops --src-dir src` — exit 0, `No unjustified loops
+    found. (18 files checked)`; independently re-run earlier: exit 0.
+- Scope (`git show --stat` on a0ccdf2, 56892dd, f31a06c, 340eabd,
+  7f7a0ff): implementation commit 56892dd touches ONLY declared
+  output_files `scripts/report_app.py` (+208) and
+  `tests/test_deep_dive_integration.py` (+646) plus blackboard.
+  `tests/test_report_app.py` (declared) unchanged — note permits
+  ("update only if needed"); its 92 tests run inside AC1 and pass.
+  Claim/blocker/resume/challenger commits are blackboard-only; the
+  unrelated `5613c27` chore commit touches docs/rra publish state only.
+  `git status` clean. No stray `src/` or `tests/` edits.
+- Contract audit (file:line, independent read of report_app.py):
+  exact `"Deep Dive"` label, 10th/last entry in the single `st.tabs`
+  call, after `"Correlation"` (report_app.py:2880-2893), rendered via
+  `with tab_deep_dive: _render_deep_dive_tab(st, config)`
+  (:2912-2913); no `st.navigation`/`st.Page` (grep empty). Symbol
+  selectbox options = `config.ingestion.tickers`, empty ->
+  `st.warning` + early return (:2700-2706, :2715-2717). Chart-first:
+  `st.container()` placeholder (:2710) declared BEFORE
+  `st.expander("Deep Dive controls", expanded=False)` (:2712); chart
+  rendered inside `with chart_slot:` (:2799). Timeframe selectbox over
+  `deep_dive.TIMEFRAMES` = ("daily","weekly","monthly"), `index=0`
+  daily (:2718-2723; deep_dive.py:51). Date defaults
+  `today - 365*DEFAULT_LOOKBACK_YEARS` = 3 years (:2727-2736;
+  deep_dive.py:53). WMA number_inputs 1-500,
+  `value=DEFAULT_WMA_FAST/SLOW` = 4/14, lengths actually reach
+  `add_indicators(wma_fast=, wma_slow=)` (:2738-2753, :2830-2833).
+  Six INDEPENDENT checkboxes, unique keys dd_show_wma_fast/wma_slow/
+  ppo/bollinger/atr/volume_profile, mapped 1:1 into `toggles` dict
+  (:2756-2786); all 14 widget keys verified unique. Data path:
+  `_fetch` closure -> `cached_fetch_dataframe(st, sql, config)`
+  (:2791-2797) -> `_fetch_dataframe_uncached` Flight-first (:1186),
+  read-only-DuckDB fallback (:1196); the ONLY `duckdb.connect` in the
+  file is `read_only=True` (:1167) — no writable connection. SQL
+  delegated to `deep_dive.build_ohlcv_sql`; timeframe propagates to
+  `load_ohlcv` + `build_chart_payload` (:2801-2806, :2835-2837).
+  Candlesticks only — component series key `candles` (LC-T2 verified
+  pane-0 candlestick-only). Failed fetch -> `st.error` (:2812-2820),
+  empty -> `st.info` (:2821-2827), ValueError -> `st.error` (:2808-
+  2810, :2838-2840); renderer never called on failure paths. Refresh
+  button -> `_get_cached_fetch(st).clear()` (:2776-2777). Render
+  `height=_DEEP_DIVE_CHART_HEIGHT`=760, light theme via payload
+  (:257, :2847-2851; deep_dive.py:418,506). Lazy imports inside the
+  function keep `import report_app` streamlit-free (:2695-2698).
+- Tests non-vacuous: 18 tests in test_deep_dive_integration.py. The
+  `_fake_st` MagicMock dispatches on widget `key` kwargs returning
+  configured values (:60-96); assertions cover real generated SQL
+  (`FROM daily_close`, `Ticker = 'MSFT'`, `ORDER BY Date ASC`,
+  `date_trunc('week', Date)`, `arg_min(Open, Date)`, `last_day(Date)`),
+  configured-universe options equality, control defaults, toggle
+  independence, WMA-length effect on finite-point count (5 -> n-4),
+  empty/failed/inverted-date paths, refresh cache clear, and a real
+  read-only-DuckDB end-to-end class seeding daily_close and asserting
+  exact payload bar counts for daily/weekly/monthly (:505-645).
+
+Challenger advisories A–D evaluated: all concur non-blocking.
+(A) error/info rendering inside the chart slot is intentional
+chart-first behavior; (B) B's test count 17 vs actual 18 — cosmetic;
+(C) `fetch_state` dict pattern to distinguish failed-vs-empty is
+deliberate and tested; (D) unchanged declared file permitted by note,
+covered by AC1. None gates acceptance.
+
+Status: **LC-T3 accepted by Critic D — FINAL ACCEPTANCE PASS.**
+LC-cycle complete pending orchestrator closure.
 
 ## LC-T3 Challenger C independent review (2026-12-06) — APPROVED
 
