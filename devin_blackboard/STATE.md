@@ -1,6 +1,97 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-06 (Executor B: LC-T2R corrective fix — done)
+Last Updated: 2026-12-06 (Challenger C: LC-T2R independent review — APPROVED)
 Current Branch: main
+
+## LC-T2R — Challenger C independent review (2026-12-06) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the postToHost fix, the Streamlit component
+protocol surface, and the regression-test non-vacuousness. No blocking
+findings. (HEAD 8bdfd1b; implementation commit 6118ee1.)
+
+- AC1 `python -m pytest tests/test_lightweight_deep_dive_component.py
+  -q` — **52 passed in 7.97s** (exit 0), independently re-run in the
+  challenger session.
+- AC2 protocol-flag source check — `protocol flag present` (exit 0).
+- AC3 `python scripts/poll_tasks.py --verify LC-T2R` — **ALL PASS, 4/4**
+  (exit 0); nested `--verify LC-T2` also ALL PASS 4/4.
+- AC4 `python scripts/check_loops.py --src-dir src` — exit 0,
+  `No unjustified loops found. (18 files checked)`.
+
+- Scope (`git show --stat` on 9a54002, 6118ee1, 38d5b03): implementation
+  commit 6118ee1 touches ONLY declared output_files
+  `scripts/lightweight_deep_dive/frontend/deep_dive_chart.js` (+12/-4
+  net, the postToHost stamp + header comment) and
+  `tests/test_lightweight_deep_dive_component.py` (+217, the
+  `TestStreamlitHostProtocol` class) plus blackboard (EVENTS.log,
+  TASKS.json, lock removal). 38d5b03 is STATE.md only; 9a54002 is
+  blackboard only. `git status` clean. No stray `src/` or other
+  `tests/` edits.
+
+- Outbound protocol audit (deep_dive_chart.js, independent read):
+  - `postToHost` (line 83-101) is the SINGLE `window.parent.postMessage`
+    sink; the posted expression is
+    `Object.assign({}, message, { isStreamlitMessage: true })` — flag
+    stamped centrally AFTER caller fields so no call site can unset it.
+    `test_single_post_message_sink_no_bypass` pins `count==1`.
+  - Call sites that reach the host: `componentReady`
+    (line 738, `{type:'streamlit:componentReady', apiVersion:1}`) and
+    `setFrameHeight` (line 104, `{type:'streamlit:setFrameHeight',
+    height:Math.ceil(px)}`, invoked at lines 540 and 710). Both go
+    through `postToHost`, so both carry the flag. There is NO
+    `setComponentValue` path in this file today; the note's
+    "any future setComponentValue" is forward-looking and would
+    automatically inherit the stamp via postToHost.
+  - No bypass path: only one `postMessage` call in the file, inside
+    postToHost. Verified by grep and by the no-bypass test.
+
+- Inbound protocol audit: `onHostMessage` (line 716-725) gates on
+  `data.type !== 'streamlit:render'` and reads `data.args` (with
+  `args.payload` fallback). It correctly does NOT require
+  `isStreamlitMessage` on inbound — host->component render events are
+  unflagged, so gating inbound on the flag would be the same class of
+  protocol mismatch in reverse. The `document.addEventListener
+  ('streamlit:render', ...)` DOM-level fallback (line 730-736) is
+  unchanged. `test_render_listener_contract` pins this.
+
+- Message shape preservation: `Object.assign({}, message, {...})`
+  shallow-copies the caller's fields first, then adds the flag —
+  `type`, `apiVersion`, `height` all preserved. `targetOrigin` remains
+  `'*'` (pinned by `test_post_message_target_origin_wildcard`). No
+  render logic, payload handling, volume-profile, or component
+  lifecycle code touched by the diff — only postToHost's postMessage
+  call and the header comment.
+
+- Tests non-vacuous: `TestStreamlitHostProtocol` (7 tests) resolves
+  each `postToHost({...})` call site to the ACTUAL envelope that reaches
+  `window.parent.postMessage` by (a) extracting the postToHost body,
+  (b) parsing the first argument expression of `postMessage`, (c)
+  finding every `postToHost({...})` call site, (d) parsing each object
+  literal, and (e) mirroring the JS `Object.assign` merge semantics in
+  Python. `_resolve_envelope` branches on the posted expression: if it
+  is the bare identifier `message` (the defective impl), it returns
+  just the message literal — so `isStreamlitMessage` is absent and
+  `test_every_host_message_carries_is_streamlit_flag` FAILS; if it is
+  the `Object.assign({}, message, {isStreamlitMessage:true})` form, the
+  flag is merged in and the test PASSES. This is real behavior
+  resolution, not token grep. Additional tests pin the exact
+  componentReady envelope `{type, apiVersion:1, isStreamlitMessage:true}`,
+  flag-after-fields ordering, single sink / no bypass, wildcard
+  targetOrigin, and the inbound listener contract (no isStreamlitMessage
+  gate inbound). The class is correctly added to the existing
+  `js_source` fixture-using test file.
+
+- Out-of-scope note (not a finding against LC-T2R): orchestrator
+  live-smoke on a fresh :8502 instance after the fix shows
+  candles/WMA/volume/legend render with positive protocol evidence, but
+  volume-profile bars are not discernible. This is registered
+  separately as LC-T4 (todo, depends_on LC-T2R) and is a pre-existing
+  visual/dynamic issue NOT caused by this protocol fix — the LC-T2R
+  diff does not touch volume-profile code.
+
+Status: **LC-T2R Challenger review APPROVED.** Ready for Critic D
+final acceptance.
 
 ## LC-T2R — Executor completion (2026-12-06): Streamlit protocol fix
 
