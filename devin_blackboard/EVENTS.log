@@ -8540,4 +8540,4 @@ Evidence map:
     "passed": true,
     "output": "No unjustified loops found. (18 files checked)\n"
   }
-]
+][2026-12-08T21:35:00+00:00] [EXECUTOR-B] LC-T4 done — commit f7101d4. ROOT CAUSE of invisible profile: candles carry no .volume (volume is separate series.volume keyed by time), so every bin computed 0, maxVolume=0, _draw early-returned. Fixed by merging volumeMap onto state.candles; added paneView zOrder()=bottom (vendored v5 honors it), removed PROFILE_MAX_PX cap, PROFILE_MAX_FRACTION=0.70, light-blue translucent fills (POC emphasized). Dynamic recalc preserved: subscribeVisibleLogicalRangeChange + rAF throttle + ResizeObserver + post-attach kick. postToHost isStreamlitMessage stamp untouched. Tests 66 passed (14 new non-vacuous structural/mirror tests). --verify LC-T4 ALL PASS 4/4; nested --verify LC-T2R green; check_loops clean 18 files. STATE.md updated.

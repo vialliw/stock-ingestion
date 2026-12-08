@@ -1,6 +1,51 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-06 (Critic D: LC-T2R final acceptance — PASS)
+Last Updated: 2026-12-08 (Executor B: LC-T4 volume-profile visual/dynamic rework — done)
 Current Branch: main
+
+## LC-T4 — Executor B completion (2026-12-08): reference-style dynamic volume profile
+
+**ROOT CAUSE of the invisible profile (live-smoke evidence after LC-T2R):**
+the payload `series.candles` bars carry NO `.volume` field — volume
+arrives as a separate `series.volume` array keyed by time and was merged
+only into the legend `byTime` map. `computeVolumeProfile` evaluated
+`Number(undefined)` -> NaN for every bar, so all bins stayed 0,
+`maxVolume` stayed 0, and `_draw` early-returned — the primitive
+literally drew nothing. Not a width/alpha problem; widening constants
+alone could never have fixed it.
+
+Fixes applied in `deep_dive_chart.js` (HEAD f7101d4):
+- `renderPayload` now merges `series.volume` onto `state.candles` via
+  `volumeMap.get(c.time)` — the profile sees real volumes.
+- Pane view gains `zOrder() -> 'bottom'` (vendored v5.0.8 honors
+  `paneView.zOrder?.() ?? 'normal'` — verified in bundle) so the broad
+  bars draw BEHIND the candlesticks.
+- Fixed `PROFILE_MAX_PX` (240px) cap removed entirely;
+  `PROFILE_MAX_FRACTION` raised 0.22 -> 0.70 of pane width.
+- Fills switched to translucent light blue `rgba(33,150,243,0.25)`,
+  POC `rgba(33,150,243,0.55)`.
+- Preserved: typical-price `(h+l+c)/3` binning, clamped 24-80 bin count,
+  `PROFILE_ANCHOR_X=0` left anchor, `autoscaleInfo -> null`, profile
+  toggle-able via `toggles.volume_profile`, rAF-per-frame throttled
+  recalc on `subscribeVisibleLogicalRangeChange` + `ResizeObserver` +
+  post-attach kick (dynamic recompute on zoom/pan/resize/data
+  replacement). `postToHost` isStreamlitMessage stamp untouched.
+
+Tests: `tests/test_lightweight_deep_dive_component.py` 52 -> **66
+passed in ~9.4-11s** — 14 new non-vacuous tests that extract the actual
+`_paneView` object / `_draw` method / function bodies via balanced-
+delimiter parsing (zOrder 'bottom', vendored zOrder support,
+attachPrimitive on candleSeries, PROFILE_MAX_PX absence, fraction in
+[0.65,0.75], `paneWidth * PROFILE_MAX_FRACTION` with no Math.min px cap,
+volume-merge regression incl. a defective-path mirror yielding
+max_volume 0, visibleBars clamp/slice semantics + Python mirror of the
+edge cases, rAF throttle flag + all recalc triggers, and
+TestVolumeProfileProtocolPreserved pinning the LC-T2R envelope stamp).
+
+Verify: `python scripts/poll_tasks.py --verify LC-T4` — **ALL PASS
+4/4** (AC1 66 passed; AC2 `profile visual contract present`; AC3 nested
+`--verify LC-T2R` ALL PASS 4/4; AC4 check_loops clean, 18 files).
+Done commit f7101d4. Status: **done — awaiting Challenger C / Critic D
+review and orchestrator live re-smoke.**
 
 ## LC-T2R — Critic D FINAL ACCEPTANCE: PASS (2026-12-06)
 
