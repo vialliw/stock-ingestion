@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-08 (Executor B: LC-T4 volume-profile visual/dynamic rework — done)
+Last Updated: 2026-12-08 (Challenger C: LC-T4 independent review — APPROVED)
 Current Branch: main
 
 ## LC-T4 — Executor B completion (2026-12-08): reference-style dynamic volume profile
@@ -6458,3 +6458,80 @@ Challenger subagent `cb05e2b5` produced no output or blackboard commits after ex
 ### LC-T4 challenger recovery
 
 Challenger spawn `4580b562` completed without a report and without blackboard mutation; treated as an ineffective review. A replacement Challenger is required before Critic acceptance.
+
+## LC-T4 — Challenger C independent review (2026-12-08) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the volume-merge root cause, primitive zOrder/
+layering in the vendored v5.0.8 bundle, visible-range filtering, rAF
+throttling, resize/data-replacement recalc, width-fraction/no-cap/style/
+no-autoscale, regressions to candles/volume pane/indicators/toggle/
+Streamlit protocol, test non-vacuousness, and commit scope. No blocking
+findings. (HEAD aba0358; implementation commit f7101d4; blackboard
+commit fd107cd.)
+
+- AC1 `python -m pytest tests/test_lightweight_deep_dive_component.py -q`
+  — **66 passed in 11.48s** (exit 0), independently re-run in the
+  challenger session.
+- AC2 profile visual contract — `profile visual contract present`.
+- AC3 `python scripts/poll_tasks.py --verify LC-T2R` — **ALL PASS 4/4**
+  inside the LC-T4 wrapper; nested LC-T2 also green.
+- AC4 `python scripts/check_loops.py --src-dir src` — exit 0, 18 files.
+- `python scripts/poll_tasks.py --verify LC-T4` — **ALL PASS 4/4**.
+
+- Scope: f7101d4 touches ONLY declared output_files
+  `scripts/lightweight_deep_dive/frontend/deep_dive_chart.js` (+46/-11)
+  and `tests/test_lightweight_deep_dive_component.py` (+212) plus
+  blackboard. fd107cd + aba0358 blackboard-only. Tree clean. No stray
+  `src/`/`tests/` edits.
+
+- Volume-merge root cause confirmed: pre-fix `state.candles = candles`
+  (raw, no `.volume`) made `Number(undefined)->NaN`, all bins 0,
+  `maxVolume=0`, `_draw` early-return at line 252 — invisible. Fix
+  merges `volumeMap.get(c.time)` onto `state.candles` (line 597-617);
+  time-key alignment is correct (same `indexByTime` + `volumeMap.get`
+  pattern the working volume pane uses); missing-volume -> 0, filtered
+  by `isFinite(vol) && vol > 0`. Raw `candles` still feed
+  `candleSeries.setData` — no candle regression.
+
+- zOrder/layering confirmed: `_paneView.zOrder()` returns `'bottom'`;
+  vendored v5.0.8 independently confirmed to call
+  `paneView.zOrder?.() ?? 'normal'` and sort top>normal>bottom, so the
+  profile draws behind candlesticks. `attachPrimitive` on
+  `candleSeries` inside the `toggles.volume_profile` gate;
+  `autoscaleInfo -> null`.
+
+- Visible-range + rAF + resize + data-replacement confirmed:
+  `visibleBars()` clamps `floor(range.from)`/`ceil(range.to)` and slices
+  `state.candles`; `scheduleVolumeProfileRecalc` is per-frame rAF
+  throttled via `rafPending`; subscribed to
+  `subscribeVisibleLogicalRangeChange`, kicked post-attach, and re-
+  triggered by `ResizeObserver`; `renderPayload` opens with
+  `destroyChart()` so data replacement re-attaches fresh.
+
+- Width/style: `PROFILE_MAX_PX` removed; `PROFILE_MAX_FRACTION=0.7`
+  (in [0.65,0.75]); `_draw` uses `paneWidth * PROFILE_MAX_FRACTION`
+  with no `Math.min` px cap; left anchor `PROFILE_ANCHOR_X=0`; light-
+  blue translucent fills, POC emphasized; typical-price binning and
+  clamped 24-80 bin count preserved.
+
+- Regressions: candles, volume pane, WMA/Bollinger/PPO/ATR toggles,
+  `toggles.volume_profile` gate, `postToHost` isStreamlitMessage stamp,
+  inbound `onHostMessage`, DOM `streamlit:render` fallback, and
+  `window.DeepDiveChart` exports all unchanged.
+
+- Tests non-vacuous: 14 new LC-T4 tests use balanced-delimiter
+  extraction to pull the actual `_paneView`/`_draw`/`renderPayload`/
+  `visibleBars`/`scheduleVolumeProfileRecalc` bodies; the volume-merge
+  test mirrors the merge in Python and asserts `max_volume>0` post-fix
+  AND `max_volume==0` on the defective no-volume path (would FAIL
+  pre-fix, PASS post-fix). Not shallow greps.
+
+- Out-of-scope note (not a finding): orchestrator live re-smoke still
+  warranted before deployment to confirm on-screen perception; static
+  ACs/tests prove the contract is implemented but cannot prove visual
+  discernibility. Matches the task note and existing re-smoke plan.
+
+Status: **LC-T4 Challenger review APPROVED.** Ready for Critic D final
+acceptance.
