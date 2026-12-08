@@ -53,15 +53,17 @@
     ppoSignal: '#ef5350',
     ppoHistogram: '#90a4ae',
     atr: '#00897b',
-    profileFill: 'rgba(38, 166, 154, 0.28)',
-    profilePoc: 'rgba(38, 166, 154, 0.55)',
+    profileFill: 'rgba(33, 150, 243, 0.25)',
+    profilePoc: 'rgba(33, 150, 243, 0.55)',
     crosshairLabel: '#4b5563',
   };
 
   // The volume profile is anchored at the LEFT edge of the main pane.
   var PROFILE_ANCHOR_X = 0;
-  var PROFILE_MAX_FRACTION = 0.22; // of pane width
-  var PROFILE_MAX_PX = 240;
+  // The largest visible bin normalizes to ~70% of the main-pane width so
+  // the reference-style broad translucent bars read at a glance.  There
+  // is deliberately NO fixed pixel cap (LC-T4).
+  var PROFILE_MAX_FRACTION = 0.7; // of pane width
   var PROFILE_MIN_BINS = 24;
   var PROFILE_MAX_BINS = 80;
   var PROFILE_PX_PER_BIN = 8;
@@ -179,8 +181,10 @@
 
   // ------------------------------------------------------------------
   // Volume profile primitive — custom overlay drawn inside the main
-  // price pane, anchored at its LEFT edge.  autoscaleInfo returns null
-  // so the profile NEVER contributes to price autoscaling.
+  // price pane, anchored at its LEFT edge and layered BEHIND the
+  // candlesticks via the v5 pane-view zOrder()='bottom' mechanism.
+  // autoscaleInfo returns null so the profile NEVER contributes to
+  // price autoscaling.
   // ------------------------------------------------------------------
   function VolumeProfilePrimitive() {
     this._chart = null;
@@ -189,6 +193,12 @@
     this._profile = { bins: [], maxVolume: 0, binCount: 0 };
     var self = this;
     this._paneView = {
+      // Draw the profile bars BEHIND the candlesticks — the vendored v5
+      // pane-view API honors an optional zOrder() returning
+      // 'bottom' | 'normal' | 'top' (defaults to 'normal').
+      zOrder: function () {
+        return 'bottom';
+      },
       renderer: function () {
         return {
           draw: function (target) {
@@ -246,7 +256,7 @@
     target.useMediaCoordinateSpace(function (scope) {
       var ctx = scope.context;
       var paneWidth = scope.mediaSize.width;
-      var maxWidth = Math.min(paneWidth * PROFILE_MAX_FRACTION, PROFILE_MAX_PX);
+      var maxWidth = paneWidth * PROFILE_MAX_FRACTION;
       if (!(maxWidth > 0)) {
         return;
       }
@@ -568,7 +578,6 @@
       height: container.clientHeight || 600,
     });
     state.chart = chart;
-    state.candles = candles;
 
     // Main pane (index 0): candlesticks only — no OHLC-bar toggle.
     var candleSeries = chart.addSeries(
@@ -586,6 +595,27 @@
 
     // Lower pane (index 1): volume histogram, colored by bar direction.
     var volumeMap = indexByTime(series.volume);
+
+    // Root-cause fix (LC-T4): the raw candle bars carry NO .volume field —
+    // volume arrives as a separate series.volume array keyed by time.
+    // Feeding raw candles to computeVolumeProfile made every bin zero
+    // (Number(undefined) -> NaN -> skipped), so maxVolume stayed 0 and
+    // the primitive drew nothing.  Merge each bar's volume onto the
+    // candle copy stored in state.candles so the visible-range profile
+    // sees real volumes.
+    state.candles = candles.map(function (c) {
+      var v = volumeMap.get(c.time);
+      var vol = v && isFinite(Number(v.value)) ? Number(v.value) : 0;
+      return {
+        time: c.time,
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+        volume: vol,
+      };
+    });
+
     var volumeData = [];
     for (var i = 0; i < candles.length; i++) {
       var c = candles[i];

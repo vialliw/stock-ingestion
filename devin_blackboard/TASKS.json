@@ -6224,7 +6224,7 @@
     "title": "Volume-profile visual refinement: reference-style broad translucent horizontal bars behind candles, dynamically recomputed from the visible period",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T2R"
     ],

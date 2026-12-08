@@ -596,3 +596,215 @@ class TestVolumeProfileReference:
         assert _python_volume_profile([{"high": 1, "low": 1, "close": 1, "volume": 1}], 0)[
             "bins"
         ] == []
+
+
+# ---------------------------------------------------------------------------
+# LC-T4 — reference-style visible-range volume profile.
+#
+# Live-smoke root cause (proven): the raw payload candles carry NO .volume
+# field — volume arrives as a separate series.volume array keyed by time.
+# Feeding raw candles to computeVolumeProfile made every bin zero
+# (Number(undefined) -> NaN -> skipped), so maxVolume stayed 0 and the
+# primitive's draw() early-returned — nothing rendered.  These tests pin:
+#   * the volume-merge feeding the profile (root-cause regression),
+#   * zOrder()='bottom' layering behind the candlesticks,
+#   * ~0.70 pane-width normalization with NO fixed pixel cap,
+#   * visible-range slice semantics and continuous rAF recalculation,
+#   * preservation of the LC-T2R isStreamlitMessage protocol fix.
+# Helpers parse the actual JS structure (balanced-delimiter extraction),
+# not shallow token greps.
+# ---------------------------------------------------------------------------
+
+
+def _extract_property_object(source: str, prop: str) -> str:
+    """Return the ``{ ... }`` literal assigned to ``this.<prop>``."""
+    m = re.search(r"this\." + re.escape(prop) + r"\s*=\s*", source)
+    assert m, f"this.{prop} assignment not found"
+    open_idx = m.end()
+    assert source[open_idx] == "{", f"this.{prop} is not an object literal"
+    return "{" + _balanced_region(source, open_idx, "{", "}") + "}"
+
+
+def _extract_method_body(source: str, name: str) -> str:
+    """Return the body of a prototype-style method ``name = function (...) { ... }``."""
+    m = re.search(
+        r"[.\s]" + re.escape(name) + r"\s*=\s*function\s*\(", source
+    )
+    assert m, f"method {name} = function(...) not found in JS source"
+    brace = source.index("{", m.end())
+    return _balanced_region(source, brace, "{", "}")
+
+
+def _python_visible_bars(candles, logical_range):
+    """Mirror of the JS visibleBars() clamp/slice semantics."""
+    if not candles:
+        return []
+    if logical_range is None:
+        return list(candles)
+    import math
+
+    from_idx = max(0, math.floor(logical_range["from"]))
+    to_idx = min(len(candles) - 1, math.ceil(logical_range["to"]))
+    if to_idx < from_idx:
+        return []
+    return candles[from_idx : to_idx + 1]
+
+
+def _python_merge_volume(candles, volume_points):
+    """Mirror of the JS state.candles volume merge."""
+    vol_map = {p["time"]: p["value"] for p in volume_points}
+    return [{**c, "volume": vol_map.get(c["time"], 0)} for c in candles]
+
+
+class TestVolumeProfileLayering:
+    def test_pane_view_has_zorder_bottom(self, js_source):
+        pane_view = _extract_property_object(js_source, "_paneView")
+        assert re.search(r"zOrder\s*:\s*function", pane_view), (
+            "the pane view must expose zOrder() so the profile layers "
+            "behind the candlesticks"
+        )
+        assert re.search(r"return\s+'bottom'", pane_view), (
+            "zOrder() must return 'bottom' — bars draw behind candles"
+        )
+
+    def test_vendored_runtime_honors_pane_view_zorder(self):
+        # The vendored v5 bundle calls paneView.zOrder?.() ?? 'normal'.
+        vendor = VENDOR_JS.read_text(encoding="utf-8", errors="replace")
+        assert "zOrder" in vendor, "vendored runtime lacks zOrder support"
+
+    def test_profile_attached_to_candle_series(self, js_source):
+        body = _extract_function_body(js_source, "renderPayload")
+        assert re.search(
+            r"candleSeries\.attachPrimitive\(state\.profilePrimitive\)", body
+        )
+        assert re.search(r"toggles\.volume_profile", body), (
+            "profile must remain toggle-able"
+        )
+
+
+class TestVolumeProfileWidth:
+    def test_no_fixed_pixel_cap(self, js_source):
+        assert "PROFILE_MAX_PX" not in js_source, (
+            "the fixed 240px cap must be removed entirely"
+        )
+
+    def test_width_fraction_is_broad(self, js_source):
+        m = re.search(r"PROFILE_MAX_FRACTION\s*=\s*(\d*\.?\d+)", js_source)
+        assert m, "PROFILE_MAX_FRACTION constant missing"
+        frac = float(m.group(1))
+        assert 0.65 <= frac <= 0.75, (
+            f"max visible bin must normalize to ~70% of pane width, got {frac}"
+        )
+
+    def test_draw_uses_fraction_of_pane_width(self, js_source):
+        draw = _extract_method_body(js_source, "_draw")
+        assert re.search(
+            r"paneWidth\s*\*\s*PROFILE_MAX_FRACTION", draw
+        ), "maxWidth must derive from pane width * fraction"
+        assert not re.search(
+            r"Math\.min\([^)]*paneWidth", draw
+        ), "no pixel-capped Math.min() may bound the bar width"
+
+    def test_left_anchor_and_normalization_preserved(self, js_source):
+        draw = _extract_method_body(js_source, "_draw")
+        assert re.search(r"fillRect\(PROFILE_ANCHOR_X", draw)
+        assert "bin.volume / profile.maxVolume" in draw
+
+
+class TestVolumeProfileVolumeMerge:
+    """Root-cause regression: the profile must see real volumes."""
+
+    def test_state_candles_merges_volume_by_time(self, js_source):
+        body = _extract_function_body(js_source, "renderPayload")
+        assert re.search(r"volumeMap\s*=\s*indexByTime\(series\.volume\)", body)
+        m = re.search(r"state\.candles\s*=\s*candles\.map\(", body)
+        assert m, "state.candles must be built by merging volume onto candles"
+        # The merge must look each candle's volume up by time.
+        assert re.search(r"volumeMap\.get\(c\.time\)", body[m.end() :])
+        assert re.search(r"volume\s*:", body[m.end() :]), (
+            "merged candle objects must carry a volume field"
+        )
+
+    def test_merged_bars_produce_nonzero_profile(self):
+        # Behavioral mirror of the defect: without the merge, bars have no
+        # volume so every bin is empty (max_volume == 0); with the merge
+        # the profile is populated.
+        candles = [
+            {"time": f"2026-01-0{d}", "open": 10, "high": 12, "low": 9, "close": 11}
+            for d in range(1, 5)
+        ]
+        volume_points = [
+            {"time": f"2026-01-0{d}", "value": 100.0 * d} for d in range(1, 5)
+        ]
+        merged = _python_merge_volume(candles, volume_points)
+        assert all("volume" in b for b in merged)
+        profile = _python_volume_profile(merged, 400)
+        assert profile["max_volume"] > 0, "merged volumes must reach the bins"
+        raw_profile = _python_volume_profile(
+            [{**c, "volume": 0} for c in candles], 400
+        )
+        assert raw_profile["max_volume"] == 0, (
+            "the defective no-volume path must stay empty — this is what "
+            "made the primitive invisible"
+        )
+
+
+class TestVolumeProfileVisibleRange:
+    def test_visible_bars_slices_logical_range(self, js_source):
+        body = _extract_function_body(js_source, "visibleBars")
+        assert "getVisibleLogicalRange" in body
+        assert re.search(r"Math\.floor\(range\.from\)", body)
+        assert re.search(r"Math\.ceil\(range\.to\)", body)
+        assert re.search(r"slice\(from,\s*to\s*\+\s*1\)", body)
+
+    def test_visible_range_semantics(self):
+        candles = [{"time": i} for i in range(100)]
+        # Zoomed-in subrange -> only those bars.
+        got = _python_visible_bars(candles, {"from": 10.2, "to": 19.8})
+        assert [c["time"] for c in got] == list(range(10, 21))
+        # Range spilling past both ends clamps to the data.
+        got = _python_visible_bars(candles, {"from": -5, "to": 250})
+        assert len(got) == 100
+        # Inverted/off-screen range -> empty profile input.
+        assert _python_visible_bars(candles, {"from": 500, "to": 600}) == []
+        # No range -> whole series.
+        assert len(_python_visible_bars(candles, None)) == 100
+
+
+class TestVolumeProfileDynamicRecalc:
+    def test_recalc_is_raf_throttled_not_debounced(self, js_source):
+        body = _extract_function_body(js_source, "scheduleVolumeProfileRecalc")
+        assert "requestAnimationFrame" in body
+        # At-most-one-recalc-per-frame flag set and cleared inside rAF.
+        assert re.search(r"rafPending\s*=\s*true", body)
+        assert re.search(r"rafPending\s*=\s*false", body)
+        # Each frame recomputes from the CURRENTLY visible bars.
+        assert re.search(
+            r"computeVolumeProfile\(visibleBars\(\),\s*mainPaneHeightPx\(\)\)",
+            body,
+        )
+        assert "setProfile" in body
+
+    def test_continuous_subscriptions(self, js_source):
+        body = _extract_function_body(js_source, "renderPayload")
+        assert re.search(
+            r"subscribeVisibleLogicalRangeChange\(\s*scheduleVolumeProfileRecalc",
+            body,
+        ), "zoom/pan must continuously retrigger the recalc"
+        # Initial kick so the profile is populated after data attach.
+        assert re.search(r"scheduleVolumeProfileRecalc\(\)", body)
+        # Resize also schedules a recalc.
+        assert re.search(
+            r"ResizeObserver[\s\S]*scheduleVolumeProfileRecalc", body
+        ), "resize must reschedule the recalc"
+
+
+class TestVolumeProfileProtocolPreserved:
+    """LC-T4 must not regress the LC-T2R Streamlit protocol fix."""
+
+    def test_post_to_host_still_stamps_flag(self, js_source):
+        posted = _posted_expression(js_source)
+        assert "isStreamlitMessage" in posted
+        resolved = _resolved_host_messages(js_source)
+        for env in resolved:
+            assert env.get("isStreamlitMessage") is True
