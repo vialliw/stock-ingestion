@@ -6454,3 +6454,7 @@ A fresh Streamlit instance now renders the Deep Dive chart after the component p
 ### LC-T2R challenger crash recovery
 
 Challenger subagent `cb05e2b5` produced no output or blackboard commits after extended repeated waits and is treated as hung/orphaned. A replacement Challenger is being spawned for one LC-T2R review pass. Any later output from the orphaned agent is non-authoritative duplicate evidence.
+
+### LC-T4 challenger recovery
+
+Challenger spawn `4580b562` completed without a report and without blackboard mutation; treated as an ineffective review. A replacement Challenger is required before Critic acceptance.
