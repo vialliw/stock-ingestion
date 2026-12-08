@@ -1,6 +1,65 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-06 (Challenger C: LC-T2R independent review — APPROVED)
+Last Updated: 2026-12-06 (Critic D: LC-T2R final acceptance — PASS)
 Current Branch: main
+
+## LC-T2R — Critic D FINAL ACCEPTANCE: PASS (2026-12-06)
+
+**CRITIC-D verdict: ACCEPTED.** Trusted nothing from B or C; re-ran every
+acceptance criterion in the critic session and independently audited the
+protocol fix, the single postMessage sink, test non-vacuousness, and
+commit scope. (HEAD 04ea8fe; implementation commit 6118ee1.)
+
+- `python scripts/poll_tasks.py --verify LC-T2R` — **ALL PASS, 4/4,
+  exit 0** (run in the critic session):
+  - AC1 `pytest tests/test_lightweight_deep_dive_component.py -q` —
+    **52 passed in 10.57s** inside the wrapper; independently re-run
+    standalone earlier in the session: **52 passed in 9.98s**, EXIT=0.
+  - AC2 protocol-flag source check — `protocol flag present` (exit 0);
+    independently confirmed by grep: `isStreamlitMessage` at
+    deep_dive_chart.js:9,87,94; `streamlit:componentReady` at :738;
+    `streamlit:setFrameHeight` at :104.
+  - AC3 nested `--verify LC-T2` — ALL PASS (static contract remains
+    green).
+  - AC4 `check_loops --src-dir src` — exit 0 inside wrapper;
+    independently re-run: `No unjustified loops found. (18 files
+    checked)`, EXIT=0.
+- Scope (`git show --stat` on 9a54002, 6118ee1, 38d5b03): implementation
+  commit 6118ee1 touches ONLY declared output_files
+  `scripts/lightweight_deep_dive/frontend/deep_dive_chart.js` (+12/-4
+  net — postToHost stamp + header comment) and
+  `tests/test_lightweight_deep_dive_component.py` (+217 —
+  `TestStreamlitHostProtocol` + envelope-resolution helpers) plus
+  blackboard. 9a54002 and 38d5b03 are blackboard-only. `git status`
+  clean at HEAD 04ea8fe. No stray `src/`/`tests/`/`scripts/` edits.
+- Protocol audit (independent read of deep_dive_chart.js + grep):
+  exactly ONE `window.parent.postMessage` in the file — the single sink
+  inside `postToHost` (:93-95) posting
+  `Object.assign({}, message, { isStreamlitMessage: true })` with
+  targetOrigin `'*'`; flag stamped after caller fields so no call site
+  can unset it. Only host-bound call sites are `componentReady` (:738,
+  `{type, apiVersion:1}`) and `setFrameHeight` (:104, invoked :540,
+  :710); no `setComponentValue` path exists — future ones inherit the
+  stamp. Inbound `onHostMessage` (:716-725) correctly gates on
+  `data.type !== 'streamlit:render'` WITHOUT requiring the flag inbound
+  (host->component render events are unflagged); DOM-level
+  `streamlit:render` fallback listener (:730-736) unchanged.
+- Tests non-vacuous (independent read, test file :419-519):
+  `_resolve_envelope` extracts the actual postMessage first-argument
+  expression from postToHost's body and mirrors the Object.assign merge
+  in Python; on the defective `postMessage(message, '*')` form
+  (`posted_expr == "message"`) it returns the bare literal — flag
+  absent — so `test_every_host_message_carries_is_streamlit_flag`
+  FAILS pre-fix and PASSES post-fix. Seven protocol tests pin: flag on
+  every resolved envelope, exact componentReady envelope
+  `{type, apiVersion:1, isStreamlitMessage:true}`, setFrameHeight
+  envelope, flag-after-fields ordering, single-sink/no-bypass
+  (`count("window.parent.postMessage")==1`), wildcard targetOrigin, and
+  the inbound listener contract.
+- Out-of-scope note: volume-profile invisibility is registered as LC-T4
+  (todo, depends_on LC-T2R) — a separate visual/dynamic issue not
+  caused by this fix; the LC-T2R diff touches no volume-profile code.
+
+Status: **LC-T2R accepted by Critic D — FINAL ACCEPTANCE PASS.**
 
 ## LC-T2R — Challenger C independent review (2026-12-06) — APPROVED
 
