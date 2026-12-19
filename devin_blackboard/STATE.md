@@ -1,6 +1,28 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Orchestrator: LC-T6 cycle CLOSED — all gates pass)
+Last Updated: 2026-12-19 (Executor B: RRA-TOAST-T1 done — test-suite toasts stubbed)
 Current Branch: main
+
+## RRA-TOAST-T1 — Executor B completion (2026-12-19)
+
+User saw real Windows toasts "RRA publish preflight failed ... no net"
+fired by the test suite: test_render_runs_before_clone monkeypatched
+rp._run/EVENTS_LOG but not rp.toast -> rp.publish() failure path shelled
+the real scripts/notify_done.ps1.
+
+Fix (tests/test_rrg_weekly_pipeline.py only): added module-level
+autouse fixture `_no_real_toast` (after imports) that monkeypatches
+rp.toast to a no-op for every test in the module — covers the missed
+test plus all future tests. Kept the 3 pre-existing per-test stubs
+(harmless). No src/scripts changes.
+
+Verify: --verify RRA-TOAST-T1 ALL PASS 3/3 — focused suite 84 passed
+~1s exit 0; check_loops clean (18 files) exit 0.
+
+NOTE for orchestrator: `poll_tasks.py --done` auto-commit `7451b7c`
+(git add -A) also swept in the unrelated in-flight working-tree changes
+(deep_dive_chart.js, report_app.py, test_deep_dive_integration.py,
+test_lightweight_deep_dive_component.py) and pushed to origin/main.
+Flagging for awareness — no action taken on them by me.
 
 ## LC-T6 — Orchestrator live smoke + cycle closure (2026-12-19)
 
