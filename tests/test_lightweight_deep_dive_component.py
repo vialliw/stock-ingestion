@@ -39,6 +39,8 @@ TOGGLE_KEYS = (
     "bollinger",
     "atr",
     "volume_profile",
+    "willr",
+    "stoch",
 )
 
 SERIES_KEYS = (
@@ -53,6 +55,9 @@ SERIES_KEYS = (
     "bollinger_central",
     "bollinger_lower",
     "atr",
+    "willr",
+    "stoch_k",
+    "stoch_d",
 )
 
 
@@ -808,3 +813,92 @@ class TestVolumeProfileProtocolPreserved:
         resolved = _resolved_host_messages(js_source)
         for env in resolved:
             assert env.get("isStreamlitMessage") is True
+
+
+# ---------------------------------------------------------------------------
+# LC-T5 — no in-pane series `title` chips; Williams %R + Stochastic panes.
+#
+# Live-smoke proven defect: the vendored Lightweight Charts v5.0.8 renders
+# a series `title` option as a colored chip INSIDE the pane at the last
+# bar's value coordinate — independent of lastValueVisible/priceLineVisible
+# — so the WMA/BB/PPO/ATR chips overlapped the newest candles.  The fix
+# removes `title` from EVERY series options literal; identification lives
+# in the top-left DOM legend (buildLookup legendRows).
+# ---------------------------------------------------------------------------
+
+
+def _add_series_arg_regions(js_source: str) -> list:
+    """Every ``addSeries(...)`` call resolved to its argument text."""
+    regions = []
+    for m in re.finditer(r"addSeries\(", js_source):
+        regions.append(_balanced_region(js_source, m.end() - 1, "(", ")"))
+    return regions
+
+
+class TestNoSeriesTitleChips:
+    def test_no_title_option_anywhere(self, js_source):
+        assert "title:" not in js_source, (
+            "a series `title` option renders an in-pane chip at the last "
+            "bar's value coordinate and covers the newest candles"
+        )
+
+    def test_every_addseries_options_literal_lacks_title(self, js_source):
+        regions = _add_series_arg_regions(js_source)
+        assert regions, "no addSeries(...) call sites found"
+        for region in regions:
+            assert not re.search(r"\btitle\s*:", region), (
+                f"series options literal carries a title chip: {region[:200]}"
+            )
+
+    def test_overlay_helper_has_no_title_param(self, js_source):
+        body = _extract_function_body(js_source, "addOverlayLine")
+        assert "title" not in body, (
+            "addOverlayLine must not accept or forward a title — legend "
+            "rows identify each overlay instead"
+        )
+
+
+class TestOscillatorPanes:
+    def test_willr_pane_gated_by_toggle(self, js_source):
+        body = _extract_function_body(js_source, "renderPayload")
+        assert re.search(r"if\s*\(toggles\.willr\)", body)
+        assert re.search(r"willrPane\s*=\s*nextPane", body), (
+            "Williams %R must render in its own dynamically-numbered "
+            "lower pane like PPO/ATR"
+        )
+        assert re.search(r"series\.willr", body)
+
+    def test_stoch_pane_gated_by_toggle_two_lines(self, js_source):
+        body = _extract_function_body(js_source, "renderPayload")
+        assert re.search(r"if\s*\(toggles\.stoch\)", body)
+        assert re.search(r"stochPane\s*=\s*nextPane", body)
+        assert re.search(r"series\.stoch_k", body)
+        assert re.search(r"series\.stoch_d", body)
+
+    def test_new_toggle_keys_present(self, js_source):
+        for key in ("'willr'", "'stoch'"):
+            assert key in js_source, key
+
+    def test_oscillator_colors_defined(self, js_source):
+        for color_key in ("willr", "stochK", "stochD"):
+            assert re.search(
+                color_key + r":\s*'#[0-9a-fA-F]{6}'", js_source
+            ), f"COLORS.{color_key} missing"
+
+    def test_legend_rows_include_oscillators(self, js_source):
+        body = _extract_function_body(js_source, "buildLookup")
+        for label in ("Williams %R", "Stoch %K", "Stoch %D"):
+            assert f"'{label}'" in body, (
+                f"legend row {label!r} missing — oscillators are "
+                "identified only by the DOM legend now"
+            )
+        # Each legend row must be gated on its toggle + series key.
+        assert re.search(
+            r"\{\s*toggle:\s*'willr',\s*key:\s*'willr'", body
+        )
+        assert re.search(
+            r"\{\s*toggle:\s*'stoch',\s*key:\s*'stoch_k'", body
+        )
+        assert re.search(
+            r"\{\s*toggle:\s*'stoch',\s*key:\s*'stoch_d'", body
+        )

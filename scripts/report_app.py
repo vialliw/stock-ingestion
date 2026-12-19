@@ -194,6 +194,7 @@ import json
 import logging
 import os
 import sys
+from pathlib import Path
 from typing import List, Optional, Sequence
 
 # Ensure src/ is importable regardless of the caller's working
@@ -255,6 +256,57 @@ DEFAULT_WEEKLY_DECEL = 0.70         # weekly rvol <= -> 'Deceleration'
 # Deep Dive tab — fixed desktop-appropriate component height (px).  The
 # theme is pinned to "light" inside src.deep_dive.build_chart_payload.
 _DEEP_DIVE_CHART_HEIGHT = 760
+
+# Deep Dive control persistence (LC-T5): every control value EXCEPT the
+# symbol is mirrored to this JSON file so the user's settings survive
+# ticker switches AND full app restarts.  Patchable module attribute so
+# tests can redirect it to tmp_path.  All prefs IO errors are swallowed
+# — a missing/corrupt file simply means the built-in defaults.
+_DEEP_DIVE_PREFS_PATH = Path.home() / ".stock_ingestion" / "deep_dive_prefs.json"
+
+# Widget keys that are persisted (dd_symbol is deliberately excluded).
+_DEEP_DIVE_PREFS_KEYS = (
+    "dd_timeframe",
+    "dd_start",
+    "dd_end",
+    "dd_wma_fast_len",
+    "dd_wma_slow_len",
+    "dd_show_wma_fast",
+    "dd_show_wma_slow",
+    "dd_show_ppo",
+    "dd_show_bollinger",
+    "dd_show_atr",
+    "dd_show_volume_profile",
+    "dd_show_willr",
+    "dd_show_stoch",
+)
+
+
+def _load_deep_dive_prefs() -> dict:
+    """Return the persisted Deep Dive prefs dict, ``{}`` on any problem."""
+    try:
+        raw = json.loads(
+            Path(_DEEP_DIVE_PREFS_PATH).read_text(encoding="utf-8")
+        )
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if k in _DEEP_DIVE_PREFS_KEYS}
+
+
+def _save_deep_dive_prefs(values: dict) -> None:
+    """Write the Deep Dive prefs JSON; every IO/serialization error is
+    swallowed — prefs must never break the app."""
+    try:
+        path = Path(_DEEP_DIVE_PREFS_PATH)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(values, indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
 
 # Fixed whitelist of volume_regime labels the SQL CASE can emit.  The
 # tab-A multiselect is restricted to these values and the builder
@@ -2705,6 +2757,35 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
         )
         return
 
+    # Restore persisted control prefs BEFORE any widget is created —
+    # each key is seeded into session_state only when absent so the
+    # user's current in-session choices always win (LC-T5).  Corrupt or
+    # wrong-typed values are dropped back to the widget defaults.
+    for _pref_key, _pref_value in _load_deep_dive_prefs().items():
+        if _pref_key in st.session_state:
+            continue
+        if _pref_key in ("dd_start", "dd_end"):
+            try:
+                _pref_value = _date.fromisoformat(str(_pref_value))
+            except ValueError:
+                continue
+        elif _pref_key == "dd_timeframe":
+            if _pref_value not in deep_dive.TIMEFRAMES:
+                continue
+        elif _pref_key in ("dd_wma_fast_len", "dd_wma_slow_len"):
+            if (
+                isinstance(_pref_value, bool)
+                or not isinstance(_pref_value, (int, float))
+                or not float(_pref_value).is_integer()
+                or not 1 <= _pref_value <= 500
+            ):
+                continue
+            _pref_value = int(_pref_value)
+        else:  # checkbox flags must be real bools
+            if not isinstance(_pref_value, bool):
+                continue
+        st.session_state[_pref_key] = _pref_value
+
     # Chart-first: declare the chart slot BEFORE the controls so the
     # chart renders above the collapsed expander on the page.
     chart_slot = st.container()
@@ -2751,9 +2832,9 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
                 step=1,
                 key="dd_wma_slow_len",
             )
-        # Six independent indicator toggles (payload echo keys match
+        # Eight independent indicator toggles (payload echo keys match
         # src.deep_dive.TOGGLE_KEYS).
-        tcol1, tcol2, tcol3 = st.columns(3)
+        tcol1, tcol2, tcol3, tcol4 = st.columns(4)
         with tcol1:
             show_wma_fast = st.checkbox(
                 "WMA fast", value=True, key="dd_show_wma_fast"
@@ -2773,6 +2854,13 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
                 key="dd_show_volume_profile",
             )
             show_atr = st.checkbox("ATR", value=False, key="dd_show_atr")
+        with tcol4:
+            show_willr = st.checkbox(
+                "Williams %R", value=False, key="dd_show_willr"
+            )
+            show_stoch = st.checkbox(
+                "Stochastic", value=False, key="dd_show_stoch"
+            )
         if st.button("Refresh data", key="dd_refresh"):
             _get_cached_fetch(st).clear()
 
@@ -2783,7 +2871,34 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
         "bollinger": bool(show_bollinger),
         "atr": bool(show_atr),
         "volume_profile": bool(show_volume_profile),
+        "willr": bool(show_willr),
+        "stoch": bool(show_stoch),
     }
+
+    # Persist the current control values (everything except the symbol)
+    # so they survive ticker switches and full app restarts (LC-T5).
+    # Dates serialize as YYYY-MM-DD strings; all IO errors are swallowed.
+    _save_deep_dive_prefs(
+        {
+            "dd_timeframe": timeframe,
+            "dd_start": start_date.isoformat()
+            if hasattr(start_date, "isoformat")
+            else str(start_date),
+            "dd_end": end_date.isoformat()
+            if hasattr(end_date, "isoformat")
+            else str(end_date),
+            "dd_wma_fast_len": wma_fast_len,
+            "dd_wma_slow_len": wma_slow_len,
+            "dd_show_wma_fast": bool(show_wma_fast),
+            "dd_show_wma_slow": bool(show_wma_slow),
+            "dd_show_ppo": bool(show_ppo),
+            "dd_show_bollinger": bool(show_bollinger),
+            "dd_show_atr": bool(show_atr),
+            "dd_show_volume_profile": bool(show_volume_profile),
+            "dd_show_willr": bool(show_willr),
+            "dd_show_stoch": bool(show_stoch),
+        }
+    )
 
     # cached_fetch_dataframe returns None when BOTH the Flight path and
     # the read-only DuckDB fallback failed — record that distinctly

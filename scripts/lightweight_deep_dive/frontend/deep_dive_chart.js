@@ -18,7 +18,16 @@
  *   series.bollinger_upper|bollinger_central|bollinger_lower
  *   series.ppo|ppo_signal|ppo_histogram             (PPO pane toggle)
  *   series.atr                                      (ATR pane toggle)
- *   toggles: wma_fast, wma_slow, ppo, bollinger, atr, volume_profile
+ *   series.willr                                    (%R pane toggle)
+ *   series.stoch_k|stoch_d                          (Stoch pane toggle)
+ *   toggles: wma_fast, wma_slow, ppo, bollinger, atr, volume_profile,
+ *            willr, stoch
+ *
+ * No series is created with a `title` option (LC-T5): the vendored v5
+ * renderer draws `title` as an in-pane chip at the last bar's value
+ * coordinate — independent of lastValueVisible/priceLineVisible — and
+ * those chips overlap the newest candles.  The top-left DOM legend
+ * (buildLookup legendRows) names every enabled indicator instead.
  */
 /* global LightweightCharts */
 (function () {
@@ -26,7 +35,7 @@
 
   var LIGHTWEIGHT_CHARTS_VERSION = '5.0.8';
 
-  // The six contract toggle keys (src.deep_dive.TOGGLE_KEYS).
+  // The contract toggle keys (src.deep_dive.TOGGLE_KEYS).
   var TOGGLE_KEYS = [
     'wma_fast',
     'wma_slow',
@@ -34,6 +43,8 @@
     'bollinger',
     'atr',
     'volume_profile',
+    'willr',
+    'stoch',
   ];
 
   // Fixed light theme.
@@ -53,6 +64,10 @@
     ppoSignal: '#ef5350',
     ppoHistogram: '#90a4ae',
     atr: '#00897b',
+    willr: '#6d4c41',
+    stochK: '#1e88e5',
+    stochD: '#ef5350',
+    guideLine: 'rgba(55, 71, 79, 0.4)',
     profileFill: 'rgba(33, 150, 243, 0.25)',
     profilePoc: 'rgba(33, 150, 243, 0.55)',
     crosshairLabel: '#4b5563',
@@ -420,6 +435,9 @@
       { toggle: 'bollinger', key: 'bollinger_central', label: 'BB mid' },
       { toggle: 'bollinger', key: 'bollinger_lower', label: 'BB low' },
       { toggle: 'atr', key: 'atr', label: 'ATR' },
+      { toggle: 'willr', key: 'willr', label: 'Williams %R' },
+      { toggle: 'stoch', key: 'stoch_k', label: 'Stoch %K' },
+      { toggle: 'stoch', key: 'stoch_d', label: 'Stoch %D' },
     ];
     for (i = 0; i < lineSpecs.length; i++) {
       var spec = lineSpecs[i];
@@ -513,7 +531,10 @@
     }
   }
 
-  function addOverlayLine(chart, points, color, title, paneIndex) {
+  // NOTE: no `title` option anywhere — v5 renders it as an in-pane chip
+  // at the last bar's value coordinate which overlaps the newest
+  // candles (LC-T5).  Series are identified by the DOM legend instead.
+  function addOverlayLine(chart, points, color, paneIndex) {
     var s = chart.addSeries(
       LightweightCharts.LineSeries,
       {
@@ -522,7 +543,6 @@
         priceLineVisible: false,
         lastValueVisible: false,
         crosshairMarkerVisible: false,
-        title: title,
       },
       paneIndex === undefined ? 0 : paneIndex
     );
@@ -640,15 +660,15 @@
 
     // Overlay toggles on the main pane.
     if (toggles.wma_fast) {
-      addOverlayLine(chart, series.wma_fast, COLORS.wmaFast, 'WMA fast', 0);
+      addOverlayLine(chart, series.wma_fast, COLORS.wmaFast, 0);
     }
     if (toggles.wma_slow) {
-      addOverlayLine(chart, series.wma_slow, COLORS.wmaSlow, 'WMA slow', 0);
+      addOverlayLine(chart, series.wma_slow, COLORS.wmaSlow, 0);
     }
     if (toggles.bollinger) {
-      addOverlayLine(chart, series.bollinger_upper, COLORS.bollingerUpper, 'BB upper', 0);
-      addOverlayLine(chart, series.bollinger_central, COLORS.bollingerCentral, 'BB central', 0);
-      addOverlayLine(chart, series.bollinger_lower, COLORS.bollingerLower, 'BB lower', 0);
+      addOverlayLine(chart, series.bollinger_upper, COLORS.bollingerUpper, 0);
+      addOverlayLine(chart, series.bollinger_central, COLORS.bollingerCentral, 0);
+      addOverlayLine(chart, series.bollinger_lower, COLORS.bollingerLower, 0);
     }
 
     // Dynamic lower panes, created only when toggled.
@@ -663,13 +683,13 @@
       ppoHist.setData(Array.isArray(series.ppo_histogram) ? series.ppo_histogram : []);
       var ppoLine = chart.addSeries(
         LightweightCharts.LineSeries,
-        { color: COLORS.ppo, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: 'PPO' },
+        { color: COLORS.ppo, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
         ppoPane
       );
       ppoLine.setData(Array.isArray(series.ppo) ? series.ppo : []);
       var ppoSignal = chart.addSeries(
         LightweightCharts.LineSeries,
-        { color: COLORS.ppoSignal, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: 'PPO signal' },
+        { color: COLORS.ppoSignal, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
         ppoPane
       );
       ppoSignal.setData(Array.isArray(series.ppo_signal) ? series.ppo_signal : []);
@@ -679,10 +699,67 @@
       nextPane += 1;
       var atrLine = chart.addSeries(
         LightweightCharts.LineSeries,
-        { color: COLORS.atr, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: 'ATR' },
+        { color: COLORS.atr, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
         atrPane
       );
       atrLine.setData(Array.isArray(series.atr) ? series.atr : []);
+    }
+    if (toggles.willr) {
+      var willrPane = nextPane;
+      nextPane += 1;
+      var willrLine = chart.addSeries(
+        LightweightCharts.LineSeries,
+        { color: COLORS.willr, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
+        willrPane
+      );
+      willrLine.setData(Array.isArray(series.willr) ? series.willr : []);
+      // %R is bounded [-100, 0] — dashed guides at the -80/-20 zones;
+      // createPriceLine is given no `title` so no label chip renders.
+      willrLine.createPriceLine({
+        price: -80,
+        color: COLORS.guideLine,
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
+      willrLine.createPriceLine({
+        price: -20,
+        color: COLORS.guideLine,
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
+    }
+    if (toggles.stoch) {
+      var stochPane = nextPane;
+      nextPane += 1;
+      var stochK = chart.addSeries(
+        LightweightCharts.LineSeries,
+        { color: COLORS.stochK, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
+        stochPane
+      );
+      stochK.setData(Array.isArray(series.stoch_k) ? series.stoch_k : []);
+      var stochD = chart.addSeries(
+        LightweightCharts.LineSeries,
+        { color: COLORS.stochD, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
+        stochPane
+      );
+      stochD.setData(Array.isArray(series.stoch_d) ? series.stoch_d : []);
+      // Stochastic is bounded [0, 100] — dashed guides at 80/20.
+      stochK.createPriceLine({
+        price: 80,
+        color: COLORS.guideLine,
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
+      stochK.createPriceLine({
+        price: 20,
+        color: COLORS.guideLine,
+        lineWidth: 1,
+        lineStyle: LightweightCharts.LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
     }
 
     // Pane proportions: price pane dominant, auxiliary panes compact.

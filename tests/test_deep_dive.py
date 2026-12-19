@@ -392,6 +392,7 @@ class TestIndicators:
         for col in (
             "wma_fast", "wma_slow", "ppo", "ppo_signal", "ppo_histogram",
             "bollinger_upper", "bollinger_central", "bollinger_lower", "atr",
+            "willr", "stoch_k", "stoch_d",
         ):
             assert col in out.columns
 
@@ -420,6 +421,10 @@ class TestIndicators:
             {"bollinger_window": 0}, {"bollinger_std": 0.0},
             {"bollinger_std": -2.0}, {"bollinger_std": "x"},
             {"atr_window": 0}, {"atr_window": None},
+            {"willr_window": 0}, {"willr_window": -2},
+            {"willr_window": True}, {"willr_window": "14"},
+            {"stoch_k": 0}, {"stoch_k": False}, {"stoch_k": 2.5},
+            {"stoch_d": -1}, {"stoch_d": None}, {"stoch_d": "3"},
         ],
     )
     def test_non_positive_or_non_numeric_params_rejected(self, kw):
@@ -430,6 +435,108 @@ class TestIndicators:
     def test_missing_ohlc_columns_rejected(self):
         with pytest.raises(ValueError):
             dd.add_indicators(pd.DataFrame({"Date": ["2026-01-05"], "Close": [1.0]}))
+
+    def test_willr_hand_computed(self):
+        """Williams %R = -100 * (HH - Close) / (HH - LL), window 3."""
+        df = _ohlcv_frame(
+            closes=[10.0, 11.0, 12.0, 11.0, 10.0],
+            highs=[11.0, 12.0, 13.0, 12.0, 11.0],
+            lows=[9.0, 10.0, 11.0, 10.0, 9.0],
+        )
+        out = dd.add_indicators(df, willr_window=3)
+        willr = out["willr"]
+        assert math.isnan(willr.iloc[0]) and math.isnan(willr.iloc[1])
+        # idx2: HH=13, LL=9, C=12 -> -100*(13-12)/4 = -25
+        assert willr.iloc[2] == pytest.approx(-25.0)
+        # idx3: HH=13, LL=10, C=11 -> -100*(13-11)/3 = -200/3
+        assert willr.iloc[3] == pytest.approx(-200.0 / 3.0)
+        # idx4: HH=13, LL=9, C=10 -> -100*(13-10)/4 = -75
+        assert willr.iloc[4] == pytest.approx(-75.0)
+
+    def test_stochastic_hand_computed(self):
+        """%K = 100 * (Close - LL)/(HH - LL) over k=3; %D = 2-bar SMA."""
+        df = _ohlcv_frame(
+            closes=[10.0, 11.0, 12.0, 11.0, 10.0],
+            highs=[11.0, 12.0, 13.0, 12.0, 11.0],
+            lows=[9.0, 10.0, 11.0, 10.0, 9.0],
+        )
+        out = dd.add_indicators(df, stoch_k=3, stoch_d=2)
+        k, d = out["stoch_k"], out["stoch_d"]
+        # idx2: (12-9)/(13-9) = 75; idx3: (11-10)/(13-10) = 100/3;
+        # idx4: (10-9)/(13-9) = 25
+        assert math.isnan(k.iloc[0]) and math.isnan(k.iloc[1])
+        assert k.iloc[2] == pytest.approx(75.0)
+        assert k.iloc[3] == pytest.approx(100.0 / 3.0)
+        assert k.iloc[4] == pytest.approx(25.0)
+        # %D needs two finite %K values: first at idx3.
+        assert math.isnan(d.iloc[2])
+        assert d.iloc[3] == pytest.approx((75.0 + 100.0 / 3.0) / 2.0)
+        assert d.iloc[4] == pytest.approx((100.0 / 3.0 + 25.0) / 2.0)
+
+    def test_willr_stoch_flat_window_is_nan_not_inf(self):
+        """Flat bars (HH == LL) mask to NaN — never divide by zero."""
+        df = _ohlcv_frame(
+            closes=[10.0] * 5, highs=[10.0] * 5, lows=[10.0] * 5
+        )
+        out = dd.add_indicators(df, willr_window=3, stoch_k=3, stoch_d=2)
+        for col in ("willr", "stoch_k", "stoch_d"):
+            assert out[col].isna().all(), col
+            assert not np.isinf(out[col].to_numpy(dtype=float, na_value=np.nan)).any()
+
+
+# ---------------------------------------------------------------------------
+# LC-T5 — zero-range oscillator points dropped from the payload.
+# ---------------------------------------------------------------------------
+
+
+class TestOscillatorPayload:
+    def test_flat_price_series_emit_no_points(self):
+        df = dd.add_indicators(
+            _ohlcv_frame(
+                closes=[10.0] * 6, highs=[10.0] * 6, lows=[10.0] * 6
+            ),
+            willr_window=3,
+            stoch_k=3,
+            stoch_d=2,
+        )
+        payload = dd.build_chart_payload(df, "TEST", "daily", {})
+        for key in ("willr", "stoch_k", "stoch_d"):
+            assert payload["series"][key] == [], key
+        json.dumps(payload, allow_nan=False)
+
+    def test_oscillator_series_keys_and_points(self):
+        df = dd.add_indicators(
+            _ohlcv_frame(
+                closes=[10.0, 11.0, 12.0, 11.0, 10.0],
+                highs=[11.0, 12.0, 13.0, 12.0, 11.0],
+                lows=[9.0, 10.0, 11.0, 10.0, 9.0],
+            ),
+            willr_window=3,
+            stoch_k=3,
+            stoch_d=2,
+        )
+        payload = dd.build_chart_payload(df, "TEST", "daily", {})
+        willr = payload["series"]["willr"]
+        # First two bars are warm-up NaN -> dropped.
+        assert [p["time"] for p in willr] == [
+            "2026-01-07", "2026-01-08", "2026-01-09"
+        ]
+        assert willr[0]["value"] == pytest.approx(-25.0)
+        k = payload["series"]["stoch_k"]
+        assert k[0]["value"] == pytest.approx(75.0)
+        d = payload["series"]["stoch_d"]
+        # stoch_d needs two finite %K -> one point fewer than %K.
+        assert [p["time"] for p in d] == ["2026-01-08", "2026-01-09"]
+
+    def test_new_toggle_keys_echoed(self):
+        payload = dd.build_chart_payload(
+            _ohlcv_frame([10.0]), "TEST", "daily",
+            {"willr": True, "stoch": True},
+        )
+        assert payload["toggles"]["willr"] is True
+        assert payload["toggles"]["stoch"] is True
+        assert "willr" in dd.TOGGLE_KEYS
+        assert "stoch" in dd.TOGGLE_KEYS
 
 
 # ---------------------------------------------------------------------------
@@ -444,6 +551,8 @@ _ALL_TOGGLES = {
     "bollinger": True,
     "atr": False,
     "volume_profile": True,
+    "willr": True,
+    "stoch": False,
 }
 
 
@@ -474,6 +583,7 @@ class TestBuildChartPayload:
             "candles", "volume", "wma_fast", "wma_slow", "ppo",
             "ppo_signal", "ppo_histogram", "bollinger_upper",
             "bollinger_central", "bollinger_lower", "atr",
+            "willr", "stoch_k", "stoch_d",
         ):
             assert key in series
 
@@ -490,6 +600,8 @@ class TestBuildChartPayload:
             "bollinger": False,
             "atr": False,
             "volume_profile": False,
+            "willr": False,
+            "stoch": False,
         }
 
     def test_candle_shape_and_times(self):
@@ -597,3 +709,10 @@ def test_public_constants():
     assert dd.DEFAULT_BOLLINGER_WINDOW == 20
     assert dd.DEFAULT_BOLLINGER_STD == 2.0
     assert dd.DEFAULT_ATR_WINDOW == 14
+    assert dd.DEFAULT_WILLR_WINDOW == 14
+    assert dd.DEFAULT_STOCH_K == 14
+    assert dd.DEFAULT_STOCH_D == 3
+    assert dd.TOGGLE_KEYS == (
+        "wma_fast", "wma_slow", "ppo", "bollinger", "atr",
+        "volume_profile", "willr", "stoch",
+    )

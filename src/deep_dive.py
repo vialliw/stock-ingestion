@@ -27,6 +27,10 @@ LC-T1 contract (devin_blackboard/TASKS.json):
     (first bar's TR is ``high-low``) smoothed **Wilder-style** as an EMA
     with ``alpha = 1/atr_window`` (``ewm(adjust=False)``), the standard
     pandas equivalent of Wilder's recursive average.
+  * Williams %R — ``-100 * (HH - Close) / (HH - LL)`` over
+    ``willr_window``; Stochastic — ``%K = 100 * (Close - LL)/(HH - LL)``
+    over ``stoch_k`` bars with ``%D`` its ``stoch_d``-bar SMA.  A flat
+    window (``HH == LL``) is masked to NaN rather than dividing by zero.
 
 * ``build_chart_payload`` returns JSON-serializable primitives for the
   vendored Lightweight Charts component (LC-T2): ``meta``,
@@ -59,6 +63,9 @@ DEFAULT_PPO_SIGNAL = 9
 DEFAULT_BOLLINGER_WINDOW = 20
 DEFAULT_BOLLINGER_STD = 2.0
 DEFAULT_ATR_WINDOW = 14
+DEFAULT_WILLR_WINDOW = 14
+DEFAULT_STOCH_K = 14
+DEFAULT_STOCH_D = 3
 
 # Adjusted-OHLCV column contract returned by every timeframe query.
 OHLCV_COLUMNS = ["Date", "Ticker", "Open", "High", "Low", "Close", "Volume"]
@@ -71,6 +78,8 @@ TOGGLE_KEYS = (
     "bollinger",
     "atr",
     "volume_profile",
+    "willr",
+    "stoch",
 )
 
 # Indicator DataFrame column -> payload series key.
@@ -84,6 +93,9 @@ _LINE_SERIES_COLUMNS = {
     "bollinger_central": "bollinger_central",
     "bollinger_lower": "bollinger_lower",
     "atr": "atr",
+    "willr": "willr",
+    "stoch_k": "stoch_k",
+    "stoch_d": "stoch_d",
 }
 
 # Strict ticker-token grammar: letters, digits and the characters used by
@@ -310,12 +322,15 @@ def add_indicators(
     bollinger_window: int = DEFAULT_BOLLINGER_WINDOW,
     bollinger_std: float = DEFAULT_BOLLINGER_STD,
     atr_window: int = DEFAULT_ATR_WINDOW,
+    willr_window: int = DEFAULT_WILLR_WINDOW,
+    stoch_k: int = DEFAULT_STOCH_K,
+    stoch_d: int = DEFAULT_STOCH_D,
 ) -> pd.DataFrame:
     """Return a copy of ``df`` with all Deep-Dive indicator columns added.
 
     Columns added: ``wma_fast``, ``wma_slow``, ``ppo``, ``ppo_signal``,
     ``ppo_histogram``, ``bollinger_upper``, ``bollinger_central``,
-    ``bollinger_lower``, ``atr``.
+    ``bollinger_lower``, ``atr``, ``willr``, ``stoch_k``, ``stoch_d``.
 
     All window parameters must be positive integers and ``bollinger_std``
     a positive number — they are user-defined, so ``fast`` is *not*
@@ -331,6 +346,9 @@ def add_indicators(
     bollinger_window = _positive_int(bollinger_window, "bollinger_window")
     bollinger_std = _positive_float(bollinger_std, "bollinger_std")
     atr_window = _positive_int(atr_window, "atr_window")
+    willr_window = _positive_int(willr_window, "willr_window")
+    stoch_k = _positive_int(stoch_k, "stoch_k")
+    stoch_d = _positive_int(stoch_d, "stoch_d")
 
     missing = [c for c in ("Date", "Open", "High", "Low", "Close") if c not in df.columns]
     if missing:
@@ -378,6 +396,25 @@ def add_indicators(
         alpha=1.0 / atr_window, adjust=False, min_periods=0
     ).mean()
 
+    # Williams %R — -100 * (HH - Close) / (HH - LL) over willr_window.
+    # A flat window (HH == LL) has no range: mask to NaN instead of
+    # dividing by zero so the payload drops the point.
+    hh_w = high.rolling(willr_window, min_periods=willr_window).max()
+    ll_w = low.rolling(willr_window, min_periods=willr_window).min()
+    willr_range = hh_w - ll_w
+    out["willr"] = (
+        -100.0 * (hh_w - close) / willr_range
+    ).mask(willr_range == 0.0)
+
+    # Stochastic — %K = 100 * (Close - LL) / (HH - LL) over stoch_k
+    # bars with the same zero-range guard; %D is its stoch_d-bar SMA.
+    hh_s = high.rolling(stoch_k, min_periods=stoch_k).max()
+    ll_s = low.rolling(stoch_k, min_periods=stoch_k).min()
+    stoch_range = hh_s - ll_s
+    k = (100.0 * (close - ll_s) / stoch_range).mask(stoch_range == 0.0)
+    out["stoch_k"] = k
+    out["stoch_d"] = k.rolling(stoch_d, min_periods=stoch_d).mean()
+
     return out
 
 
@@ -421,10 +458,12 @@ def build_chart_payload(df, symbol, timeframe, toggles) -> dict:
                      "ppo": [...], "ppo_signal": [...],
                      "ppo_histogram": [...],
                      "bollinger_upper": [...], "bollinger_central": [...],
-                     "bollinger_lower": [...], "atr": [...]},
+                     "bollinger_lower": [...], "atr": [...],
+                     "willr": [...], "stoch_k": [...], "stoch_d": [...]},
           "toggles": {"wma_fast": bool, "wma_slow": bool, "ppo": bool,
                       "bollinger": bool, "atr": bool,
-                      "volume_profile": bool},
+                      "volume_profile": bool, "willr": bool,
+                      "stoch": bool},
         }
 
     Candle points carry ``time``/``open``/``high``/``low``/``close``;

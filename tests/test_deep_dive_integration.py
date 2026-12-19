@@ -66,34 +66,60 @@ def _fake_st(
     wma_fast_len: int = 4,
     wma_slow_len: int = 14,
     toggles: dict | None = None,
+    session_state: dict | None = None,
 ) -> MagicMock:
     """Key-dispatching MagicMock ``st`` for ``_render_deep_dive_tab``.
 
     Every widget resolves its return value from the widget ``key`` so a
     test can override any single control; ``checkbox`` falls back to the
     ``value`` default the app passes (so unset toggles exercise the
-    app's own defaults).
+    app's own defaults).  ``session_state`` is a real dict emulating
+    Streamlit's keyed-widget state: the app may seed it from the prefs
+    file and a widget returns the session value when present, else the
+    override/default (LC-T5).
     """
     overrides = dict(toggles or {})
+    session = session_state if session_state is not None else {}
     st = MagicMock()
+    st.session_state = session
     st.columns.side_effect = lambda n: tuple(MagicMock() for _ in range(n))
-    st.selectbox.side_effect = lambda label, **kw: {
-        "dd_symbol": symbol,
-        "dd_timeframe": timeframe,
-    }[kw["key"]]
-    st.date_input.side_effect = lambda label, **kw: {
-        "dd_start": start,
-        "dd_end": end,
-    }[kw["key"]]
-    st.number_input.side_effect = lambda label, **kw: {
-        "dd_wma_fast_len": wma_fast_len,
-        "dd_wma_slow_len": wma_slow_len,
-    }[kw["key"]]
-    st.checkbox.side_effect = lambda label, **kw: overrides.get(
-        kw["key"], kw.get("value", False)
+    st.selectbox.side_effect = lambda label, **kw: session.get(
+        kw["key"],
+        {
+            "dd_symbol": symbol,
+            "dd_timeframe": timeframe,
+        }[kw["key"]],
+    )
+    st.date_input.side_effect = lambda label, **kw: session.get(
+        kw["key"],
+        {
+            "dd_start": start,
+            "dd_end": end,
+        }[kw["key"]],
+    )
+    st.number_input.side_effect = lambda label, **kw: session.get(
+        kw["key"],
+        {
+            "dd_wma_fast_len": wma_fast_len,
+            "dd_wma_slow_len": wma_slow_len,
+        }[kw["key"]],
+    )
+    st.checkbox.side_effect = lambda label, **kw: session.get(
+        kw["key"], overrides.get(kw["key"], kw.get("value", False))
     )
     st.button.return_value = False
     return st
+
+
+@pytest.fixture(autouse=True)
+def _isolated_prefs_path(tmp_path, monkeypatch):
+    """Redirect the Deep Dive prefs file into tmp_path so tests never
+    touch the real ``~/.stock_ingestion`` path (LC-T5)."""
+    monkeypatch.setattr(
+        report_app,
+        "_DEEP_DIVE_PREFS_PATH",
+        tmp_path / "prefs" / "deep_dive_prefs.json",
+    )
 
 
 def _ohlcv_frame(n: int = 60, ticker: str = "AAPL") -> pd.DataFrame:
@@ -316,7 +342,7 @@ class TestRenderPath:
         assert wma_calls["dd_wma_fast_len"] == 4
         assert wma_calls["dd_wma_slow_len"] == 14
 
-        # Six independent toggle checkboxes — one per contract key.
+        # Eight independent toggle checkboxes — one per contract key.
         toggle_keys = {
             c.kwargs["key"] for c in st.checkbox.call_args_list
         }
@@ -327,6 +353,8 @@ class TestRenderPath:
             "dd_show_bollinger",
             "dd_show_atr",
             "dd_show_volume_profile",
+            "dd_show_willr",
+            "dd_show_stoch",
         }
 
         # Controls live inside a collapsed expander (chart-first).
@@ -365,6 +393,8 @@ class TestRenderPath:
             "bollinger": False,
             "atr": False,
             "volume_profile": False,
+            "willr": False,
+            "stoch": False,
         }
 
     def test_wma_lengths_reach_indicators(self, tmp_path, monkeypatch):
@@ -401,7 +431,12 @@ class TestRenderPath:
         assert "date_trunc('week', Date)" in seen_sql[-1]
         assert "arg_min(Open, Date)" in seen_sql[-1]
 
-        st = _fake_st(timeframe="monthly")
+        # Render 1 persisted dd_timeframe=weekly (LC-T5); an explicit
+        # in-session session_state value always wins over the prefs file.
+        st = _fake_st(
+            timeframe="monthly",
+            session_state={"dd_timeframe": "monthly"},
+        )
         report_app._render_deep_dive_tab(st, _config(tmp_path))
         assert "last_day(Date)" in seen_sql[-1]
 
@@ -644,3 +679,173 @@ class TestRealDuckDBPipeline:
 
         st.info.assert_called_once()
         assert calls == []
+
+
+# ------------------------------------------------------------------
+# LC-T5 — Deep Dive control persistence across switches and restarts.
+#
+# Every control EXCEPT dd_symbol is mirrored to the JSON prefs file at
+# report_app._DEEP_DIVE_PREFS_PATH (autouse-redirected to tmp_path):
+# values are seeded into session_state BEFORE widgets are created (only
+# when absent) and written back after the controls render.  Missing,
+# corrupt or wrong-typed prefs fall back to the widget defaults and all
+# IO errors are swallowed.
+# ------------------------------------------------------------------
+
+
+class TestDeepDivePrefs:
+    def _prefs_path(self) -> Path:
+        return Path(report_app._DEEP_DIVE_PREFS_PATH)
+
+    def _render(self, tmp_path, monkeypatch, st):
+        monkeypatch.setattr(
+            report_app,
+            "cached_fetch_dataframe",
+            lambda st_, sql, config: _ohlcv_frame(),
+        )
+        calls = _capture_renderer(monkeypatch)
+        report_app._render_deep_dive_tab(st, _config(tmp_path))
+        return calls
+
+    def test_prefs_round_trip_across_fresh_session(
+        self, tmp_path, monkeypatch
+    ):
+        """Save on render 1; a fresh (empty) session_state on render 2 is
+        seeded from the file so the widgets return the persisted values."""
+        prefs_path = self._prefs_path()
+
+        session1 = {}
+        st1 = _fake_st(
+            timeframe="weekly",
+            wma_fast_len=7,
+            toggles={"dd_show_ppo": True, "dd_show_willr": True},
+            session_state=session1,
+        )
+        self._render(tmp_path, monkeypatch, st1)
+
+        assert prefs_path.is_file()
+        saved = json.loads(prefs_path.read_text(encoding="utf-8"))
+        assert "dd_symbol" not in saved  # symbol is never persisted
+        assert saved["dd_timeframe"] == "weekly"
+        assert saved["dd_wma_fast_len"] == 7
+        assert saved["dd_wma_slow_len"] == 14
+        assert saved["dd_show_ppo"] is True
+        assert saved["dd_show_willr"] is True
+        assert saved["dd_show_stoch"] is False
+        # Dates serialize as YYYY-MM-DD strings.
+        assert saved["dd_start"] == "2023-01-02"
+        assert saved["dd_end"] == "2026-01-02"
+
+        # "Restart": brand-new session_state, stock _fake_st defaults.
+        session2 = {}
+        st2 = _fake_st(session_state=session2)
+        calls = self._render(tmp_path, monkeypatch, st2)
+
+        # Seed happened before widget creation.
+        assert session2["dd_timeframe"] == "weekly"
+        assert session2["dd_wma_fast_len"] == 7
+        assert session2["dd_show_willr"] is True
+        assert session2["dd_show_ppo"] is True
+        assert session2["dd_start"] == date(2023, 1, 2)
+        # ...so the rendered payload reflects the persisted settings.
+        payload, _ = calls[0]
+        assert payload["meta"]["timeframe"] == "weekly"
+        assert payload["toggles"]["ppo"] is True
+        assert payload["toggles"]["willr"] is True
+        assert payload["toggles"]["stoch"] is False
+        # wma_fast length 7 -> n-6 finite points (vs 60-3 for default 4).
+        assert len(payload["series"]["wma_fast"]) == 60 - 6
+
+    def test_corrupt_prefs_fall_back_to_defaults(
+        self, tmp_path, monkeypatch
+    ):
+        prefs_path = self._prefs_path()
+        prefs_path.parent.mkdir(parents=True, exist_ok=True)
+        prefs_path.write_text("{corrupt not json", encoding="utf-8")
+
+        session = {}
+        calls = self._render(
+            tmp_path, monkeypatch, _fake_st(session_state=session)
+        )
+        assert session == {}  # nothing seeded from a corrupt file
+        payload, _ = calls[0]
+        assert payload["meta"]["timeframe"] == "daily"
+        assert payload["toggles"]["willr"] is False
+        assert payload["toggles"]["stoch"] is False
+
+    def test_wrong_typed_prefs_values_dropped(self, tmp_path, monkeypatch):
+        prefs_path = self._prefs_path()
+        prefs_path.parent.mkdir(parents=True, exist_ok=True)
+        prefs_path.write_text(
+            json.dumps(
+                {
+                    "dd_timeframe": "yearly",      # not a valid timeframe
+                    "dd_start": "not-a-date",      # unparseable
+                    "dd_end": "2026-02-30",        # not a real date
+                    "dd_wma_fast_len": "seven",    # not numeric
+                    "dd_wma_slow_len": 9,          # valid
+                    "dd_show_willr": "yes",        # not a bool
+                    "dd_show_stoch": True,         # valid
+                    "dd_symbol": "MSFT",           # ignored key
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        session = {}
+        calls = self._render(
+            tmp_path, monkeypatch, _fake_st(session_state=session)
+        )
+        # Only the well-typed values were seeded.
+        assert session == {
+            "dd_wma_slow_len": 9,
+            "dd_show_stoch": True,
+        }
+        payload, _ = calls[0]
+        assert payload["meta"]["timeframe"] == "daily"
+        assert payload["toggles"]["stoch"] is True
+        assert payload["toggles"]["willr"] is False
+
+    def test_missing_prefs_file_renders_defaults(
+        self, tmp_path, monkeypatch
+    ):
+        assert not self._prefs_path().exists()
+        session = {}
+        calls = self._render(
+            tmp_path, monkeypatch, _fake_st(session_state=session)
+        )
+        assert session == {}
+        payload, _ = calls[0]
+        assert payload["meta"]["timeframe"] == "daily"
+
+    def test_willr_stoch_checkboxes_map_to_toggles(
+        self, tmp_path, monkeypatch
+    ):
+        """dd_show_willr/dd_show_stoch map 1:1 into the toggles dict."""
+        calls = self._render(
+            tmp_path,
+            monkeypatch,
+            _fake_st(
+                toggles={"dd_show_willr": True, "dd_show_stoch": True}
+            ),
+        )
+        payload, _ = calls[0]
+        assert payload["toggles"]["willr"] is True
+        assert payload["toggles"]["stoch"] is True
+
+    def test_new_checkbox_labels_and_defaults(self, tmp_path, monkeypatch):
+        session = {}
+        st = _fake_st(session_state=session)
+        self._render(tmp_path, monkeypatch, st)
+        by_key = {
+            c.kwargs["key"]: c for c in st.checkbox.call_args_list
+        }
+        assert by_key["dd_show_willr"].args[0] == "Williams %R"
+        assert by_key["dd_show_willr"].kwargs["value"] is False
+        assert by_key["dd_show_stoch"].args[0] == "Stochastic"
+        assert by_key["dd_show_stoch"].kwargs["value"] is False
+
+    def test_symbol_not_in_persisted_key_set(self):
+        assert "dd_symbol" not in report_app._DEEP_DIVE_PREFS_KEYS
+        assert "dd_show_willr" in report_app._DEEP_DIVE_PREFS_KEYS
+        assert "dd_show_stoch" in report_app._DEEP_DIVE_PREFS_KEYS
