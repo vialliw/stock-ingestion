@@ -8595,3 +8595,65 @@ Status: **LC-T4 Challenger review APPROVED.** Ready for Critic D final acceptanc
 [2026-12-19T14:28:33+00:00] [CRITIC-D] LC-T4 FINAL ACCEPTANCE: APPROVED. Trusted nothing from B or C; re-ran every AC in the critic session and independently audited the volume-merge fix, zOrder layering in the vendored v5.0.8 bundle, dynamic recalc triggers, test non-vacuousness, and commit scope. --verify LC-T4 ALL PASS 4/4 exit 0 (AC1 66 passed 1.74s; AC2 contract present; AC3 nested --verify LC-T2R green; AC4 loops clean 18 files). Standalone pytest 66 passed 1.88s; check_loops exit 0. Diff audit: state.candles volume merge :606-617, zOrder bottom :199-201 (bundle honors zOrder?.() ?? normal), PROFILE_MAX_PX removed, FRACTION=0.7 no Math.min cap, rAF+subscribe+ResizeObserver+post-attach kick intact, postToHost isStreamlitMessage stamp untouched (single postMessage sink). Scope: f7101d4 = deep_dive_chart.js +46/-11, test file +212, blackboard only. 14 new tests non-vacuous (balanced-delimiter body extraction + Python behavior mirrors incl. defective-path max_volume==0). Out-of-scope: orchestrator live visual smoke pending separately. Status=done unchanged.
 
 [2026-12-19T14:30:55.321341+00:00] [EXECUTOR] claimed LC-T5[2026-12-19T14:31:00+00:00] [ORCHESTRATOR] LC-T4 cycle CLOSED: Critic D final acceptance PASS (commit fa19932). New user request registered as LC-T5 (3 parts: remove series title chips covering latest candles, persist Deep Dive controls via session_state+prefs file, add Williams %R + Stochastic toggles). Executor B spawned for LC-T5. LC-T4 live re-smoke folded into LC-T5 combined smoke.
+
+[2026-12-19T14:33:07.975742+00:00] [RRG-WEEKLY] published 35 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit 1fa391b); skipped 6 unenriched; 0 remote deleted, 0 held
+[2026-12-19T14:35:00+00:00] [ORCHESTRATOR] OPS — StockIngestion-RRGWeekly pop-up fix (user request). Root cause: task already ran pythonw.exe, but pythonw has no console, so every console child spawned by rrg_weekly_pipeline.py (_run: git.exe, powershell.exe; git's own remote helpers/credential helpers) got a fresh VISIBLE console allocated by Windows — the flashes the user saw. conhost --headless tested and rejected (needs terminal-host signal handles; exits without running the child when launched manually). Fix: new scripts/run_hidden.vbs — wscript.exe //B //nologo launches child via WScript.Shell.Run(cmd, 0, True): intWindowStyle 0 = hidden console inherited by the whole process tree, waitOnReturn propagates child exit code to task LastResult. register_rrg_weekly.ps1 action changed from pythonw.exe->wscript wrapper + python.exe (console exe required so it attaches to the hidden console; pythonw would leave children console-less -> visible again). Unit-verified: vbs launches child (file written), exit code 7 propagates to 7. Re-registered: 3 weekly triggers + StartWhenAvailable preserved. Live-verified: schtasks /run -> wscript(11644)/python(9704) no MainWindowTitle, LastTaskResult 0, docs/rra/.rrg_pipeline_state.json generated_at=2026-12-19T14:32:54. Commit 9a492a1 (2 files; unrelated in-flight changes left untouched). Scope: task-management scripts only — no src/tests/pipeline edits.
+
+[2026-12-19T14:49:33.197430+00:00] [EXECUTOR] completed LC-T5 -> Deep Dive UX round 2 (LC-T5) — all 6 ACs PASS. (1) Removed every series 'title' option from deep_dive_chart.js (addOverlayLine + PPO/signal/ATR literals) — v5 renders title as an in-pane chip at the last bar covering newest candles; DOM legend rows extended instead. (2) report_app.py persists all controls except dd_symbol: _DEEP_DIVE_PREFS_PATH=Path.home()/.stock_ingestion/deep_dive_prefs.json (patchable), seeds st.session_state before widgets when key absent (type-validated: timeframe whitelist, ISO dates, int lens 1-500, bool flags), saves after controls render; all IO errors swallowed. (3) src/deep_dive.py: DEFAULT_WILLR_WINDOW=14, DEFAULT_STOCH_K=14, DEFAULT_STOCH_D=3; add_indicators kwargs willr_window/stoch_k/stoch_d via _positive_int; vectorized rolling willr/stoch_k/stoch_d with HH==LL->NaN mask; TOGGLE_KEYS + _LINE_SERIES_COLUMNS extended. JS: toggles.willr/toggles.stoch dynamic lower panes (willrPane/stochPane=nextPane), 80/20 + -80/-20 dashed guide price lines (no title), new COLORS + legend rows 'Williams %R'/'Stoch %K'/'Stoch %D'. UI: 'Williams %R'/'Stochastic' checkboxes dd_show_willr/dd_show_stoch in persisted set. Tests: +golden willr/stoch hand-computed values, zero-range NaN->empty payload series, param validation, no-'title:' pins (incl. per-addSeries-literal extraction), pane gating, legend rows, prefs round-trip/corrupt/wrong-typed/session-seed tests. Verify: AC1 294 passed 15.6s; AC2/AC3 contract ok; AC4 nested LC-T4 green; AC5 check_loops clean 18 files; AC6 full suite 2507 passed 186.65s. Implementation commit e3ce60a.
+Evidence map:
+[
+  {
+    "id": "LC-T5-AC1",
+    "check": "Focused suites pass (backend indicators + component contract + integration/persistence + existing report_app regression)",
+    "command": "python -m pytest tests/test_deep_dive.py tests/test_lightweight_deep_dive_component.py tests/test_deep_dive_integration.py tests/test_report_app.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 24%]\n........................................................................ [ 48%]\n........................................................................ [ 73%]\n........................................................................ [ 97%]\n......                                                                   [100%]\n294 passed in 14.92s\n"
+  },
+  {
+    "id": "LC-T5-AC2",
+    "check": "Frontend contract: no series title chips; willr/stoch panes wired",
+    "command": "python -c \"from pathlib import Path; s=Path('scripts/lightweight_deep_dive/frontend/deep_dive_chart.js').read_text(encoding='utf-8'); assert 'title:' not in s, 'series title chip still present'; assert 'toggles.willr' in s and 'toggles.stoch' in s; assert 'stoch_k' in s and 'stoch_d' in s and 'willr' in s; print('frontend contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "frontend contract ok\n"
+  },
+  {
+    "id": "LC-T5-AC3",
+    "check": "Backend contract: new toggle keys, indicator params, prefs persistence constant",
+    "command": "python -c \"import inspect; from src import deep_dive; assert 'willr' in deep_dive.TOGGLE_KEYS and 'stoch' in deep_dive.TOGGLE_KEYS; params=set(inspect.signature(deep_dive.add_indicators).parameters); assert {'willr_window','stoch_k','stoch_d'} <= params; from pathlib import Path; s=Path('scripts/report_app.py').read_text(encoding='utf-8'); assert '_DEEP_DIVE_PREFS_PATH' in s and 'deep_dive_prefs.json' in s and 'dd_show_willr' in s and 'dd_show_stoch' in s; print('backend contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "backend contract ok\n"
+  },
+  {
+    "id": "LC-T5-AC4",
+    "check": "LC-T4 volume-profile regression remains green",
+    "command": "python scripts/poll_tasks.py --verify LC-T4",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "ne gate\\\",\\n    \\\"command\\\": \\\"python scripts/check_loops.py --src-dir src\\\",\\n    \\\"expected_exit\\\": 0,\\n    \\\"actual_exit\\\": 0,\\n    \\\"passed\\\": true,\\n    \\\"output\\\": \\\"No unjustified loops found. (18 files checked)\\\\n\\\"\\n  }\\n]\\n\"\n  },\n  {\n    \"id\": \"LC-T4-AC4\",\n    \"check\": \"Loop hygiene gate\",\n    \"command\": \"python scripts/check_loops.py --src-dir src\",\n    \"expected_exit\": 0,\n    \"actual_exit\": 0,\n    \"passed\": true,\n    \"output\": \"No unjustified loops found. (18 files checked)\\n\"\n  }\n]\n"
+  },
+  {
+    "id": "LC-T5-AC5",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "LC-T5-AC6",
+    "check": "Full test suite",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2507 passed, 2 warnings in 191.07s (0:03:11)\n"
+  }
+]

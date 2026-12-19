@@ -6269,7 +6269,7 @@
     "title": "Deep Dive UX round 2: remove last-value title chips covering latest candles, persist control settings across ticker switches and sessions, add Williams %R + Stochastic toggleable indicator panes",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T4"
     ],

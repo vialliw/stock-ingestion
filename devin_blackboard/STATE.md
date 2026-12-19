@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Orchestrator: LC-T4 accepted; LC-T5 spawned)
+Last Updated: 2026-12-19 (RRGWeekly pop-up fix — hidden-console launcher, live-verified)
 Current Branch: main
 
 ## LC-T5 — cycle started (2026-12-19)
