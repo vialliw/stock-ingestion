@@ -6403,7 +6403,7 @@
     "title": "Deep Dive: relabel Stochastic toggle/legend to Slow Stochastic / Slow STO per stockcharts.com naming",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T6"
     ],
@@ -6456,38 +6456,5 @@
     "lock_file": null,
     "evidence": null,
     "blocked_reason": null
-  },
-  {
-    "id": "RRA-TOAST-T1",
-    "title": "Stop unit tests from firing real Windows toasts — stub rp.toast module-wide in test_rrg_weekly_pipeline.py",
-    "role": "executor",
-    "model": "swe",
-    "status": "done",
-    "depends_on": [],
-    "input_files": [
-      "/tests/test_rrg_weekly_pipeline.py",
-      "/scripts/rrg_weekly_pipeline.py"
-    ],
-    "output_files": [
-      "/tests/test_rrg_weekly_pipeline.py"
-    ],
-    "acceptance_criteria": [
-      {
-        "id": "RT1-AC1",
-        "check": "focused tests",
-        "command": "python -m pytest tests/test_rrg_weekly_pipeline.py -q",
-        "expected_exit": 0
-      },
-      {
-        "id": "RT1-AC2",
-        "check": "loop checker",
-        "command": "python scripts/check_loops.py --src-dir src",
-        "expected_exit": 0
-      },
-      {
-        "text": "No test in tests/test_rrg_weekly_pipeline.py can invoke the real rrg_weekly_pipeline.toast() (which shells scripts/notify_done.ps1 -> real Windows toast). Preferred fix: a module-level autouse fixture monkeypatching rp.toast to a no-op for the whole module (airtight for current + future tests); alternatively add the missing monkeypatch.setattr(rp,'toast',...) in test_render_runs_before_clone. Evidence: the fix diff + suite run produces ZERO powershell notify_done.ps1 invocations (e.g. verified by temporarily stubbing subprocess.run in the notify path or by code review showing the autouse fixture)."
-      }
-    ],
-    "assigned_to": "B"
   }
 ]

@@ -1,6 +1,26 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Executor B: RRA-TOAST-T1 done — test-suite toasts stubbed)
+Last Updated: 2026-12-19 (Critic D: RRA-TOAST-T1 FINAL ACCEPTANCE PASS)
 Current Branch: main
+
+## RRA-TOAST-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
+
+**CRITIC-D verdict: PASS.** Trusted nothing from B; re-ran all
+acceptance criteria in the critic session and audited the fix by code
+inspection (file:line). Done commit 7451b7c.
+
+- `--verify RRA-TOAST-T1` (critic session): ALL PASS 3/3, exit 0.
+- RT1-AC1 focused suite: 84 passed in ~0.7s, exit 0.
+- RT1-AC2 check_loops: clean (18 files), exit 0.
+- RT1-AC3 manual audit: module-level autouse fixture `_no_real_toast`
+  (tests/test_rrg_weekly_pipeline.py:30-35) monkeypatches `rp.toast`
+  to a no-op — covers ALL tests incl. class-contained and future ones.
+  Real `toast` (scripts/rrg_weekly_pipeline.py:328-345) shells
+  powershell scripts/notify_done.ps1 (:340) — the only toast path.
+  No bypass: no `from ... import toast`, no module reload, zero
+  subprocess/powershell calls in test code. Airtight by construction.
+- Scope note (non-blocking): done commit 7451b7c also swept 4
+  unrelated in-flight LC-T7 files (disclosed by B) — separately-owned
+  issue, not a failing criterion.
 
 ## RRA-TOAST-T1 — Executor B completion (2026-12-19)
 

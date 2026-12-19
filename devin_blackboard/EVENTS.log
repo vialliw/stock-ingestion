@@ -8824,3 +8824,66 @@ Evidence map:
     "output": ""
   }
 ][2026-12-19T19:50:17.915207+00:00] [EXECUTOR] RRA-TOAST-T1 done: added module-level autouse fixture _no_real_toast in tests/test_rrg_weekly_pipeline.py monkeypatching rp.toast to a no-op for every test in the module (covers test_render_runs_before_clone which shelled real notify_done.ps1 via rp.publish preflight-failure path, plus all future tests; kept 3 redundant per-test stubs). Verify ALL PASS 3/3: focused suite 84 passed ~1s; check_loops clean (18 files). NOTE: --done auto-commit 7451b7c also swept in unrelated in-flight working-tree changes (deep_dive_chart.js, report_app.py, test_deep_dive_integration.py, test_lightweight_deep_dive_component.py) — flagged for orchestrator.
+
+[2026-12-19T19:51:21+00:00] [CRITIC-D] RRA-TOAST-T1 FINAL ACCEPTANCE: PASS. Trusted nothing from B; re-ran every acceptance criterion in the critic session and audited the fix by code inspection (file:line). (Done commit 7451b7c.)
+
+- --verify RRA-TOAST-T1 (critic session): ALL PASS 3/3, exit 0.
+  - RT1-AC1 `python -m pytest tests/test_rrg_weekly_pipeline.py -q` -> 84 passed in 0.60-0.71s, exit 0 (run twice: standalone + via --verify).
+  - RT1-AC2 `python scripts/check_loops.py --src-dir src` -> "No unjustified loops found. (18 files checked)", exit 0.
+  - RT1-AC3 (text criterion, manual audit) -> PASS by construction, evidence below.
+- Fixture audit: tests/test_rrg_weekly_pipeline.py:30-35 defines module-level `@pytest.fixture(autouse=True)` `_no_real_toast` doing `monkeypatch.setattr(rp, "toast", lambda *a, **k: None)`. Module scope + autouse => applies to ALL tests in the file including class-contained tests (pytest semantics). Patches the module attribute that `publish()` resolves as a global at call time -> every rp.toast call inside the module hits the no-op.
+- Real function confirmed: scripts/rrg_weekly_pipeline.py:328 `def toast(...)` shells `["powershell","-NoProfile","-File", NOTIFY_SCRIPT,...]` at :340 where NOTIFY_SCRIPT = scripts/notify_done.ps1 (:92) -> the real Windows toast path that is now stubbed.
+- No bypass: grep of the test file shows NO `from rrg_weekly_pipeline import` (no direct `toast` binding that would escape setattr), NO `importlib.reload` (module global stays patched), and ZERO `subprocess.run`/`powershell`/`notify_done` calls in test code (only match is the fixture docstring :33). 3 redundant per-test stubs at :454/:568/:682 are harmless no-ops layered on the same attribute.
+- Scope (`git show --stat 7451b7c`): test_rrg_weekly_pipeline.py +8 (the fixture) + blackboard files; ALSO swept 4 unrelated in-flight LC-T7 working-tree files (deep_dive_chart.js, report_app.py, test_deep_dive_integration.py, test_lightweight_deep_dive_component.py) — known, separately-owned, already disclosed by B; noted, NOT a failing criterion for this task.
+
+Status: RRA-TOAST-T1 FINAL ACCEPTANCE PASS — suite cannot fire a real notify_done.ps1 toast.
+
+[2026-12-19T20:00:05.778150+00:00] [EXECUTOR] completed LC-T7 -> Cosmetic relabel only: report_app.py checkbox 'Stochastic'->'Slow Stochastic' (key dd_show_stoch unchanged); deep_dive_chart.js legend 'Stoch %K/%D'->'Slow STO %K/%D' (toggle/key stoch/stoch_k/stoch_d unchanged, no title:); tests updated to pin new labels. Focused suites 197 passed pre-verify; check_loops clean (18 files).
+Evidence map:
+[
+  {
+    "id": "LC-T7-AC1",
+    "check": "Focused suites pass (integration + component contract)",
+    "command": "python -m pytest tests/test_deep_dive_integration.py tests/test_lightweight_deep_dive_component.py tests/test_report_app.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 36%]\n........................................................................ [ 73%]\n.....................................................                    [100%]\n197 passed in 17.03s\n"
+  },
+  {
+    "id": "LC-T7-AC2",
+    "check": "Label contract: new display strings present, wire keys unchanged, no title chips",
+    "command": "python -c \"from pathlib import Path; s=Path('scripts/lightweight_deep_dive/frontend/deep_dive_chart.js').read_text(encoding='utf-8'); assert 'Slow STO %K' in s and 'Slow STO %D' in s; assert 'title:' not in s; r=Path('scripts/report_app.py').read_text(encoding='utf-8'); assert 'Slow Stochastic' in r and 'dd_show_stoch' in r; print('label contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "label contract ok\n"
+  },
+  {
+    "id": "LC-T7-AC3",
+    "check": "LC-T6 regression remains green",
+    "command": "python scripts/poll_tasks.py --verify LC-T6",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3036: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\\n  C:\\\\Intel\\\\python\\\\3.12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3037: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n2519 passed, 2 warnings in 200.10s (0:03:20)\\n\"\n  }\n]\n"
+  },
+  {
+    "id": "LC-T7-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "LC-T7-AC5",
+    "check": "Full test suite",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2519 passed, 2 warnings in 208.54s (0:03:28)\n"
+  }
+]
