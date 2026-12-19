@@ -2,6 +2,247 @@
 Last Updated: 2026-12-19 (Orchestrator: LC-T7 cycle CLOSED — all gates pass)
 Current Branch: main
 
+## LC-T9 — Executor B completion (2026-12-19)
+
+Implemented LC-T9 (best-effort fundamentals panel below the Deep Dive
+chart). Code commit `06e6d77` (`[B] LC-T9 done:
+Deep Dive fundamentals panel`).
+
+- `scripts/report_app.py`:
+  - New module-level `_render_deep_dive_fundamentals(st, symbol, config,
+    fetch_fn, metadata_fn=None)`; lazy-imports `deep_dive_fundamentals`
+    inside functions (module stays streamlit-free to import).
+    `config.fundamentals.enabled` False -> renders nothing, `fetch_fn`
+    never called. OK path: header (company_name, sector/industry/
+    peer_group, quality_status), `As of {date} · {methodology}` caption,
+    why_good/why_bad (skipped when blank/`(none)`), six factors
+    (null -> N/A), reliability-gated quality cohorts (INVALID -> N/A +
+    suppressed note, raw percentile/rank never shown; LOW -> percentile +
+    caution caption), valuation (score/coverage, market_cap/EV via
+    `format_money`, six metrics with `higher = cheaper` wording,
+    per-metric INVALID cheap percentile -> N/A), risk status/data-quality/
+    flag labels, ordered reasons with kind wording, screens matches,
+    momentum caption. Defensive `.get` access everywhere; the panel
+    never raises and never calls `st.stop()`. Non-OK: exactly one
+    info/warning line per status with the note's wordings
+    (NOT_FOUND/UNAVAILABLE/UNREACHABLE with base_url/UNSUPPORTED/
+    BAD_DATA) plus an optional `Local metadata:` caption from
+    `metadata_fn` above the message.
+  - Production fetch: `_build_cached_fundamentals_fetch` /
+    `_get_cached_fundamentals_fetch` lazy `st.cache_data` singleton
+    keyed `(base_url, ticker, timeout_seconds)`; non-OK results raise
+    `_FundamentalsNotCached` inside the wrapper (never cached, 503
+    retries next rerun) and `_production_fundamentals_fetch_fn`
+    converts it back. Production metadata:
+    `_production_fundamentals_metadata_fn` runs `cached_fetch_dataframe`
+    `SELECT company_name, sector, industry, quote_type FROM
+    company_metadata WHERE ticker='<validated>'` after
+    `^[A-Z0-9.\-]{1,20}$` validation; any error/empty -> None.
+  - Toggle: `Fundamentals` checkbox (`dd_show_fundamentals`, default
+    True) in the Deep Dive controls expander; key added to
+    `_DEEP_DIVE_PREFS_KEYS` and the `_save_deep_dive_prefs` dict;
+    `dd_symbol` still excluded. Toggle off -> no fetch, no panel.
+  - Call site: after `render_deep_dive_chart(payload, ...)` in the
+    successful-chart path only, ticker = current `dd_symbol` selectbox
+    value (panel always follows the displayed ticker).
+- `tests/test_deep_dive_fundamentals_panel.py` (new, 38 tests):
+  recording fake-st + counting fake fetch/metadata (no real HTTP/
+  DuckDB/streamlit) covering OK content incl. INVALID gating,
+  null->N/A, `cheaper` wording; every non-OK message + no-raise;
+  metadata fallback present/absent/raising; ticker change; toggle-off
+  and config-disabled -> fetch never called; cache semantics (OK once,
+  503 twice via counting fake); chart still renders when fundamentals
+  fail (tab driven end-to-end with fakes); production metadata SQL
+  validation; prefs key + save/load and tab round-trip; import safety.
+- FLAGGED DEVIATION: `tests/test_deep_dive_integration.py` was
+  minimally edited (3 pinned spots) because the panel legitimately
+  changes two pinned behaviors — the metadata-fallback query now also
+  flows through the monkeypatched `cached_fetch_dataframe` (OHLCV-SQL
+  assertions now filter to `daily_close` queries, still asserting
+  exactly one chart fetch + all prior sub-assertions) and the checkbox
+  set gains `dd_show_fundamentals` (expected set extended + label/
+  default-True asserted). No assertion weakened.
+
+Evidence (Executor B session, 2026-12-19):
+
+- AC1: `python -m pytest tests/test_deep_dive_fundamentals_panel.py
+  tests/test_deep_dive_fundamentals.py tests/test_deep_dive_integration.py
+  tests/test_report_app.py -q` — **256 passed in 45.19s**.
+- AC2: import-safety assert — `import ok` (streamlit not in
+  sys.modules after `import report_app`).
+- AC4: `python scripts/check_loops.py --src-dir src` — exit 0,
+  `No unjustified loops found. (18 files checked)`.
+- AC5: `python -m pytest tests/ -q` — **2658 passed, 2 warnings in
+  449.79s** (= LC-T8's 2620 + 38 new; warnings are the pre-existing
+  numpy divide warnings in test_correlation_dashboard.py).
+- AC3 (nested `--verify LC-T8`) left for Critic D per instructions.
+
+Deviations: only the flagged integration-test edit above.
+`poll_tasks.py --done` NOT run by B (per instructions; orchestrator
+marks done after review). TASKS.json status untouched. Blackboard
+files left uncommitted for the orchestrator.
+
+## LC-T9 — Challenger C independent review (2026-12-19) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's
+self-report; re-read the LC-T9 note/ACs in TASKS.json, the full
+`git show 06e6d77` diff (`scripts/report_app.py` +442,
+`tests/test_deep_dive_fundamentals_panel.py` +802,
+`tests/test_deep_dive_integration.py` 28+/9-), the LC-T8 client
+API (taken as given), and independently re-ran the focused suites
+plus my own malformed-shape probes. No blocking findings. (HEAD
+`06e6d77`; implementation commit `06e6d77`.)
+
+- AC1 `python -m pytest tests/test_deep_dive_fundamentals_panel.py
+  tests/test_deep_dive_fundamentals.py tests/test_deep_dive_integration.py
+  tests/test_report_app.py -q` — **256 passed in 50.65s**, EXIT=0
+  (challenger session; panel file collects exactly 38 tests —
+  matches B's count by collection, not by trust). AC2 import-safety
+  assert — `import ok`, EXIT=0. AC4 `python scripts/check_loops.py
+  --src-dir src` — exit 0, `No unjustified loops found. (18 files
+  checked)`. AC3 (nested `--verify LC-T8`) and AC5 full suite NOT
+  re-run by C per instructions (left for Critic D); no specific
+  claim doubted — B's 2658 = LC-T8's 2620 + 38 new arithmetically,
+  and the 256 AC1 decomposition reproduced exactly.
+- Scope: `git show --stat 06e6d77` = exactly the two declared
+  output_files + the one flagged deviation file (3 files,
+  1272 insertions). Tree carried only B's uncommitted blackboard
+  edits before C touched anything.
+
+- **Deviation audit (KEY QUESTION) — LEGITIMATE, minimal,
+  non-vacuous.** The 3 integration hunks (daily-SQL filter :255-266,
+  toggle set :351-373, weekly/monthly filter :446-460) are the
+  only hunks in the file. Empirically tested against a panel-less
+  `report_app` (parent commit `03f0fc6` in a throwaway worktree +
+  the edited test file): the two daily_close-filter edits PASS
+  panel-less **by design** (filtered list == whole list when no
+  metadata query exists), while the toggle-set edit FAILS
+  panel-less (`dd_show_fundamentals` missing from the actual set;
+  `fund_call` lookup would also StopIteration). So the suite as
+  edited still pins the new behavior. Neither filter edit weakens
+  a chart assertion: edit 1 still pins **exactly one**
+  `FROM daily_close` fetch, `Ticker = 'MSFT'`, no `arg_min`,
+  `ORDER BY Date ASC`, and ADDITIONALLY constrains every non-chart
+  query to `company_metadata` (a duplicated/wrong chart query
+  still fails `len == 1`); edit 3 still pins the last daily_close
+  query per render (`date_trunc('week', Date)` + `arg_min(Open,
+  Date)` weekly; `last_day(Date)` monthly) — a render that skipped
+  or mis-branched its OHLCV query still fails. The relaxation is
+  exactly "only/last query overall" -> "only/last daily_close
+  query", necessitated by the panel's legitimate new
+  `company_metadata` query through the same monkeypatched
+  `cached_fetch_dataframe`. No assertion was weakened to hide a
+  regression.
+
+- Never-raise (`report_app.py:2905-3154`): fetch_fn raising ->
+  BAD_DATA line (test + code :2929-2934); every non-OK status ->
+  exactly one info/warning with the note's wordings (parametrized
+  test asserts `len(info)+len(warning)==1` + needle for all five,
+  incl. base_url in UNREACHABLE); OK rendering wrapped in
+  try/except->single info line (:2980,3147-3154), no `st.stop()`
+  in the panel segment (grep). Chart-still-renders test genuinely
+  drives `_render_deep_dive_tab` end-to-end with fakes (panel
+  `TestTabIntegration._render_tab` :667-706: chart capture ==1,
+  fetch==["AAPL"], rebuild text, `error_calls==[]`), not just the
+  helper. Own probes (temp script outside repo, ALL PASS, no
+  raises): malformed OK profiles (non-dict sections, list
+  factors/metrics, string flags, mixed-type reasons, bool/inf/
+  `10**400` numbers, lowercase reliability), fetch_fn returning
+  None/str/object/unknown status/OK-with-None-or-list profile,
+  metadata_fn returning non-dict/empty/all-None/non-str values,
+  `config=None`/bare object, metadata_fn NOT called on OK,
+  lowercase `invalid`/`low` gated correctly.
+- Ticker-change fetch (hard requirement): call site passes the
+  current selectbox `symbol` (:3226-3228 -> :3401-3408, after
+  `render_deep_dive_chart`, inside the successful-chart path;
+  failed/empty early returns precede it unchanged). Panel test
+  drives AAPL then MSFT in sequence (`calls == ["AAPL","MSFT"]`);
+  tab test with selectbox MSFT asserts `fetch.calls == ["MSFT"]`.
+- Cache semantics (`:1318-1386`, mirrors `_get_cached_fetch`
+  lazy singleton precedent :1304-1315): wrapper keyed
+  `(base_url, ticker, timeout_seconds)` at :1350; non-OK raises
+  `_FundamentalsNotCached` inside the `st.cache_data` body
+  (:1354-1355), converted back by `_production_fundamentals_fetch_fn`
+  (:1380-1384). Non-vacuous by construction: the fake cache_data
+  stores only on successful return (tests:133-136), so if errors
+  were returned-and-cached the 503 test's `calls == ["AAPL",
+  "AAPL"]` would be `["AAPL"]` and fail; OK test pins
+  fetched-once + new-key-on-MSFT + base_url/timeout pass-through.
+  Construction works with the fake-st decorator form (panel
+  tests) and with MagicMock st (integration tests, where the
+  wrapper degrades to a non-OK MagicMock result -> BAD_DATA line,
+  chart unaffected).
+- Reliability gating: sector INVALID -> `N/A (benchmark
+  reliability INVALID — percentile suppressed)`, raw 87.31/rank
+  never rendered (test asserts `87.3` absent); peer LOW ->
+  percentile + rank + explicit caution caption; valuation INVALID
+  metric -> cheap percentile `N/A` (+ `(reliability INVALID)`
+  suffix), `77.8` absent; null factor -> `N/A` via LC-T8
+  `format_percentile` (test pins `Cash Generation: N/A`, never 0);
+  `higher = cheaper` appears in both the Valuation header and
+  every metric line — unambiguous. Overall percentile is shown
+  ungated (no overall reliability field exists in the profile
+  shape; sector/industry/peer are the gated cohorts).
+- Config/toggle gates genuinely counted: panel-disabled ->
+  `fetch.calls == []` and zero events; tab-level disabled and
+  tab-level toggle-off -> chart renders once, counting fetch
+  `calls == []` (tests:725-735,717-723). Checkbox label
+  `Fundamentals`, key `dd_show_fundamentals`, default `True`
+  pinned in both panel (test:737-742) and integration suites.
+- Prefs: `dd_show_fundamentals` in `_DEEP_DIVE_PREFS_KEYS` (:283)
+  and the `_save_deep_dive_prefs` dict (:3333, `bool(...)`);
+  `dd_symbol` still excluded (tuple-segment check + round-trip
+  test asserts `"dd_symbol" not in saved`); restore loop's generic
+  else-branch bool validation (:3214-3216) covers the new key —
+  tab round-trip test persists False, seeds a fresh session from
+  file, and asserts zero fetches. `_load_deep_dive_prefs` filters
+  to the keys tuple (:297), so symbol can never round-trip.
+- Metadata fallback: caption rendered only inside the non-OK
+  branch, above the status line (`Local metadata:` precedes info
+  — index-asserted test); absent with None; raising metadata_fn
+  swallowed (:2942-2946). Production fn (:1389-1422) validates
+  `^[A-Z0-9.\-]{1,20}$` fullmatch before formatting into SQL —
+  parametrized test pins zero queries for lowercase/space/
+  injection/empty/21-char/None/int; exception and empty-frame ->
+  None; valid row -> exactly the 4-key dict.
+- Import safety: no streamlit import added at module level (only
+  stdlib `import math`); `deep_dive_fundamentals` imported lazily
+  inside `_build_cached_fundamentals_fetch` (:1347) and
+  `_render_deep_dive_fundamentals` (:2918); AC2 assert passes.
+- Test non-vacuousness (independent read): recording fake-st +
+  counting fakes only — no real HTTP/DuckDB/streamlit; sentinels
+  throughout (`SENTINEL_SECTOR`, `sentinel-reason-*` with order
+  indices, exact caption strings, `87.3`/`77.8` absence pins,
+  query-string pins). A panel that showed INVALID percentiles,
+  cached 503s, fetched on toggle-off/disabled, used a stale
+  ticker, or raised on missing sections would fail these tests.
+- Style: panel helpers/banner placement and the lazy-singleton
+  cache mirror neighboring report_app patterns; production loops
+  iterate constant label tuples or render sequential `st` calls
+  (reasons/flags) — not vectorizable, `check_loops` scope is
+  `src/` only per AC4.
+
+- Non-blocking advisories (informational, not defects):
+  - A1: valuation INVALID-metric lines suppress only the cheap
+    percentile; the raw metric value still displays, flagged
+    `(reliability INVALID)` (:3084-3090). Consistent with the
+    note's gating of the percentile, but if PM intended the whole
+    metric line to read `N/A`, that is a one-line follow-up.
+  - A2: the "Refresh data" button clears only the OHLCV cache
+    (:3298), not the fundamentals cache (300s TTL, :235). 503s
+    retry regardless (never cached) and OK-within-TTL non-refetch
+    is the contracted behaviour, so this is a UX-consistency
+    question only.
+  - A3: an all-None metadata row yields a cosmetic
+    `Local metadata: N/A · N/A · ...` caption (row dict is
+    non-empty), and the corrupt-non-bool prefs case for the new
+    key is covered only by the shared generic restore branch
+    (round-trip itself is pinned). Cosmetic/test-gap only.
+
+Status: **LC-T9 APPROVED by Challenger C — no blocking findings.
+Deviation in tests/test_deep_dive_integration.py judged legitimate.
+Awaiting Critic D review.**
+
 ## LC-T8 — Executor B completion (2026-12-19)
 
 Implemented LC-T8 (pure fundamentals API client + config only; no
