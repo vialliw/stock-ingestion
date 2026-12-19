@@ -8943,3 +8943,52 @@ Evidence map:
 [2026-12-19T22:32:43Z] [EXECUTOR-B] LC-T9 done: Deep Dive fundamentals panel in scripts/report_app.py (_render_deep_dive_fundamentals + cached production fetch/metadata + dd_show_fundamentals toggle/prefs) with new tests/test_deep_dive_fundamentals_panel.py (38 tests); FLAGGED deviation: tests/test_deep_dive_integration.py minimally updated (3 pinned spots: OHLCV-SQL filtering vs new company_metadata query, toggle set + default) because the panel legitimately adds both -> focused 256 passed, full suite 2658 passed, import-safety ok, check_loops exit 0; poll_tasks --done NOT run (orchestrator closes).
 [2026-12-19T22:50:00+00:00] [CHALLENGER-C] LC-T9 independent review -> APPROVED (no blocking findings). Trusted nothing from B; re-derived from TASKS.json note/ACs + full git show 06e6d77 (report_app.py +442, panel tests +802, integration 28+/9-). Re-ran AC1 focused suites in challenger session: 256 passed in 50.65s (panel file collects exactly 38); AC2 import-safety 'import ok' exit 0; AC4 check_loops exit 0 (18 files). AC3/AC5 left for Critic D per instructions (2658 = 2620+38 arithmetic consistent). DEVIATION AUDIT: legitimate/minimal/non-vacuous — empirically ran edited integration tests against panel-less parent 03f0fc6 in throwaway worktree: daily+weekly/monthly daily_close-filter edits PASS panel-less by design (filtered==whole list absent metadata query) but still pin exactly-one/last daily_close + ticker/arg_min/date_trunc/last_day (edit1 additionally constrains all non-chart queries to company_metadata); toggle-set edit FAILS panel-less (dd_show_fundamentals missing) and pins label 'Fundamentals' + default True. No assertion weakened to hide a regression. Audited: never-raise (fetch/metadata raising, all 5 non-OK wordings exactly-one-line, OK try-wrap, no st.stop; chart-still-renders test drives _render_deep_dive_tab e2e; own malformed-shape probes all PASS incl. non-dict sections, bool/inf/huge numbers, lowercase reliability, metadata not called on OK); ticker-change (selectbox symbol at call site :3401-3408 after chart, AAPL->MSFT sequence test); cache (key includes ticker, raise-and-convert non-OK, counting-fake would fail if 503 cached since fake cache stores only on success); reliability gating (INVALID percentile suppressed/absent 87.3, LOW caution, valuation INVALID cheap pct N/A 77.8 absent, null->N/A not 0, 'higher = cheaper' header+per-metric); config-disabled and toggle-off counting-fetch ==[] at panel AND tab level; prefs key+save dict+bool-restore branch, dd_symbol still excluded, round-trip pinned; metadata SQL ^[A-Z0-9.\-]{1,20}$ pre-validation (7-case zero-query matrix), exception/empty->None, caption only on non-OK above message; import safety (lazy deep_dive_fundamentals imports :1347/:2918, only stdlib math added at module level); scope exactly 3 files. Advisories (non-blocking): A1 valuation INVALID still shows raw value (cheap pct N/A); A2 Refresh-data button does not clear fundamentals cache (503s retry anyway); A3 all-None metadata caption cosmetic + corrupt-prefs new-key case only via shared branch. STATE.md LC-T9 Challenger C section added; this commit blackboard-only; poll_tasks --done NOT run; TASKS.json untouched.
 [CRITIC-D] LC-T9 FINAL ACCEPTANCE: PASS (no blocking findings). Trusted nothing from B/C; re-ran `python scripts/poll_tasks.py --verify LC-T9` in critic session -> ALL PASS 5/5 exit 0: AC1 256 passed in 74.56s (panel file collects exactly 38, standalone re-run 38 passed in 4.00s), AC2 import ok, AC3 nested --verify LC-T8 exit 0, AC4 check_loops exit 0 (18 files), AC5 full suite 2658 passed + 2 pre-existing numpy warnings in 205.05s. Scope: 06e6d77 = report_app.py +442 + panel tests +802 + flagged integration deviation (28+/9-); 3ea9c146 blackboard-only; tree clean before D edits. Deviation independently reproduced panel-less (worktree at parent 03f0fc6 + edited integration tests: daily + weekly/monthly daily_close-filter tests PASS by design, test_control_defaults FAILS on missing dd_show_fundamentals) -> legitimate/minimal/non-vacuous, no assertion weakened. Own probe script (41 checks, temp dir, ALL PASS): INVALID cohort percentile suppressed (87.3 absent), LOW caution caption, null factor -> N/A never 0, valuation INVALID cheap pct suppressed (77.8 absent) with raw value flagged (A1), higher=cheaper wording, malformed shapes + weird fetch results never raise, all 5 non-OK exactly one line, metadata raising/all-None/None handled, config-disabled zero fetch, cache OK-once-per-ticker + non-OK retries through wrapper and production converter, metadata SQL regex zero-query matrix + valid 4-key row, prefs key present/dd_symbol excluded. E2E tab test drives _render_deep_dive_tab (chart==1 on 503, fetch follows selectbox ticker). Advisories concur non-blocking: A1 raw metric value under INVALID is the ungated reported value with percentile suppressed (product choice if PM wants whole-line N/A); A2 Refresh clears only OHLCV cache (:3297-3298) but 300s TTL + never-cached 503s make it UX-only and the note does not require wiring; A3 all-None metadata caption cosmetic, corrupt-prefs covered by shared bool branch (:3214-3216). STATE.md `## LC-T9 — Critic D FINAL ACCEPTANCE: PASS` added; poll_tasks --done NOT run (orchestrator closes); TASKS.json untouched.
+[2026-12-19T23:02:05.669644+00:00] [EXECUTOR] completed LC-T9 -> Critic D FINAL ACCEPTANCE PASS (b05fbb0+0ed7ea3): --verify LC-T9 ALL PASS 5/5 exit 0 in critic session — AC1 256 passed, AC2 import ok, AC3 nested LC-T8 verify exit 0, AC4 check_loops clean 18 files, AC5 full suite 2658 passed 2 pre-existing numpy warnings. B impl 06e6d77 (report_app + panel tests; flagged integration-test deviation audited legitimate/minimal/non-vacuous by C 3ea9c146 and independently reproduced by D), C APPROVED, advisories A1-A3 concurred non-blocking.
+Evidence map:
+[
+  {
+    "id": "LC-T9-AC1",
+    "check": "Panel + client + integration + report_app focused suites pass",
+    "command": "python -m pytest tests/test_deep_dive_fundamentals_panel.py tests/test_deep_dive_fundamentals.py tests/test_deep_dive_integration.py tests/test_report_app.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 28%]\n........................................................................ [ 56%]\n........................................................................ [ 84%]\n........................................                                 [100%]\n256 passed in 18.21s\n"
+  },
+  {
+    "id": "LC-T9-AC2",
+    "check": "report_app importable without streamlit side effects",
+    "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import report_app; assert 'streamlit' not in sys.modules; print('import ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "import ok\n"
+  },
+  {
+    "id": "LC-T9-AC3",
+    "check": "LC-T8 regression remains green",
+    "command": "python scripts/poll_tasks.py --verify LC-T8",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3036: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\\n  C:\\\\Intel\\\\python\\\\3.12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3037: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n2658 passed, 2 warnings in 202.94s (0:03:22)\\n\"\n  }\n]\n"
+  },
+  {
+    "id": "LC-T9-AC4",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "LC-T9-AC5",
+    "check": "Full test suite",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2658 passed, 2 warnings in 229.60s (0:03:49)\n"
+  }
+]
