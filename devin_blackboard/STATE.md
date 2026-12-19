@@ -1,6 +1,168 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Executor B: LC-T5 implementation complete)
+Last Updated: 2026-12-19 (Challenger C: LC-T5 independent review APPROVED)
 Current Branch: main
+
+## LC-T5 — Challenger C independent review (2026-12-19) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the indicator math, title-chip removal, control
+persistence, regression surface, test non-vacuousness, and commit scope.
+No blocking findings. (HEAD e41cd77; implementation commit e3ce60a.)
+
+- `python scripts/poll_tasks.py --verify LC-T5` — **ALL PASS, 6/6,
+  exit 0** (run in the challenger session; AC6 full suite 2507 passed
+  in 187.02s). Independently re-ran every focused suite standalone:
+  - AC1 `pytest tests/test_deep_dive.py` — **103 passed in 2.14s**,
+    EXIT=0.
+  - AC1 `pytest tests/test_lightweight_deep_dive_component.py` —
+    **74 passed in 1.69s**, EXIT=0.
+  - AC1 `pytest tests/test_deep_dive_integration.py` — **25 passed
+    in 5.74s**, EXIT=0.
+  - AC1 `pytest tests/test_report_app.py` — **92 passed in 9.58s**,
+    EXIT=0. (Sum 294 matches B's claim.)
+  - AC2 frontend contract — independently confirmed by grep: NO
+    `title:` literal in deep_dive_chart.js (only 4 comment-line
+    mentions of the word "title"); `toggles.willr`/`toggles.stoch`/
+    `stoch_k`/`stoch_d`/`willr` all present.
+  - AC3 backend contract — independently confirmed: `willr`/`stoch`
+    in `deep_dive.TOGGLE_KEYS`; `willr_window`/`stoch_k`/`stoch_d` in
+    `add_indicators` signature; `_DEEP_DIVE_PREFS_PATH`,
+    `deep_dive_prefs.json`, `dd_show_willr`, `dd_show_stoch` in
+    report_app.py.
+  - AC4 nested `python scripts/poll_tasks.py --verify LC-T4` — **ALL
+    PASS 4/4** (AC1 74 passed 1.71s; AC2 contract present; AC3 nested
+    LC-T2R green; AC4 check_loops clean). Volume-profile regression
+    intact.
+  - AC5 `python scripts/check_loops.py --src-dir src` — exit 0,
+    `No unjustified loops found. (18 files checked)`.
+  - AC6 `python -m pytest tests/ -q` — **2507 passed, 2 warnings in
+    192.57s** (warnings are pre-existing numpy divide warnings in
+    test_correlation_dashboard.py, unrelated to LC-T5).
+
+- Indicator math audit (src/deep_dive.py, independent hand-verification
+  on a 6-bar synthetic frame, willr_window=3/stoch_k=3/stoch_d=2):
+  - Williams %R = -100*(HH-Close)/(HH-LL): idx2=-20, idx3=-80,
+    idx4=-83.333, idx5=-80 — matches hand calc exactly.
+  - Stoch %K = 100*(Close-LL)/(HH-LL): idx2=80, idx3=20, idx4=16.667,
+    idx5=20 — matches.
+  - Stoch %D = SMA(%K,2): idx3=50, idx4=18.333, idx5=18.333 — matches.
+  - Zero-range guard: flat-price frame (HH==LL) -> all NaN for willr/
+    stoch_k/stoch_d (NOT inf, NOT 0); NaN dropped from payload -> empty
+    series arrays; `allow_nan=False` JSON-serializable. `.mask(range==0.0)`
+    confirmed correct.
+  - min_periods=window (willr_window/stoch_k/stoch_d) — first
+    `window-1` bars are NaN warm-up, dropped from payload. No off-by-one.
+  - Param validation: `_positive_int` rejects 0/-1/1.5/True/'3'/None
+    for all 3 new kwargs (ValueError). Bool correctly rejected (not
+    silently coerced to 1).
+
+- Title-chip removal audit (deep_dive_chart.js, independent grep + diff):
+  - Every `addSeries` options literal is `title`-free: PPO line/signal
+    (was `title:'PPO'`/`title:'PPO signal'`), ATR (was `title:'ATR'`),
+    new willr/stochK/stochD lines, candlestick, volume. Helper
+    `addOverlayLine` dropped the `title` param; all 6 call sites
+    (WMA fast/slow, BB upper/central/lower — wait, 5 overlay calls)
+    updated. `createPriceLine` calls for -80/-20 and 80/20 guides have
+    NO `title` field — no chips reintroduced.
+  - DOM legend (`buildLookup` legendRows) extended with `Williams %R`,
+    `Stoch %K`, `Stoch %D` rows gated on toggles `willr`/`stoch` —
+    identification preserved.
+
+- Persistence correctness audit (report_app.py, independent read + test):
+  - Seeding loop at line ~2760 runs BEFORE any widget creation (first
+    widget at line ~2796) — Streamlit ordering requirement met.
+  - Gated on key-absence: `if _pref_key in st.session_state: continue`
+    — in-session values beat prefs (correct contract).
+  - Per-key type validation: timeframe whitelist (deep_dive.TIMEFRAMES),
+    ISO date parse (`_date.fromisoformat`), int lens 1-500 (rejects
+    bool/non-int/out-of-range), bool flags. Wrong-typed values fall
+    back to defaults (skip seeding). Verified by
+    test_wrong_typed_prefs_values_dropped.
+  - Save path writes all 13 keys (dd_symbol excluded), dates as
+    `isoformat()` -> 'YYYY-MM-DD', bools coerced via `bool()`.
+  - IO robustness: `_load_deep_dive_prefs` swallows all exceptions
+    (missing/corrupt/non-dict -> {}); `_save_deep_dive_prefs` swallows
+    all exceptions (mkdir + write_text in try/except). Readonly file /
+    missing dir cannot crash the app. Verified by
+    test_corrupt_prefs_fall_back_to_defaults, test_missing_prefs_file.
+  - dd_symbol genuinely not persisted: not in `_DEEP_DIVE_PREFS_KEYS`
+    (13 keys), not in save dict; test_symbol_not_in_persisted_key_set
+    pins it.
+  - Restored dd_timeframe outlives selectbox defaults: seeded into
+    session_state before the selectbox, so the selectbox returns the
+    persisted value not its default index. Verified by
+    test_prefs_round_trip_across_fresh_session (render 2 payload
+    timeframe == 'weekly').
+  - Inverted/invalid dates on load: parsed via `fromisoformat` (raises
+    ValueError -> skipped); even if seeded, the existing
+    `build_ohlcv_sql` ValueError path surfaces st.error without crashing
+    (test_inverted_dates_surface_error_not_raise still green).
+
+- Regression surface:
+  - PPO/ATR panes still work with nextPane renumbering: nextPane is a
+    shared counter incremented in order PPO -> ATR -> willr -> stoch;
+    each pane captures its index BEFORE incrementing. Two more optional
+    panes don't shift earlier panes' indices. Verified by component
+    tests (74 passed) + the existing PPO/ATR pane tests.
+  - Volume profile untouched: nested LC-T4 verify ALL PASS 4/4; the
+    LC-T5 diff to deep_dive_chart.js does NOT touch any volume-profile
+    code (zOrder, _draw, visibleBars, scheduleVolumeProfileRecalc,
+    volume merge).
+  - test_weekly_and_monthly_sql_paths adaptation: the second render
+    now passes `session_state={"dd_timeframe":"monthly"}` instead of
+    relying on the `timeframe="monthly"` override. This is a LEGITIMATE
+    adaptation to the new persistence contract (in-session values beat
+    prefs; render 1 saved dd_timeframe=weekly to prefs, so render 2
+    without explicit session_state would return 'weekly' from the
+    seeded session_state, not 'monthly'). The test still asserts the
+    same SQL behavior (monthly -> last_day(Date)). NOT a weakening —
+    the assertion is unchanged; only the input mechanism changed to
+    match the new contract.
+
+- Scope audit (`git show --stat` on e3ce60a, c30235f, e41cd77):
+  - Implementation commit e3ce60a touches ONLY the six declared
+    output_files: deep_dive_chart.js (+101), report_app.py (+119),
+    src/deep_dive.py (+45), test_deep_dive.py (+119),
+    test_deep_dive_integration.py (+239),
+    test_lightweight_deep_dive_component.py (+94). No stray
+    src/tests/scripts edits.
+  - Done commit c30235f: blackboard only (EVENTS.log, STATE.md,
+    TASKS.json, lock removal).
+  - HEAD e41cd77: blackboard only.
+  - `git status` clean except unrelated docs/rra/* working-tree mods
+    (RRA pipeline runs, explicitly preserved uncommitted by B).
+
+- Test non-vacuousness (independent read of both test files):
+  - test_deep_dive.py: hand-computed golden values for willr/stoch_k/
+    stoch_d (window 3, %D 2) with explicit expected floats; flat-window
+    NaN-not-inf assertion; payload point-count + time-stamp assertions;
+    toggle key echo; param validation matrix (0/neg/bool/str/None/float
+    for all 3 new kwargs). Real behavior, not token greps.
+  - test_lightweight_deep_dive_component.py: `_add_series_arg_regions`
+    extracts every `addSeries(...)` call via balanced-delimiter parsing
+    and asserts NO `title:` in any options literal (not a global grep);
+    `addOverlayLine` body extraction asserts no `title` param; pane
+    gating via regex on `renderPayload` body; COLORS hex assertions;
+    legend row regex with toggle+key gating. Non-vacuous.
+  - test_deep_dive_integration.py: prefs round-trip with monkeypatched
+    `_DEEP_DIVE_PREFS_PATH` -> tmp_path (real file IO, real
+    session_state dict); corrupt JSON -> defaults; wrong-typed values
+    dropped (explicit expected session_state dict); checkbox->toggle
+    1:1 mapping; dd_symbol exclusion; autouse fixture isolates all
+    tests from real home path. Non-vacuous.
+
+- Non-blocking advisories (informational, not defects):
+  - A1: `_save_deep_dive_prefs` writes the JSON file on EVERY Streamlit
+    rerun (every widget interaction). Minor IO churn for a small file;
+    acceptable for a single-user report app. Not a defect.
+  - A2: The willr/stoch guide price lines use `axisLabelVisible: true`
+    so the -80/-20/80/20 axis labels render on the pane axis — this is
+    intended (zone visibility) and does NOT produce in-pane title chips
+    (createPriceLine axis labels are on the price axis, not the pane).
+
+Status: **LC-T5 APPROVED by Challenger C — no blocking findings.
+Awaiting Critic D review and orchestrator combined live smoke.**
 
 ## LC-T5 — Executor completion (2026-12-19): no title chips, persisted prefs, Williams %R + Stochastic
 
