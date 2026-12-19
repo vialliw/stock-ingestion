@@ -6456,5 +6456,115 @@
     "lock_file": null,
     "evidence": null,
     "blocked_reason": null
+  },
+  {
+    "id": "LC-T8",
+    "title": "Deep Dive fundamentals backend: fundamentals API client (scripts/deep_dive_fundamentals.py) + fundamentals config section",
+    "role": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "LC-T7"
+    ],
+    "input_files": [
+      "scripts/report_app.py",
+      "src/config.py",
+      "src/config.yaml",
+      "B:/projects/fundamental_stock_ranking/docs/ticker_api.md"
+    ],
+    "output_files": [
+      "scripts/deep_dive_fundamentals.py",
+      "src/config.py",
+      "src/config.yaml",
+      "tests/test_deep_dive_fundamentals.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "LC-T8-AC1",
+        "check": "Client + config tests pass (mocked transport, no real HTTP)",
+        "command": "python -m pytest tests/test_deep_dive_fundamentals.py tests/test_config.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T8-AC2",
+        "check": "Fundamentals config section loads from src/config.yaml with sane defaults",
+        "command": "python -c \"from src.config import PipelineConfig; c=PipelineConfig.from_yaml('src/config.yaml'); f=c.fundamentals; assert f.enabled is True; assert f.base_url=='http://127.0.0.1:8000'; assert f.timeout_seconds>0; print('fundamentals config ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T8-AC3",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T8-AC4",
+        "check": "Full test suite",
+        "command": "python -m pytest tests/ -q",
+        "expected_exit": 0
+      }
+    ],
+    "assigned_to": "B",
+    "blocked_reason": null,
+    "claimed_by": null,
+    "evidence": null,
+    "lock_file": null,
+    "note": "User request: enrich the Deep Dive tab with fundamental information from the fundamental_stock_ranking Ticker Fundamentals API (contract: B:/projects/fundamental_stock_ranking/docs/ticker_api.md; design agreed in chat: best-effort HTTP side panel, latest snapshot only in v1, graceful degradation, date-picker deferred). LC-T8 scope = pure client + config ONLY (no Streamlit rendering; LC-T9 is UI). NEW scripts/deep_dive_fundamentals.py — importable WITHOUT streamlit (no streamlit import at module level), requests is already a dependency. Public surface: DEFAULT_BASE_URL='http://127.0.0.1:8000'; TICKER_RE matching API contract ^[A-Za-z0-9.\\-]{1,12}$ (case-insensitive input, uppercased); status constants OK/NOT_FOUND/UNAVAILABLE/UNREACHABLE/UNSUPPORTED/BAD_DATA; dataclass FetchResult(status, profile, analysis_date, detail); fetch_fundamentals(ticker, base_url=DEFAULT_BASE_URL, date=None, timeout=3.0, session=None) -> FetchResult: strip/upper + regex pre-validation (unsupported -> UNSUPPORTED with NO request sent); GET {base}/api/v1/fundamentals/{ticker} with params={'date': date} only when date given, timeout passed through; injected session/transport when provided else requests; NEVER raises for transport/HTTP errors: 200 -> parse JSON (malformed JSON / non-dict / missing 'ticker' -> BAD_DATA), analysis_date from body falling back to X-Analysis-Date header; 404 -> NOT_FOUND; 422 -> UNSUPPORTED; 503 -> UNAVAILABLE (capture Retry-After header into detail when present); 500/other 5xx -> BAD_DATA; requests.RequestException (connect/timeout) -> UNREACHABLE. fetch_fundamental_dates(ticker, base_url=..., timeout=3.0, session=None) -> FetchResult with profile={'dates': [...]}: GET {base}/api/v1/fundamentals/{ticker}/dates; 200 -> dates list (missing/non-list -> BAD_DATA); same error mapping (200 with empty dates = never ranked, NOT an error). Formatting helpers (pure, None-safe, null means N/A never 0): format_percentile(v)->'99.7'/'N/A' (1 decimal, non-finite->N/A); format_money(v)->'$80.5B'/'$1.2M'/'$300K'/'N/A' scaling B/M/K; format_rank(rank,n)->'#3 of 206'/'N/A'; flag_label(code)-> humanized ('HIGH_PROFITABILITY'->'High Profitability', None/empty->'N/A'). Config: src/config.py gains FundamentalsConfig(BaseModel) with enabled: bool=True, base_url: str='http://127.0.0.1:8000' (strip whitespace + trailing '/'), timeout_seconds: float=3.0 validated >0 finite (bool rejected, mirroring existing validators); PipelineConfig gains fundamentals field with default_factory. src/config.yaml gains a fundamentals: section with the same values. Tests (tests/test_deep_dive_fundamentals.py, NEW): fake session/response objects ONLY — no real HTTP, no network. Cover: 200 happy path (profile passthrough, analysis_date from body), header fallback date, date param passed, timeout passed through, lowercase ticker uppercased in URL, BRK-B accepted, ^GSPC/empty/too-long -> UNSUPPORTED with session never called, 404->NOT_FOUND, 422->UNSUPPORTED, 503->UNAVAILABLE (+Retry-After captured), 500->BAD_DATA, malformed JSON->BAD_DATA, non-dict JSON->BAD_DATA, requests.ConnectionError->UNREACHABLE, requests.Timeout->UNREACHABLE, dates endpoint happy/empty-list/error mapping, format helpers (None/NaN/inf/negative money), config defaults + yaml section load + invalid timeout (0/-1/bool) rejected. Keep existing tests green."
+  },
+  {
+    "id": "LC-T9",
+    "title": "Deep Dive fundamentals panel UI: best-effort panel below chart in report_app (ticker-change fetch, prefs toggle, graceful states)",
+    "role": "executor",
+    "status": "todo",
+    "depends_on": [
+      "LC-T8"
+    ],
+    "input_files": [
+      "scripts/report_app.py",
+      "scripts/deep_dive_fundamentals.py",
+      "src/config.yaml",
+      "tests/test_deep_dive_integration.py"
+    ],
+    "output_files": [
+      "scripts/report_app.py",
+      "tests/test_deep_dive_fundamentals_panel.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "LC-T9-AC1",
+        "check": "Panel + client + integration + report_app focused suites pass",
+        "command": "python -m pytest tests/test_deep_dive_fundamentals_panel.py tests/test_deep_dive_fundamentals.py tests/test_deep_dive_integration.py tests/test_report_app.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T9-AC2",
+        "check": "report_app importable without streamlit side effects",
+        "command": "python -c \"import sys; sys.path.insert(0,'scripts'); import report_app; assert 'streamlit' not in sys.modules; print('import ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T9-AC3",
+        "check": "LC-T8 regression remains green",
+        "command": "python scripts/poll_tasks.py --verify LC-T8",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T9-AC4",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T9-AC5",
+        "check": "Full test suite",
+        "command": "python -m pytest tests/ -q",
+        "expected_exit": 0
+      }
+    ],
+    "assigned_to": "B",
+    "blocked_reason": null,
+    "claimed_by": null,
+    "evidence": null,
+    "lock_file": null,
+    "note": "User-approved design (chat): best-effort fundamentals panel BELOW the chart inside the Deep Dive tab; ticker-change fetch (panel follows the dd_symbol selectbox value every rerun; fetch_fn injected like deep_dive.load_ohlcv so tests can fake it; cache keyed by ticker so switching back within TTL does not refetch, errors NOT cached); latest snapshot only (no date picker in v1); chart is primary — panel NEVER raises, never st.stop(), and never blocks chart rendering in any failure state. Changes to scripts/report_app.py ONLY (plus NEW tests/test_deep_dive_fundamentals_panel.py): (1) NEW module-level _render_deep_dive_fundamentals(st, symbol, config, fetch_fn, metadata_fn=None) renderer, lazy-importing deep_dive_fundamentals inside the function (keep import report_app streamlit-free and light). fetch_fn(ticker)->FetchResult (LC-T8 dataclass). metadata_fn(ticker)->dict|None company_metadata fallback row. Behavior: config.fundamentals.enabled False -> render nothing, fetch_fn never called. (2) Toggle: 'Fundamentals' checkbox (key dd_show_fundamentals, default True) in the Deep Dive controls expander; add 'dd_show_fundamentals' to _DEEP_DIVE_PREFS_KEYS (:268-282) and to the _save_deep_dive_prefs dict (:2881-2901); existing restore loop bool validation covers it; dd_symbol stays excluded from prefs. Toggle off -> no fetch, no panel. (3) Production fetch_fn: cache-wrapped client call keyed (base_url, ticker, timeout_seconds) via the lazy st.cache_data wrapper pattern (_get_cached_fetch precedent :1273-1319); non-OK results must NOT be cached (raise-and-convert inside the wrapper or equivalent) so a 503 retries next rerun — pin with a counting fake. (4) Call site: inside _render_deep_dive_tab AFTER lightweight_deep_dive.render_deep_dive_chart(payload,...) (:2962-2966), still within the successful-chart path; existing failed-fetch/empty early returns unchanged (panel not rendered then). Ticker used = the current selectbox `symbol` (test: two tickers in sequence -> fetch_fn called with each in turn). (5) Panel content on OK: header markdown (company_name, classification sector/industry/peer_group, quality_status), caption 'As of {analysis_date} · {methodology_version}'; explanation why_good/why_bad lines (skip when blank/'(none)'); six factors (label + score, null->N/A); quality cohorts overall/sector/industry percentiles + rank/n SECURITY-gated by classification *_benchmark_reliability: INVALID -> display 'N/A' with cohort note (never show the raw percentile as meaningful), LOW -> percentile shown with a reliability caution caption; valuation: score/coverage, market_cap/EV via format_money, six metrics with value + cheap_percentile labelled as cheapness (higher=cheaper — wording must say so), per-metric reliability INVALID -> 'N/A'; risk: risk_status + data_quality_score + positive/red flag labels; reasons list in order with kind worded (positive/negative/neutral); screens matches line; momentum trend/quadrant caption (INSUFFICIENT_HISTORY rendered neutrally). All section accesses defensive (.get chains): missing/None sections render 'N/A' lines, never KeyError. (6) Non-OK states render ONE info/warning line each: NOT_FOUND 'No fundamental ranking for {ticker}'; UNAVAILABLE 'fundamentals snapshot rebuild in progress'; UNREACHABLE 'fundamentals service unreachable at {base_url}'; UNSUPPORTED 'fundamentals API does not cover {ticker}'; BAD_DATA 'fundamentals data unavailable (inconsistent snapshot)'. When metadata_fn returns a row (company_name/sector/industry/quote_type), show it as a small caption line above the non-OK message (labelled local metadata). metadata_fn production closure: cached_fetch_dataframe SQL SELECT company_name, sector, industry, quote_type FROM company_metadata WHERE ticker='<validated>' — validate symbol with ^[A-Z0-9.\\-]{1,20}$ before formatting; any exception/non-row -> None (swallowed, panel unaffected). (7) Tests (NEW tests/test_deep_dive_fundamentals_panel.py): fake-st harness (extend the LC-T3 key-dispatch pattern) capturing markdown/metric/table/write calls; fake fetch_fn/metadata_fn (NO real HTTP, NO real DuckDB). Cover: OK render contains company, why_good text, a factor label+score, quality percentile, valuation metric + 'cheaper' wording, INVALID-cohort percentile NOT shown as a number, null factor -> N/A not 0; each non-OK status renders its message and does NOT raise; metadata fallback line appears on 404 with a fake row and is absent with None; ticker change -> fetch_fn receives the new symbol; toggle off / config disabled -> fetch_fn never called; cache wrapper: OK result fetched once across two calls, 503 fetched twice (errors not cached — adapt fake cache_data passthrough as needed); chart still renders when fundamentals fail (drive _render_deep_dive_tab with fake st end-to-end, fetch_state failed chart path unchanged); prefs: _DEEP_DIVE_PREFS_KEYS contains dd_show_fundamentals and save/restore round-trips it. Keep all existing tests green; do not modify tests/test_deep_dive_integration.py unless a pinned string/behavior legitimately changes (then keep non-vacuous)."
   }
 ]
