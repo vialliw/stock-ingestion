@@ -6338,7 +6338,7 @@
     "title": "Deep Dive oscillators fix: switch to Slow Stochastic (raw %K is identical to Williams %R) + green/red zone shading on Williams %R per stockcharts.com reference",
     "role": "executor",
     "assigned_to": "B",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T5"
     ],

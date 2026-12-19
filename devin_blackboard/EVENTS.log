@@ -8688,3 +8688,61 @@ Status: LC-T5 APPROVED by Challenger C — no blocking findings. Awaiting Critic
 [2026-12-19T17:42:00+00:00] [ORCHESTRATOR] LC-T6 registered + Executor B spawned. Root cause for "identical lines": raw %K == %R + 100 mathematically (same window) — not a routing bug. Fix = Slow Stochastic (%K = SMA3 of fast %K) per stockcharts.com reference + BaselineSeries green/red zone fills on %R (-20/-80) + %K black/%D red styling.
 
 [2026-12-19T17:43:04.009247+00:00] [EXECUTOR] claimed LC-T6
+[2026-12-19T18:16:04.867243+00:00] [EXECUTOR] completed LC-T6 -> Slow stochastic implemented (stoch_k = SMA3 of raw fast %K via new stoch_slowing kwarg, _positive_int; stoch_d = SMA(stoch_k,3); zero-range mask on raw fast %K; column/payload keys unchanged) + two BaselineSeries zone fills on willr pane (green top fills baseValue -20, maroon-red bottom fills baseValue -80, lineVisible false, transparent opposite fills, %R line on top, -20/-80 dashed guides kept, no 'title:') + stochK #212121 / stochD #e53935. --verify LC-T6 ALL PASS 6/6: AC1 focused 189 passed 8.50s; AC2/AC3 contract ok; AC4 nested --verify LC-T5 green; AC5 check_loops clean (18 files); AC6 full suite 2519 passed 500.16s. New tests: slow-stoch goldens, constant fast_k passthrough, non-identity vs willr+100 (slowing=1 recovers identity), stoch_slowing validation, BaselineSeries/baseValue/invisible-line/fill-color/no-title pins. Implementation commit 96f4d16.
+Evidence map:
+[
+  {
+    "id": "LC-T6-AC1",
+    "check": "Focused suites pass (indicator math + component contract)",
+    "command": "python -m pytest tests/test_deep_dive.py tests/test_lightweight_deep_dive_component.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 38%]\n........................................................................ [ 76%]\n.............................................                            [100%]\n189 passed in 9.68s\n"
+  },
+  {
+    "id": "LC-T6-AC2",
+    "check": "Frontend contract: BaselineSeries zone fills present, no title chips",
+    "command": "python -c \"from pathlib import Path; s=Path('scripts/lightweight_deep_dive/frontend/deep_dive_chart.js').read_text(encoding='utf-8'); assert 'BaselineSeries' in s and 'baseValue' in s; assert 'title:' not in s; print('frontend contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "frontend contract ok\n"
+  },
+  {
+    "id": "LC-T6-AC3",
+    "check": "Backend contract: stoch_slowing param + slow-stoch non-identity vs willr",
+    "command": "python -c \"import inspect; from src import deep_dive; assert 'stoch_slowing' in inspect.signature(deep_dive.add_indicators).parameters; assert deep_dive.DEFAULT_STOCH_SLOWING == 3; print('backend contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "backend contract ok\n"
+  },
+  {
+    "id": "LC-T6-AC4",
+    "check": "LC-T5 regression remains green",
+    "command": "python scripts/poll_tasks.py --verify LC-T5",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3036: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\\n  C:\\\\Intel\\\\python\\\\3.12\\\\Lib\\\\site-packages\\\\numpy\\\\lib\\\\_function_base_impl.py:3037: RuntimeWarning:\\n  \\n  invalid value encountered in divide\\n\\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\\n2519 passed, 2 warnings in 219.73s (0:03:39)\\n\"\n  }\n]\n"
+  },
+  {
+    "id": "LC-T6-AC5",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "LC-T6-AC6",
+    "check": "Full test suite",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2519 passed, 2 warnings in 211.88s (0:03:31)\n"
+  }
+]
