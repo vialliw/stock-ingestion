@@ -1,6 +1,87 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Challenger C: LC-T5 independent review APPROVED)
+Last Updated: 2026-12-19 (Critic D: LC-T5 FINAL ACCEPTANCE PASS)
 Current Branch: main
+
+## LC-T5 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
+
+**CRITIC-D verdict: PASS.** Trusted nothing from B or C; re-ran every
+acceptance criterion in the critic session, independently re-ran the
+four focused suites and the loop checker, audited the diffs and live
+code (file:line), and probed indicator math + prefs IO edges myself.
+No blocking findings. (HEAD 4fff06e; implementation commit e3ce60a.)
+
+- `python scripts/poll_tasks.py --verify LC-T5` — **ALL PASS, 6/6** in
+  the critic session:
+  - AC1 focused suites — **294 passed in 16.27s**, exit 0.
+  - AC2 frontend contract — `frontend contract ok`, exit 0.
+  - AC3 backend contract — `backend contract ok`, exit 0.
+  - AC4 nested `--verify LC-T4` — ALL PASS 4/4 (regression green).
+  - AC5 `check_loops --src-dir src` — `No unjustified loops found.
+    (18 files checked)`, exit 0.
+  - AC6 full suite — **2507 passed, 2 warnings in 203.56s**, exit 0
+    (pre-existing numpy divide warnings in test_correlation_dashboard).
+- Independent re-runs (critic session): test_deep_dive.py 103 passed
+  2.10s; test_lightweight_deep_dive_component.py 74 passed 1.45s;
+  test_deep_dive_integration.py 25 passed 5.33s; test_report_app.py
+  92 passed 9.91s (sum 294); check_loops exit 0 standalone.
+- Indicator math (own probe, 6-bar frame willr_window=3/stoch_k=3/
+  stoch_d=2 — first hand-calc error was mine, corrected; code is right):
+  willr idx2-5 = -25/-66.667/-75/-33.333; stoch_k = 75/33.333/25/66.667;
+  stoch_d = 54.167/29.167/45.833 — all match `.rolling(n,
+  min_periods=n)` semantics (deep_dive.py:404-417), warm-up NaN.
+  Zero-range probe: flat frame -> willr/stoch_k/stoch_d ALL NaN (no
+  inf), payload series empty, `allow_nan=False` JSON-serializable,
+  toggles echo True. `_positive_int` validation applied to all 3 new
+  kwargs (:349-351). TOGGLE_KEYS (:78-84) + _LINE_SERIES_COLUMNS
+  (:93-99) extended as contracted.
+- Title-chip audit (deep_dive_chart.js): word "title" appears only in
+  4 comment lines (:26-27,:534,:717); all 9 `addSeries` option regions
+  are title-free — candleSeries :603-613, volumeSeries :652-656,
+  ppoHist/ppoLine/ppoSignal :678-695, atrLine :700-704, willrLine :710,
+  stochK/stochD :736-748, addOverlayLine :538-548 (param dropped, 5
+  overlay call sites updated). `createPriceLine` guides carry
+  `axisLabelVisible` only — no `title` field, no in-pane chip.
+- Pane gating audit: `nextPane = 2` (:659); PPO (:676-677), ATR
+  (:698-699), willr (:706-707), stoch (:730-731) each capture the index
+  BEFORE incrementing — new panes don't renumber earlier ones. Legend
+  rows `Williams %R`/`Stoch %K`/`Stoch %D` gated on their toggles
+  (:438-440).
+- Persistence audit (report_app.py): `_DEEP_DIVE_PREFS_PATH =
+  Path.home()/".stock_ingestion"/"deep_dive_prefs.json"` patchable
+  module constant (:263); `_DEEP_DIVE_PREFS_KEYS` = 13 keys, dd_symbol
+  excluded (:267-282). Seeding loop :2764-2787 runs BEFORE the first
+  widget (dd_symbol selectbox :2796) — "before each widget" satisfied.
+  Key-absence gate `if _pref_key in st.session_state: continue` (:2765)
+  — in-session values beat prefs. Per-key type validation: ISO
+  `fromisoformat` dates (:2767-2771), TIMEFRAMES whitelist (:2772-2774),
+  int lens 1-500 rejecting bool/non-integral (:2775-2783), strict bool
+  for checkbox flags (:2784-2786). Save :2881-2900 runs after the
+  controls render with dates via `isoformat()` (YYYY-MM-DD) and bools
+  coerced; `_save_deep_dive_prefs` swallows all exceptions incl.
+  mkdir+write (:296-310); `_load_deep_dive_prefs` swallows all
+  exceptions, rejects non-dict, filters to PREFS_KEYS (:285-293).
+- Own prefs IO edge probes (real code path, tmp path): corrupt JSON ->
+  {}; non-dict JSON -> {}; missing file -> {}; hand-injected
+  `dd_symbol`/`evil_key` in file filtered out; save->load round-trip
+  preserves values.
+- Checkbox wiring: `Williams %R`/`Stochastic` checkboxes keys
+  dd_show_willr/dd_show_stoch, `value=False` (:2858-2863), mapped 1:1 to
+  toggles willr/stoch (:2874-2875), included in persisted set.
+- Scope: `git show --stat e3ce60a` — exactly the six declared
+  output_files (deep_dive_chart.js +101, report_app.py +119,
+  src/deep_dive.py +45, three test files +452). No stray edits.
+- Test non-vacuousness: golden values equal my independent hand-calc;
+  flat-window asserts NaN-not-inf; payload time-stamps + point counts;
+  component tests extract real `addSeries(...)` arg regions via
+  balanced-delimiter parsing (not global grep); prefs tests do real
+  file IO via monkeypatched tmp path with explicit expected
+  session_state dicts.
+- Non-blocking advisories (agree with C): per-rerun prefs write = minor
+  IO churn acceptable for single-user app; guide price lines use
+  axisLabelVisible (axis labels, not in-pane chips) — intended.
+
+Status: **LC-T5 FINAL ACCEPTANCE PASS.** Orchestrator's combined live
+smoke (LC-T4 profile + LC-T5) is a separate gate, not part of ACs.
 
 ## LC-T5 — Challenger C independent review (2026-12-19) — APPROVED
 
