@@ -1,5 +1,8 @@
 # Project Rules — stock_ingestion (Multi-Agent Blackboard Protocol)
 
+> External coding agents (e.g. Opencode): read `OPENCODE.md` first — it
+> adapts this multi-agent protocol for a single-agent session.
+
 ## Blackboard protocol (MANDATORY for all agents)
 
 1. MANDATORY FIRST STEP: Read /devin_blackboard/STATE.md and /devin_blackboard/EVENTS.log.
