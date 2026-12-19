@@ -2,6 +2,172 @@
 Last Updated: 2026-12-19 (Orchestrator: LC-T7 cycle CLOSED — all gates pass)
 Current Branch: main
 
+## LC-T8 — Executor B completion (2026-12-19)
+
+Implemented LC-T8 (pure fundamentals API client + config only; no
+Streamlit rendering — that is LC-T9). Code commit `6b59143`
+(`[B] LC-T8 done: fundamentals API client + config`, only the four
+declared output_files staged).
+
+- `scripts/deep_dive_fundamentals.py` (new): importable without
+  streamlit (no streamlit import). `DEFAULT_BASE_URL`,
+  `TICKER_RE` (`^[A-Za-z0-9.\-]{1,12}$`), status constants
+  OK/NOT_FOUND/UNAVAILABLE/UNREACHABLE/UNSUPPORTED/BAD_DATA,
+  `FetchResult` dataclass. `fetch_fundamentals` strip/upper +
+  regex pre-validation (UNSUPPORTED with no request sent), GET with
+  `params={'date': date}` only when a date is given (params kwarg
+  omitted otherwise), timeout passed through, injected
+  session/transport else `requests.get`; never raises for
+  transport/HTTP errors (200 parse + header fallback date,
+  malformed/non-dict/missing-ticker -> BAD_DATA, 404 -> NOT_FOUND,
+  422 -> UNSUPPORTED, 503 -> UNAVAILABLE with Retry-After in
+  detail, 5xx -> BAD_DATA, RequestException -> UNREACHABLE).
+  `fetch_fundamental_dates` same mapping, profile `{'dates': [...]}`
+  (empty list = OK). None-safe helpers `format_percentile`,
+  `format_money` (B/M/K scaling, negatives as `-$1.2M`),
+  `format_rank`, `flag_label`.
+- `src/config.py` + `src/config.yaml`: `FundamentalsConfig`
+  (enabled=True, base_url `http://127.0.0.1:8000` stripped of
+  whitespace/trailing slash, timeout_seconds=3.0 finite >0, bool
+  rejected — mirrors FearGreedConfig validators) +
+  `PipelineConfig.fundamentals`; yaml `fundamentals:` section.
+- `tests/test_deep_dive_fundamentals.py` (new): fake
+  session/response objects only, no real HTTP/network.
+
+Evidence (Executor B session, 2026-12-19):
+
+- AC1: `python -m pytest tests/test_deep_dive_fundamentals.py
+  tests/test_config.py -q` — **149 passed in 1.81s** (101 new
+  client/config tests + 48 test_config).
+- AC2: config assert command from TASKS.json — `fundamentals
+  config ok`.
+- AC3: `python scripts/check_loops.py --src-dir src` — exit 0,
+  `No unjustified loops found. (18 files checked)` (also passed
+  via pre-commit hook on commit).
+- AC4: `python -m pytest tests/ -q` — **2620 passed, 2 warnings
+  in 195.63s** (warnings are the pre-existing numpy divide
+  warnings in test_correlation_dashboard.py).
+
+Deviations: none. `poll_tasks.py --done` NOT run by B (per
+instructions; orchestrator marks done after review). TASKS.json
+status untouched. Blackboard files left uncommitted for the
+orchestrator.
+
+## LC-T8 — Challenger C independent review (2026-12-19) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's
+self-report; re-read the LC-T8 note/ACs in TASKS.json, the upstream
+API contract (`ticker_api.md` §2-§4), and the full `git show
+6b59143` diff line by line, then independently re-ran AC1-AC3 plus
+my own edge-case probes. No blocking findings. (HEAD `6b59143`;
+implementation commit `6b59143`. AC4 full suite not re-run by C per
+instructions — B's 2620-passed claim left for Critic D to re-verify.)
+
+- AC1 `python -m pytest tests/test_deep_dive_fundamentals.py
+  tests/test_config.py -q` — **149 passed in 1.87s**, EXIT=0
+  (challenger session; split re-runs: fundamentals **101 passed**,
+  test_config **48 passed** — matches B's decomposition exactly).
+- AC2 config assert from TASKS.json — `fundamentals config ok`,
+  EXIT=0.
+- AC3 `python scripts/check_loops.py --src-dir src` — exit 0,
+  `No unjustified loops found. (18 files checked)`.
+- Scope audit: `git show --stat 6b59143` + `git diff 5e08fbc
+  6b59143 --stat` touch EXACTLY the four declared output_files
+  (`scripts/deep_dive_fundamentals.py` +215,
+  `src/config.py` +67, `src/config.yaml` +4,
+  `tests/test_deep_dive_fundamentals.py` +436; 722 insertions).
+  No streamlit import (grep: no `streamlit`, no `for`/`while`
+  loops in the client); `requests>=2.31` already in
+  requirements.txt:15. Tree was clean apart from B's uncommitted
+  blackboard edits before C touched anything.
+
+- Status mapping (deep_dive_fundamentals.py:84-115,118-141) vs API
+  §4: 404->NOT_FOUND (:85), 422->UNSUPPORTED (:87), 503->
+  UNAVAILABLE with Retry-After captured into detail when present
+  (:89-94), any other code (500/502/5xx) -> BAD_DATA (:95),
+  `requests.RequestException` -> UNREACHABLE (:105-107, never
+  raises for transport errors). 200 path: malformed JSON ->
+  BAD_DATA via broad `except Exception` in `_parse_json` (:114),
+  non-dict -> BAD_DATA (:134), missing/empty `ticker` -> BAD_DATA
+  (:138); `analysis_date` from body falling back to
+  `X-Analysis-Date` header (:140) — body-wins and header-fallback
+  both pinned by tests.
+- Regex pre-validation (:38,56-60,120-121): `TICKER_RE` is exactly
+  the API pattern `^[A-Za-z0-9.\-]{1,12}$`; strip+upper before
+  `fullmatch`; `^GSPC`/empty/whitespace/13-char/`AA PL`/None/int
+  -> UNSUPPORTED returned BEFORE `_getter` is consulted, so no
+  request is sent (tests pin `session.calls == []`); `BRK-B` and
+  `BF.A` accepted; lowercase uppercased in the URL. My probe:
+  `A/B`, `A B`, 13-char, non-ASCII all UNSUPPORTED with 0 calls.
+- `fetch_fundamental_dates` (:144-166): same `_request`/
+  `_http_error`/`_parse_json` plumbing (error-mapping parity —
+  404/422/503/500 + transport all tested for dates too); missing/
+  non-list `dates` or non-dict body -> BAD_DATA; empty list ->
+  OK with `{'dates': []}` (never-ranked is NOT an error, API §2.3).
+- Format helpers (:169-215): shared `_finite_float` rejects
+  None/bool/non-finite/non-numeric -> `N/A` (never 0 for null);
+  `format_percentile` 1-decimal; `format_money` B/M/K scaling
+  (1 decimal B/M, 0 decimal K/unit) with negatives as `-$1.2M`;
+  `format_rank` `#3 of 206`, rejecting None/bool/0/negative/
+  non-integer/non-finite; `flag_label` humanizes
+  `HIGH_PROFITABILITY`->`High Profitability`, None/empty->`N/A`.
+  All parametrized matrices in tests pin these values.
+- Config (src/config.py:627-689,708; src/config.yaml:1337-1340):
+  `FundamentalsConfig` defaults enabled=True, base_url
+  `http://127.0.0.1:8000`, timeout 3.0; base_url strips
+  whitespace + trailing slashes, empty/non-str rejected, None ->
+  default; timeout validator rejects bool, non-finite, <=0
+  (`Field(gt=0)` as backstop) — mirrors FearGreedConfig
+  (:260-299) but stricter on finiteness; enabled validator
+  identical to FearGreed's. `PipelineConfig.fundamentals`
+  wired via default_factory; yaml section carries the same
+  three values (parity). Existing config loading unbroken:
+  test_config.py 48 passed in my session.
+- Test non-vacuousness (independent read): FakeSession/
+  FakeResponse + one monkeypatched `requests.get` only — no real
+  HTTP anywhere in the file. Assertions pin exact URLs
+  (happy-path full URL, trailing-slash, `/dates`), params
+  (`{'date': ...}` vs None), timeout pass-through (3.0 default,
+  7.5/5.0 custom), uppercase-in-URL, `session.calls == []` for
+  unsupported tickers, status mapping incl. `Retry-After`
+  substring (`120`/`30`), empty-dates OK, and the full
+  invalid-timeout matrix (0/-1/-0.5/True/False/inf/nan/`"abc"`).
+  A client that skipped pre-validation, ignored Retry-After,
+  raised on transport errors, or returned 0 for null would fail
+  these tests.
+- Own probes (temp script outside repo, ALL_CORE_PASS): callable
+  transport (no `.get`) works with kwargs exactly
+  `{'timeout': 3.0}` when no date (params genuinely omitted) and
+  `{'timeout': 9, 'params': {'date': ...}}` when given;
+  lowercase `retry-after`/`x-analysis-date` dict headers and a
+  real `CaseInsensitiveDict` both resolve; 503 without
+  Retry-After -> UNAVAILABLE plain detail; 400/401/301/502/504 ->
+  BAD_DATA; empty-string body ticker -> BAD_DATA; dates body
+  without a `ticker` key but with a list -> OK (contract for
+  /dates requires only the list); config None-fallbacks, string
+  timeout `"5"` accepted, `enabled=1` rejected.
+
+- Non-blocking advisories (informational, not defects):
+  - A1: `format_money(999_999_999)` -> `$1000.0M` (rounds up at
+    the M/B boundary instead of `$1.0B`) — cosmetic edge beyond
+    the contract's pinned examples.
+  - A2: `_http_error` maps ANY other status (400/401/301...)
+    to BAD_DATA; the note specifies only 500/other-5xx ->
+    BAD_DATA. Safe never-raise behaviour for unspecified codes.
+  - A3: FakeSession's `get(url, params=None, ...)` cannot
+    distinguish "params omitted" from "params=None passed" (and
+    `test_default_transport_uses_requests_get` does not assert
+    params at all) — a strength gap in the tests only; the code
+    itself omits the kwarg (verified by my `**kw` probe) and the
+    shared `_request` path means the session-path params
+    assertions cover the logic.
+  - A4: Helpers/config accept numeric strings via `float()`
+    (`"99.7"`, timeout `"5"`) — permissive, not contract-
+    violating; `"abc"` is still rejected/`N/A`.
+
+Status: **LC-T8 APPROVED by Challenger C — no blocking findings.
+Awaiting Critic D review.**
+
 ## LC-T7 — Orchestrator live smoke + cycle closure (2026-12-19)
 
 Display-only relabel per user: checkbox "Stochastic" -> "Slow
