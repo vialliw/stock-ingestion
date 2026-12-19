@@ -4,10 +4,13 @@
     that runs the weekly RRG report pipeline.
 
 .DESCRIPTION
-    The task action runs scripts\rrg_weekly_pipeline.py --all with
-    pythonw.exe (the windowless interpreter next to python.exe, when
-    present) so no console window pops up in the interactive session —
-    same convention as StockInestion-DailyLoad.  Phase A generates the
+    The task action launches scripts\rrg_weekly_pipeline.py --all under
+    python.exe via wscript.exe + scripts\run_hidden.vbs, which wraps the
+    child in a hidden console — the whole process tree (git, powershell,
+    git-remote-https, credential helpers, ...) inherits it, so no window
+    can pop up in the interactive session.  (pythonw.exe alone is not
+    enough: it has no console to inherit, so every console child gets a
+    fresh VISIBLE console from Windows.)  Phase A generates the
     Friday-dated prompt JSON + draft report + draft summary; Phase C
     mirror-publishes enriched docs/rra/*.md to
     vialliw/Relative-Rotation-Analysis-Dashboard:report/
@@ -94,23 +97,27 @@ $weekendAt = [DateTime]::ParseExact($WeekendTime, 'HH:mm', [System.Globalization
 
 # Resolve the python interpreter to an absolute path so the task does
 # not depend on the PATH of whatever context Task Scheduler runs in.
-# Prefer pythonw.exe (the windowless interpreter sitting next to
-# python.exe) so the scheduled run does not pop a console window into
-# the interactive session; the pipeline prints progress lines but every
-# observable effect goes to files/logs, so no console output is needed.
-# NOTE: the scheduled action runs the .py directly — a .bat cannot be
-# passed to pythonw.exe, and running the .bat via cmd would reintroduce
-# the console window this convention exists to avoid.  The companion
-# scripts\rrg_weekly_pipeline.bat is only a manual-run wrapper.
+# Use python.exe (console subsystem) — NOT pythonw.exe — because the
+# task wraps it in run_hidden.vbs, which creates a hidden console the
+# interpreter attaches to and every descendant inherits.  With
+# pythonw.exe there is no console to inherit, so each console child
+# (git, powershell, remote helpers) would allocate a visible console
+# window — the pop-up behaviour this wrapper exists to prevent.
+# The pipeline prints progress lines but every observable effect goes
+# to files/logs, so no console output is needed.
+# NOTE: the companion scripts\rrg_weekly_pipeline.bat is only a
+# manual-run wrapper; it is not used by the scheduled action.
 $pythonExe = (Get-Command python -ErrorAction Stop).Source
-$pythonwExe = Join-Path (Split-Path -Parent $pythonExe) 'pythonw.exe'
-if (Test-Path $pythonwExe) {
-    $pythonExe = $pythonwExe
+
+$wscriptExe = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$hiddenVbs = Join-Path $PSScriptRoot 'run_hidden.vbs'
+if (-not (Test-Path $hiddenVbs)) {
+    Write-Error "Hidden-console launcher not found: $hiddenVbs"
 }
 
 $action = New-ScheduledTaskAction `
-    -Execute $pythonExe `
-    -Argument "`"$runner`" --all" `
+    -Execute $wscriptExe `
+    -Argument "//B //nologo `"$hiddenVbs`" `"$pythonExe`" `"$runner`" --all" `
     -WorkingDirectory $repoRoot
 
 # Three weekly triggers on one task: Fri 22:15 (post-load generation +
@@ -163,7 +170,7 @@ Write-Host "  task:     '$TaskName' registered"
 Write-Host "  triggers: Fri $FridayTime, Sat $WeekendTime, Sun $WeekendTime (weekly, machine-local)"
 Write-Host "  settings: StartWhenAvailable, IgnoreNew, 2h limit, batteries allowed"
 Write-Host "  principal: $([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) (Interactive/Limited)"
-Write-Host "  action:   `"$pythonExe`" `"$runner`" --all"
+Write-Host "  action:   `"$wscriptExe`" //B //nologo `"$hiddenVbs`" `"$pythonExe`" `"$runner`" --all"
 Write-Host "  workdir:  $repoRoot"
 Write-Host "  remove:   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register_rrg_weekly.ps1 -Unregister"
 exit 0
