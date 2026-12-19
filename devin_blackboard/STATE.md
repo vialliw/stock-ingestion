@@ -1,6 +1,31 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Critic D: RRA-TOAST-T1 FINAL ACCEPTANCE PASS)
+Last Updated: 2026-12-19 (Executor B: LC-T7 done — all 5 ACs pass)
 Current Branch: main
+
+## LC-T7 — Executor completion (2026-12-19)
+
+Cosmetic relabel only (no math/wire changes), per stockcharts.com
+"Slow STO %K(14) %D(3)" naming:
+
+- scripts/report_app.py:2862 — checkbox 'Stochastic' -> 'Slow
+  Stochastic'; widget key dd_show_stoch unchanged (prefs key set
+  identical).
+- deep_dive_chart.js:444-445 — legend labels 'Stoch %K' -> 'Slow STO
+  %K', 'Stoch %D' -> 'Slow STO %D'; toggle/series keys
+  stoch/stoch_k/stoch_d unchanged; zero `title:` in file.
+- tests/test_deep_dive_integration.py:845 — pins new checkbox label.
+- tests/test_lightweight_deep_dive_component.py:890 — pins new legend
+  labels (non-vacuous: still asserts actual label text in buildLookup).
+
+Verify (--done re-ran all ACs): ALL PASS 5/5. AC1 focused suites 197
+passed in 17.03s; AC2 label contract ok; AC3 nested --verify LC-T6 ALL
+PASS (inner full suite 2519 passed in 200.10s); AC4 check_loops clean
+(18 files); AC5 full suite 2519 passed, 2 warnings in 208.54s
+(pre-existing numpy divide warnings in test_correlation_dashboard,
+unrelated).
+
+Commits: code edits swept into parallel-agent commit 7451b7c
+(disclosed there); done commit 1e64311. Working tree clean.
 
 ## RRA-TOAST-T1 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
