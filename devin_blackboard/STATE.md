@@ -6535,3 +6535,42 @@ commit fd107cd.)
 
 Status: **LC-T4 Challenger review APPROVED.** Ready for Critic D final
 acceptance.
+
+---
+
+## [2026-12-19] Incident queue run (incident-handle session)
+
+**Context:** Two open incidents at session start; Flight server found down.
+
+**Flight server outage (ops note):** Host rebooted ~14:13 today
+(LastBootUpTime 2026-12-19 14:13:09). The `Flight Server` scheduled task
+tried to auto-start at 14:13:28 and failed with LastTaskResult
+0x8007000B (ERROR_BAD_FORMAT). No watcher run occurred during the
+~12 min outage (watcher is 22:30 daily). Manual
+`Start-ScheduledTask` at ~14:25 succeeded; port 8815 listening, do_get
+probe clean. Possible flaky auto-start at boot — worth watching.
+
+**Incident work:**
+- `20261218_sev3_stale_OGN` — CONFIRMED DELISTED. Sun Pharma closed its
+  all-cash $14.00/share acquisition of Organon 2026-12-11; NYSE
+  suspended OGN same day, Form 25 delisting effective 2026-12-22.
+  Last real bar 12-10 @ 13.94. Added OGN to `acknowledged_delisted` —
+  auto-resolved. GitHub issues #55 (12-12 gap folder) + #56 (stale
+  folder) filed and closed; resolution_note written to both folders.
+- `20261218_sev2_gap_ZYN` — vendor alias-window miss. Upstream serves
+  the full window under ZYN (PTLE rename 11-13, same instrument).
+  `on_request_load` re-fetched 30 rows; 23/24 missing days now stored.
+  Only 2026-12-17 remains — Yahoo has no ZYN bar (probable Nasdaq halt:
+  stock crashed ~$10 -> $0.22 11-27..12-16, reopened 12-18 ~$2.75).
+  Folder moved to acknowledged/ + handler_note. Issue #57 filed/closed.
+- NEW `20261219_sev3_gap_HTLM` + `20261219_sev3_gap_MKTX` — upstream
+  currently serves only Vol=0 flat placeholder bars for 12-18 (MKTX
+  close identical to 12-17 to the cent). NOT stored — placeholders
+  would contaminate rollups (WBD/QRVO precedent). Expect self-heal via
+  lookback-4 on next daily_load once Yahoo finalizes the bars. If still
+  placeholder on Tue they'd hit SEV2 escalation.
+
+**Queue end state:** open/ = HTLM, MKTX (day-1 SEV3, self-healing);
+acknowledged/ = ZYN (1 unservable day); resolved/ +2 OGN folders.
+Coverage check: all resolved/ folders now have matching closed GitHub
+issues. Toast sent re: OGN delisting + exclude_tickers user decision.
