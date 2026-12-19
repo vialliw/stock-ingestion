@@ -1,6 +1,27 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Critic D: LC-T5 FINAL ACCEPTANCE PASS)
+Last Updated: 2026-12-19 (Orchestrator: LC-T5 cycle CLOSED — all gates pass)
 Current Branch: main
+
+## LC-T5 — Orchestrator live smoke + cycle closure (2026-12-19)
+
+Fresh Streamlit :8502, headless Playwright verification of the live app:
+
+- **Title chips removed:** right-edge screenshot clean — no "WMA fast"/
+  "WMA slow" or any in-pane title chip over the latest candles; only the
+  price-axis last-value label remains (expected).
+- **LC-T4 volume profile confirmed on screen:** translucent light-blue
+  horizontal volume-at-price bars visible behind candles — the deferred
+  LC-T4 re-smoke item is closed too.
+- **Williams %R + Stochastic:** dedicated lower panes render when
+  toggled (%R with -80/-20 guides; %K/%D with 80/20 guides); canvas
+  count 11 -> 19 with both enabled.
+- **Persistence verified live:** WMA fast set to 9 -> symbol switched
+  A -> AAL -> still 9; a fresh browser session seeds 9 from
+  `~/.stock_ingestion/deep_dive_prefs.json` (13 keys, `dd_symbol`
+  excluded).
+
+Cycle complete: B impl `e3ce60a` -> C APPROVED `4fff06e` -> D FINAL
+ACCEPTANCE `d75103b`. All three user requirements verified on screen.
 
 ## LC-T5 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
