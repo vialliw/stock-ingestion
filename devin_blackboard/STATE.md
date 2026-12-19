@@ -1,6 +1,68 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (RRGWeekly pop-up fix — hidden-console launcher, live-verified)
+Last Updated: 2026-12-19 (Executor B: LC-T5 implementation complete)
 Current Branch: main
+
+## LC-T5 — Executor completion (2026-12-19): no title chips, persisted prefs, Williams %R + Stochastic
+
+Implemented all three user-requested parts. **--verify LC-T5 ALL PASS
+6/6, exit 0.** Implementation commit `e3ce60a` (6 output files only);
+done commit `c30235f` (blackboard only). HEAD: c30235f.
+
+- **R1 — title chips removed:** every `addSeries` options literal in
+  `deep_dive_chart.js` is now `title`-free (helper `addOverlayLine`
+  dropped the param; PPO/signal/ATR literals cleaned). The vendored
+  v5.0.8 renders `title` as an in-pane chip at the last bar's value
+  coordinate — independent of lastValueVisible/priceLineVisible — which
+  is what covered the newest candles. Identification stays in the
+  top-left DOM legend (`legendRows` in `buildLookup`), extended for the
+  new indicators.
+- **R2 — persisted controls:** `report_app.py` mirrors every control
+  EXCEPT `dd_symbol` to `_DEEP_DIVE_PREFS_PATH =
+  Path.home()/".stock_ingestion"/"deep_dive_prefs.json"` (patchable
+  module constant; `_DEEP_DIVE_PREFS_KEYS`, 13 keys). Before widgets are
+  created, prefs seed `st.session_state` only for absent keys, with
+  per-key type validation (timeframe whitelist, `YYYY-MM-DD` date
+  parse, int WMA lens 1-500, bool flags — wrong-typed values fall back
+  to defaults). Values are written back after the controls render
+  (dates serialized `YYYY-MM-DD`); ALL IO/JSON errors swallowed so prefs
+  can never break the app.
+- **R3 — Williams %R + Stochastic:** `src/deep_dive.py` adds
+  `DEFAULT_WILLR_WINDOW=14`, `DEFAULT_STOCH_K=14`, `DEFAULT_STOCH_D=3`;
+  `add_indicators` kwargs `willr_window`/`stoch_k`/`stoch_d` validated
+  via `_positive_int`; vectorized rolling HH/LL with `HH==LL -> NaN`
+  mask guard (no division by zero); `TOGGLE_KEYS` += `willr`,`stoch`;
+  `_LINE_SERIES_COLUMNS` += `willr`,`stoch_k`,`stoch_d`. JS:
+  `toggles.willr`/`toggles.stoch` create dynamic lower panes
+  (`willrPane`/`stochPane = nextPane`, same pattern as PPO/ATR) with
+  dashed guide price lines at -80/-20 (%R) and 80/20 (stoch, via
+  `createPriceLine` — no `title` anywhere), new COLORS entries and
+  legend rows `Williams %R`/`Stoch %K`/`Stoch %D`. UI: `Williams %R`
+  and `Stochastic` checkboxes (`dd_show_willr`/`dd_show_stoch`, default
+  False) in a 4th toggle column, mapped 1:1 to toggles `willr`/`stoch`
+  and included in the persisted prefs set.
+- **Tests:** `test_deep_dive.py` — hand-computed goldens for
+  willr/stoch_k/stoch_d (window 3, %D 2), flat-price zero-range → NaN →
+  empty payload series, new-param validation (0/negative/bool/str),
+  TOGGLE_KEYS + series/toggles key contracts. Component tests — no
+  `title:` anywhere (global grep + per-`addSeries`-literal extraction +
+  helper-param absence), willr/stoch pane gating, legend rows, colors.
+  Integration tests — prefs round-trip across a fresh session_state
+  (monkeypatched `_DEEP_DIVE_PREFS_PATH` → tmp_path; autouse fixture
+  isolates all tests from the real home path), corrupt JSON → defaults,
+  wrong-typed values dropped, checkbox→toggle 1:1 mapping, `dd_symbol`
+  never persisted; `_fake_st` gained a session-aware session_state
+  dict (in-session values beat prefs, matching the app contract).
+- **Verify:** `python scripts/poll_tasks.py --verify LC-T5` — ALL PASS
+  6/6. AC1 focused suites 294 passed in 15.6s; AC2 frontend contract ok;
+  AC3 backend contract ok; AC4 nested `--verify LC-T4` green; AC5
+  check_loops clean (18 files); AC6 full suite **2507 passed** in
+  186.65s.
+- Scope: implementation commit touches ONLY the six declared
+  output_files; unrelated `docs/rra/*` working-tree modifications were
+  stashed during the done-commit and restored — left uncommitted.
+
+Status: **executor done — awaiting Challenger C / Critic D review and
+orchestrator combined live smoke (LC-T4 profile + LC-T5 changes).**
 
 ## LC-T5 — cycle started (2026-12-19)
 
