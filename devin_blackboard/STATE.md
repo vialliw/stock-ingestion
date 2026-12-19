@@ -1,6 +1,22 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Critic D: LC-T4 FINAL ACCEPTANCE PASS)
+Last Updated: 2026-12-19 (Orchestrator: LC-T4 accepted; LC-T5 spawned)
 Current Branch: main
+
+## LC-T5 — cycle started (2026-12-19)
+
+User request (3 parts): (1) fix WMA fast/slow title chips covering
+latest candles — root cause confirmed: Lightweight Charts renders
+series `title` as an in-pane chip at the last bar's value coordinate,
+independent of lastValueVisible/priceLineVisible (upstream #1675/#1991);
+contract = remove `title` from every series, keep top-left DOM legend
+as identification. (2) Persist Deep Dive control params across ticker
+switches and restarts — session_state + JSON prefs file
+(`_DEEP_DIVE_PREFS_PATH`, symbol excluded). (3) Add Williams %R +
+Stochastic (%K/%D) as toggleable lower panes in src/deep_dive.py +
+component + report_app checkboxes. Registered as LC-T5 (depends_on
+LC-T4); Executor B spawned. Orchestrator live re-smoke of LC-T4's
+volume profile deferred into the LC-T5 combined smoke (B touches the
+same component file).
 
 ## LC-T4 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
