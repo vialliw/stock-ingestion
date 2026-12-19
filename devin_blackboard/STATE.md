@@ -1,6 +1,25 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Critic D: LC-T7 FINAL ACCEPTANCE PASS — all 5 ACs re-verified in critic session)
+Last Updated: 2026-12-19 (Orchestrator: LC-T7 cycle CLOSED — all gates pass)
 Current Branch: main
+
+## LC-T7 — Orchestrator live smoke + cycle closure (2026-12-19)
+
+Display-only relabel per user: checkbox "Stochastic" -> "Slow
+Stochastic" (key dd_show_stoch unchanged, prefs compatible), legend
+"Stoch %K"/"Stoch %D" -> "Slow STO %K"/"Slow STO %D". Wire keys
+(stoch/stoch_k/stoch_d) unchanged by contract.
+
+Note: B's edits were swept into parallel agent commit `7451b7c`
+(RRA-TOAST-T1's --done via git add -A) — C and D audited the sweep:
+exactly the four label hunks, nothing else touched.
+
+Live smoke: checkbox reads "Slow Stochastic" (persisted on); legend
+`Slow STO %K 84.549  Slow STO %D 82.246` — near-identical to the
+user's stockcharts.com reference values. User also confirmed the
+"identical lines" issue was a stale app module (fixed by restart).
+
+Cycle complete: swept impl `7451b7c` -> C APPROVED `0005f6a` -> D
+FINAL ACCEPTANCE `6ac3ce3` (5/5 ACs, 197 focused + 2519 full suite).
 
 ## LC-T7 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
