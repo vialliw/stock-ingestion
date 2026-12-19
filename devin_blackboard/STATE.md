@@ -7,7 +7,7 @@ Current Branch: main
 **CRITIC-D verdict: PASS.** Trusted nothing from B or C; re-ran every
 acceptance criterion myself via the formal verify wrapper, re-read the
 LC-T9 note/ACs + full `git show 06e6d77`, independently reproduced C's
-panel-less deviation experiment, and ran my own probe script (42 checks,
+panel-less deviation experiment, and ran my own probe script (41 checks,
 temp dir outside repo, ALL PASS). No blocking findings. (HEAD `3ea9c14`;
 implementation commit `06e6d77`; challenger commit `3ea9c146`.)
 
