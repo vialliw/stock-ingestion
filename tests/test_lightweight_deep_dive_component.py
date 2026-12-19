@@ -902,3 +902,91 @@ class TestOscillatorPanes:
         assert re.search(
             r"\{\s*toggle:\s*'stoch',\s*key:\s*'stoch_d'", body
         )
+
+
+# ---------------------------------------------------------------------------
+# LC-T6 — Williams %R overbought/oversold zone fills (stockcharts.com
+# reference: green above -20, red below -80) and stockcharts-style
+# stochastic colors (%K dark, %D red).
+# ---------------------------------------------------------------------------
+
+
+def _willr_pane_block(js_source: str) -> str:
+    """The ``if (toggles.willr) { ... }`` block inside renderPayload."""
+    body = _extract_function_body(js_source, "renderPayload")
+    m = re.search(r"if\s*\(toggles\.willr\)", body)
+    assert m, "toggles.willr gate missing"
+    brace = body.index("{", m.end())
+    return _balanced_region(body, brace, "{", "}")
+
+
+class TestWillrZoneFills:
+    def test_two_baseline_series_share_willr_data(self, js_source):
+        block = _willr_pane_block(js_source)
+        assert block.count("LightweightCharts.BaselineSeries") == 2
+        # Both fills and the %R line consume the willr payload array.
+        assert block.count("setData(willrData)") == 3
+        assert "series.willr" in block
+
+    def test_baseline_base_values_match_zones(self, js_source):
+        block = _willr_pane_block(js_source)
+        assert re.search(
+            r"baseValue:\s*\{\s*type:\s*'price',\s*price:\s*-20\s*\}", block
+        ), "overbought fill must be based at -20"
+        assert re.search(
+            r"baseValue:\s*\{\s*type:\s*'price',\s*price:\s*-80\s*\}", block
+        ), "oversold fill must be based at -80"
+
+    def test_fill_colors_and_invisible_lines(self, js_source):
+        block = _willr_pane_block(js_source)
+        regions = [
+            r for r in _add_series_arg_regions(block)
+            if "BaselineSeries" in r
+        ]
+        assert len(regions) == 2
+        overbought = next(r for r in regions if "price: -20" in r)
+        oversold = next(r for r in regions if "price: -80" in r)
+        for region in (overbought, oversold):
+            # Invisible baseline line — fills only; no inline rgba literals
+            # (zone colors must be named COLORS constants).
+            assert "lineVisible: false" in region
+            assert "rgba(" not in region
+            assert not re.search(r"\btitle\s*:", region)
+        # Overbought: green top fill, transparent bottom.
+        assert "topFillColor1: COLORS.willrOverboughtFill1" in overbought
+        assert "topFillColor2: COLORS.willrOverboughtFill2" in overbought
+        assert "bottomFillColor1: COLORS.transparent" in overbought
+        assert "bottomFillColor2: COLORS.transparent" in overbought
+        # Oversold: red bottom fill, transparent top.
+        assert "topFillColor1: COLORS.transparent" in oversold
+        assert "topFillColor2: COLORS.transparent" in oversold
+        assert "bottomFillColor1: COLORS.willrOversoldFill1" in oversold
+        assert "bottomFillColor2: COLORS.willrOversoldFill2" in oversold
+
+    def test_zone_fill_color_constants_defined(self, js_source):
+        # Translucent green (overbought) and maroon-red (oversold) per the
+        # stockcharts.com reference.
+        for name in ("willrOverboughtFill1", "willrOverboughtFill2"):
+            assert re.search(
+                name + r":\s*'rgba\(46,\s*125,\s*50,", js_source
+            ), f"COLORS.{name} missing/not green"
+        for name in ("willrOversoldFill1", "willrOversoldFill2"):
+            assert re.search(
+                name + r":\s*'rgba\(183,\s*28,\s*28,", js_source
+            ), f"COLORS.{name} missing/not red"
+        assert "transparent: 'rgba(0, 0, 0, 0)'" in js_source
+
+    def test_percent_r_line_drawn_on_top_with_guides(self, js_source):
+        block = _willr_pane_block(js_source)
+        # The LineSeries is added AFTER the BaselineSeries so it paints
+        # on top of the zone fills.
+        assert "LightweightCharts.LineSeries" in block
+        assert block.index(
+            "LightweightCharts.LineSeries"
+        ) > block.rindex("LightweightCharts.BaselineSeries")
+        assert block.count(".createPriceLine(") == 2
+
+    def test_stoch_colors_match_stockcharts(self, js_source):
+        # %K dark/black line, %D red — stockcharts.com convention.
+        assert re.search(r"stochK:\s*'#212121'", js_source)
+        assert re.search(r"stochD:\s*'#e53935'", js_source)

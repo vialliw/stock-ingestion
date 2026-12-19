@@ -65,8 +65,13 @@
     ppoHistogram: '#90a4ae',
     atr: '#00897b',
     willr: '#6d4c41',
-    stochK: '#1e88e5',
-    stochD: '#ef5350',
+    stochK: '#212121',
+    stochD: '#e53935',
+    willrOverboughtFill1: 'rgba(46, 125, 50, 0.35)',
+    willrOverboughtFill2: 'rgba(46, 125, 50, 0.05)',
+    willrOversoldFill1: 'rgba(183, 28, 28, 0.35)',
+    willrOversoldFill2: 'rgba(183, 28, 28, 0.05)',
+    transparent: 'rgba(0, 0, 0, 0)',
     guideLine: 'rgba(55, 71, 79, 0.4)',
     profileFill: 'rgba(33, 150, 243, 0.25)',
     profilePoc: 'rgba(33, 150, 243, 0.55)',
@@ -707,12 +712,50 @@
     if (toggles.willr) {
       var willrPane = nextPane;
       nextPane += 1;
+      // Zone fills per the stockcharts.com reference: two BaselineSeries
+      // on the same %R data shade between the line and its base value.
+      // Green above -20 (overbought), red below -80 (oversold); the
+      // baseline line itself stays invisible.
+      var willrData = Array.isArray(series.willr) ? series.willr : [];
+      var willrOverbought = chart.addSeries(
+        LightweightCharts.BaselineSeries,
+        {
+          baseValue: { type: 'price', price: -20 },
+          lineVisible: false,
+          topFillColor1: COLORS.willrOverboughtFill1,
+          topFillColor2: COLORS.willrOverboughtFill2,
+          bottomFillColor1: COLORS.transparent,
+          bottomFillColor2: COLORS.transparent,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        },
+        willrPane
+      );
+      willrOverbought.setData(willrData);
+      var willrOversold = chart.addSeries(
+        LightweightCharts.BaselineSeries,
+        {
+          baseValue: { type: 'price', price: -80 },
+          lineVisible: false,
+          topFillColor1: COLORS.transparent,
+          topFillColor2: COLORS.transparent,
+          bottomFillColor1: COLORS.willrOversoldFill1,
+          bottomFillColor2: COLORS.willrOversoldFill2,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        },
+        willrPane
+      );
+      willrOversold.setData(willrData);
+      // The %R line draws ON TOP of the fills (added last).
       var willrLine = chart.addSeries(
         LightweightCharts.LineSeries,
         { color: COLORS.willr, lineWidth: 1, priceLineVisible: false, lastValueVisible: false },
         willrPane
       );
-      willrLine.setData(Array.isArray(series.willr) ? series.willr : []);
+      willrLine.setData(willrData);
       // %R is bounded [-100, 0] — dashed guides at the -80/-20 zones;
       // createPriceLine is given no `title` so no label chip renders.
       willrLine.createPriceLine({

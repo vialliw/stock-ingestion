@@ -424,6 +424,8 @@ class TestIndicators:
             {"willr_window": 0}, {"willr_window": -2},
             {"willr_window": True}, {"willr_window": "14"},
             {"stoch_k": 0}, {"stoch_k": False}, {"stoch_k": 2.5},
+            {"stoch_slowing": 0}, {"stoch_slowing": -2},
+            {"stoch_slowing": True}, {"stoch_slowing": "3"},
             {"stoch_d": -1}, {"stoch_d": None}, {"stoch_d": "3"},
         ],
     )
@@ -454,24 +456,68 @@ class TestIndicators:
         assert willr.iloc[4] == pytest.approx(-75.0)
 
     def test_stochastic_hand_computed(self):
-        """%K = 100 * (Close - LL)/(HH - LL) over k=3; %D = 2-bar SMA."""
+        """Slow stochastic: fast %K smoothed by a slowing-bar SMA."""
         df = _ohlcv_frame(
             closes=[10.0, 11.0, 12.0, 11.0, 10.0],
             highs=[11.0, 12.0, 13.0, 12.0, 11.0],
             lows=[9.0, 10.0, 11.0, 10.0, 9.0],
         )
-        out = dd.add_indicators(df, stoch_k=3, stoch_d=2)
+        out = dd.add_indicators(df, stoch_k=3, stoch_slowing=2, stoch_d=2)
         k, d = out["stoch_k"], out["stoch_d"]
-        # idx2: (12-9)/(13-9) = 75; idx3: (11-10)/(13-10) = 100/3;
-        # idx4: (10-9)/(13-9) = 25
+        # Raw fast %K: idx2 = (12-9)/(13-9) = 75;
+        # idx3 = (11-10)/(13-10) = 100/3; idx4 = (10-9)/(13-9) = 25.
+        # Slowed %K (2-bar SMA of fast %K) starts at idx3.
         assert math.isnan(k.iloc[0]) and math.isnan(k.iloc[1])
-        assert k.iloc[2] == pytest.approx(75.0)
-        assert k.iloc[3] == pytest.approx(100.0 / 3.0)
-        assert k.iloc[4] == pytest.approx(25.0)
-        # %D needs two finite %K values: first at idx3.
-        assert math.isnan(d.iloc[2])
-        assert d.iloc[3] == pytest.approx((75.0 + 100.0 / 3.0) / 2.0)
-        assert d.iloc[4] == pytest.approx((100.0 / 3.0 + 25.0) / 2.0)
+        assert math.isnan(k.iloc[2])
+        assert k.iloc[3] == pytest.approx((75.0 + 100.0 / 3.0) / 2.0)
+        assert k.iloc[4] == pytest.approx((100.0 / 3.0 + 25.0) / 2.0)
+        # %D needs two finite slowed %K values: first at idx4.
+        assert math.isnan(d.iloc[3])
+        assert d.iloc[4] == pytest.approx(
+            ((75.0 + 100.0 / 3.0) / 2.0 + (100.0 / 3.0 + 25.0) / 2.0) / 2.0
+        )
+
+    def test_stochastic_constant_fast_k_passes_through_slowing(self):
+        """A constant fast %K yields the same slowed %K after warm-up."""
+        # HH-LL = 2 and Close-LL = 1 on every bar -> fast %K == 50.
+        df = _ohlcv_frame(
+            closes=[10.0] * 6, highs=[11.0] * 6, lows=[9.0] * 6
+        )
+        out = dd.add_indicators(df, stoch_k=2, stoch_slowing=3, stoch_d=2)
+        k = out["stoch_k"]
+        # fast %K defined from idx1; slowed %K needs three of them -> idx3.
+        assert math.isnan(k.iloc[2])
+        np.testing.assert_allclose(k.iloc[3:].to_numpy(), [50.0, 50.0, 50.0])
+        np.testing.assert_allclose(
+            out["stoch_d"].iloc[4:].to_numpy(), [50.0, 50.0]
+        )
+
+    def test_slow_stoch_k_not_identical_to_willr(self):
+        """LC-T6: slowed %K must NOT equal Williams %R + 100 (the user's
+        identical-lines complaint); slowing=1 recovers the raw identity."""
+        df = _ohlcv_frame(
+            closes=[10.0, 11.0, 12.0, 11.0, 10.0],
+            highs=[11.0, 12.0, 13.0, 12.0, 11.0],
+            lows=[9.0, 10.0, 11.0, 10.0, 9.0],
+        )
+        out = dd.add_indicators(
+            df, willr_window=3, stoch_k=3, stoch_slowing=3, stoch_d=2
+        )
+        willr_shifted = out["willr"] + 100.0
+        both = out["stoch_k"].notna() & willr_shifted.notna()
+        assert both.any()
+        assert not np.allclose(out["stoch_k"][both], willr_shifted[both])
+        # Raw fast %K IS %R + 100 on the same window — slowing=1 (no
+        # smoothing) reproduces the old identity exactly.
+        fast = dd.add_indicators(
+            df, willr_window=3, stoch_k=3, stoch_slowing=1, stoch_d=1
+        )
+        both_fast = fast["stoch_k"].notna() & willr_shifted.notna()
+        assert both_fast.any()
+        np.testing.assert_allclose(
+            fast["stoch_k"][both_fast].to_numpy(),
+            willr_shifted[both_fast].to_numpy(),
+        )
 
     def test_willr_stoch_flat_window_is_nan_not_inf(self):
         """Flat bars (HH == LL) mask to NaN — never divide by zero."""
@@ -513,6 +559,7 @@ class TestOscillatorPayload:
             ),
             willr_window=3,
             stoch_k=3,
+            stoch_slowing=2,
             stoch_d=2,
         )
         payload = dd.build_chart_payload(df, "TEST", "daily", {})
@@ -523,10 +570,16 @@ class TestOscillatorPayload:
         ]
         assert willr[0]["value"] == pytest.approx(-25.0)
         k = payload["series"]["stoch_k"]
-        assert k[0]["value"] == pytest.approx(75.0)
+        # Slowed %K needs k-1 + slowing-1 bars -> starts one bar later
+        # than the raw fast %K did.
+        assert [p["time"] for p in k] == ["2026-01-08", "2026-01-09"]
+        assert k[0]["value"] == pytest.approx((75.0 + 100.0 / 3.0) / 2.0)
         d = payload["series"]["stoch_d"]
-        # stoch_d needs two finite %K -> one point fewer than %K.
-        assert [p["time"] for p in d] == ["2026-01-08", "2026-01-09"]
+        # stoch_d needs two finite slowed %K -> one point fewer than %K.
+        assert [p["time"] for p in d] == ["2026-01-09"]
+        assert d[0]["value"] == pytest.approx(
+            ((75.0 + 100.0 / 3.0) / 2.0 + (100.0 / 3.0 + 25.0) / 2.0) / 2.0
+        )
 
     def test_new_toggle_keys_echoed(self):
         payload = dd.build_chart_payload(
@@ -711,6 +764,7 @@ def test_public_constants():
     assert dd.DEFAULT_ATR_WINDOW == 14
     assert dd.DEFAULT_WILLR_WINDOW == 14
     assert dd.DEFAULT_STOCH_K == 14
+    assert dd.DEFAULT_STOCH_SLOWING == 3
     assert dd.DEFAULT_STOCH_D == 3
     assert dd.TOGGLE_KEYS == (
         "wma_fast", "wma_slow", "ppo", "bollinger", "atr",

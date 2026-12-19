@@ -28,8 +28,10 @@ LC-T1 contract (devin_blackboard/TASKS.json):
     with ``alpha = 1/atr_window`` (``ewm(adjust=False)``), the standard
     pandas equivalent of Wilder's recursive average.
   * Williams %R — ``-100 * (HH - Close) / (HH - LL)`` over
-    ``willr_window``; Stochastic — ``%K = 100 * (Close - LL)/(HH - LL)``
-    over ``stoch_k`` bars with ``%D`` its ``stoch_d``-bar SMA.  A flat
+    ``willr_window``; Stochastic — **slow** stochastic per the
+    stockcharts.com convention: raw ``%K = 100 * (Close - LL)/(HH - LL)``
+    over ``stoch_k`` bars, slowed by a ``stoch_slowing``-bar SMA into the
+    plotted ``stoch_k``, with ``%D`` its ``stoch_d``-bar SMA.  A flat
     window (``HH == LL``) is masked to NaN rather than dividing by zero.
 
 * ``build_chart_payload`` returns JSON-serializable primitives for the
@@ -65,6 +67,7 @@ DEFAULT_BOLLINGER_STD = 2.0
 DEFAULT_ATR_WINDOW = 14
 DEFAULT_WILLR_WINDOW = 14
 DEFAULT_STOCH_K = 14
+DEFAULT_STOCH_SLOWING = 3
 DEFAULT_STOCH_D = 3
 
 # Adjusted-OHLCV column contract returned by every timeframe query.
@@ -324,6 +327,7 @@ def add_indicators(
     atr_window: int = DEFAULT_ATR_WINDOW,
     willr_window: int = DEFAULT_WILLR_WINDOW,
     stoch_k: int = DEFAULT_STOCH_K,
+    stoch_slowing: int = DEFAULT_STOCH_SLOWING,
     stoch_d: int = DEFAULT_STOCH_D,
 ) -> pd.DataFrame:
     """Return a copy of ``df`` with all Deep-Dive indicator columns added.
@@ -348,6 +352,7 @@ def add_indicators(
     atr_window = _positive_int(atr_window, "atr_window")
     willr_window = _positive_int(willr_window, "willr_window")
     stoch_k = _positive_int(stoch_k, "stoch_k")
+    stoch_slowing = _positive_int(stoch_slowing, "stoch_slowing")
     stoch_d = _positive_int(stoch_d, "stoch_d")
 
     missing = [c for c in ("Date", "Open", "High", "Low", "Close") if c not in df.columns]
@@ -406,12 +411,16 @@ def add_indicators(
         -100.0 * (hh_w - close) / willr_range
     ).mask(willr_range == 0.0)
 
-    # Stochastic — %K = 100 * (Close - LL) / (HH - LL) over stoch_k
-    # bars with the same zero-range guard; %D is its stoch_d-bar SMA.
+    # Slow Stochastic (stockcharts.com convention) — raw fast %K =
+    # 100 * (Close - LL) / (HH - LL) over stoch_k bars with the same
+    # zero-range guard.  The plotted stoch_k is the stoch_slowing-bar
+    # SMA of fast %K (this smoothing is what makes %K non-congruent to
+    # Williams %R); stoch_d is the stoch_d-bar SMA of the slowed %K.
     hh_s = high.rolling(stoch_k, min_periods=stoch_k).max()
     ll_s = low.rolling(stoch_k, min_periods=stoch_k).min()
     stoch_range = hh_s - ll_s
-    k = (100.0 * (close - ll_s) / stoch_range).mask(stoch_range == 0.0)
+    fast_k = (100.0 * (close - ll_s) / stoch_range).mask(stoch_range == 0.0)
+    k = fast_k.rolling(stoch_slowing, min_periods=stoch_slowing).mean()
     out["stoch_k"] = k
     out["stoch_d"] = k.rolling(stoch_d, min_periods=stoch_d).mean()
 
