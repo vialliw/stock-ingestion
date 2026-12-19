@@ -1,6 +1,52 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Orchestrator: LC-T5 cycle CLOSED — all gates pass)
+Last Updated: 2026-12-19 (Executor B: LC-T6 done — all 6 ACs green)
 Current Branch: main
+
+## LC-T6 — Executor completion (2026-12-19): slow stochastic + %R zone fills
+
+**--verify LC-T6 ALL PASS 6/6, exit 0.** Implementation commit `96f4d16`
+(the four declared output_files only); done commit `b7b40fd` (blackboard
+only). HEAD: b7b40fd.
+
+- **Root cause (documented):** the user's "identical lines" report is
+  explained by raw fast Stochastic %K being mathematically identical to
+  Williams %R + 100 on the same window — %K = 100*(C-LL)/(HH-LL), %R =
+  -100*(HH-C)/(HH-LL) = %K-100, both 14-bar. **NOT a data-routing bug:**
+  verified the willr pane consumes `series.willr` and the stoch pane
+  consumes `series.stoch_k`/`series.stoch_d` in deep_dive_chart.js; the
+  stockcharts.com reference differs because it plots the SLOW stochastic.
+- **R_A — slow stochastic (src/deep_dive.py):** raw `fast_k` kept as an
+  internal intermediate (zero-range `HH==LL -> NaN` mask preserved);
+  `stoch_k = fast_k.rolling(stoch_slowing, min_periods=stoch_slowing).mean()`
+  with new kwarg `stoch_slowing` (`DEFAULT_STOCH_SLOWING = 3`,
+  `_positive_int` validated); `stoch_d = stoch_k.rolling(stoch_d).mean()`.
+  Column/series key names unchanged.
+- **R_B — Williams %R zone fills (deep_dive_chart.js):** two
+  `LightweightCharts.BaselineSeries` on the willr data — overbought
+  `baseValue {type:'price', price:-20}` with translucent green
+  topFillColor1/2 + transparent bottom fills; oversold `price:-80` with
+  translucent maroon-red bottomFillColor1/2 + transparent top fills; both
+  `lineVisible:false`; %R LineSeries drawn on top; -20/-80 dashed guide
+  price lines kept; fill colors are named COLORS constants; no `title:`
+  anywhere (LC-T5 contract stands).
+- **R_C — stockcharts styling:** COLORS.stochK `'#212121'` (black %K),
+  COLORS.stochD `'#e53935'` (red %D).
+- **Tests:** test_deep_dive.py — slow-stoch hand-computed goldens
+  (slowing=2 on the 5-bar frame), constant-fast_k passthrough (fast %K=50
+  -> slowed %K=50 after warm-up), non-identity test proving slowed %K !=
+  %R+100 on non-flat data while slowing=1 recovers the exact raw identity,
+  `stoch_slowing` validation (0/negative/bool/str rejected), payload
+  warm-up timing; component tests — new TestWillrZoneFills pinning
+  BaselineSeries x2 in the willr pane, baseValue -20/-80, invisible lines,
+  green-top/red-bottom COLORS constants (no inline rgba), %R line added
+  last (draws on top), 2 guide price lines, stoch colors.
+- **Verify:** AC1 focused suites 189 passed in 8.50s; AC2/AC3 contracts
+  ok; AC4 nested `--verify LC-T5` ALL PASS (regression green); AC5
+  check_loops clean (18 files); AC6 full suite **2519 passed** in
+  500.16s. (--done re-ran all 6 ACs — also ALL PASS.)
+
+Status: **executor done — awaiting Challenger C / Critic D review and
+orchestrator live smoke of the %R shading + slow-stoch panes.**
 
 ## LC-T5 — Orchestrator live smoke + cycle closure (2026-12-19)
 
