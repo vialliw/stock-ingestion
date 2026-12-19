@@ -252,12 +252,18 @@ class TestRenderPath:
 
         report_app._render_deep_dive_tab(st, config)
 
-        assert len(seen_sql) == 1
-        assert "FROM daily_close" in seen_sql[0]
-        assert "Ticker = 'MSFT'" in seen_sql[0]
+        # LC-T9: the fundamentals panel's metadata fallback also goes
+        # through cached_fetch_dataframe — exactly one of the queries
+        # is the OHLCV chart fetch.
+        ohlcv_sql = [s for s in seen_sql if "FROM daily_close" in s]
+        assert len(ohlcv_sql) == 1
+        assert all(
+            "company_metadata" in s for s in seen_sql if s not in ohlcv_sql
+        )
+        assert "Ticker = 'MSFT'" in ohlcv_sql[0]
         # Daily path is a plain ASC select — no aggregation CTEs.
-        assert "arg_min" not in seen_sql[0]
-        assert "ORDER BY Date ASC" in seen_sql[0]
+        assert "arg_min" not in ohlcv_sql[0]
+        assert "ORDER BY Date ASC" in ohlcv_sql[0]
 
         assert len(calls) == 1
         payload, kwargs = calls[0]
@@ -342,7 +348,8 @@ class TestRenderPath:
         assert wma_calls["dd_wma_fast_len"] == 4
         assert wma_calls["dd_wma_slow_len"] == 14
 
-        # Eight independent toggle checkboxes — one per contract key.
+        # Eight chart toggle checkboxes — one per contract key — plus
+        # the LC-T9 fundamentals panel toggle (default on).
         toggle_keys = {
             c.kwargs["key"] for c in st.checkbox.call_args_list
         }
@@ -355,7 +362,15 @@ class TestRenderPath:
             "dd_show_volume_profile",
             "dd_show_willr",
             "dd_show_stoch",
+            "dd_show_fundamentals",
         }
+        fund_call = next(
+            c
+            for c in st.checkbox.call_args_list
+            if c.kwargs.get("key") == "dd_show_fundamentals"
+        )
+        assert fund_call.args[0] == "Fundamentals"
+        assert fund_call.kwargs["value"] is True
 
         # Controls live inside a collapsed expander (chart-first).
         expander_labels = [
@@ -428,8 +443,11 @@ class TestRenderPath:
 
         st = _fake_st(timeframe="weekly")
         report_app._render_deep_dive_tab(st, _config(tmp_path))
-        assert "date_trunc('week', Date)" in seen_sql[-1]
-        assert "arg_min(Open, Date)" in seen_sql[-1]
+        # LC-T9 metadata-fallback queries also pass through here —
+        # inspect the latest OHLCV (daily_close) query specifically.
+        ohlcv_sql = [s for s in seen_sql if "FROM daily_close" in s]
+        assert "date_trunc('week', Date)" in ohlcv_sql[-1]
+        assert "arg_min(Open, Date)" in ohlcv_sql[-1]
 
         # Render 1 persisted dd_timeframe=weekly (LC-T5); an explicit
         # in-session session_state value always wins over the prefs file.
@@ -438,7 +456,8 @@ class TestRenderPath:
             session_state={"dd_timeframe": "monthly"},
         )
         report_app._render_deep_dive_tab(st, _config(tmp_path))
-        assert "last_day(Date)" in seen_sql[-1]
+        ohlcv_sql = [s for s in seen_sql if "FROM daily_close" in s]
+        assert "last_day(Date)" in ohlcv_sql[-1]
 
     def test_empty_data_shows_info_not_exception(
         self, tmp_path, monkeypatch

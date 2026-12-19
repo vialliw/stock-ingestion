@@ -192,6 +192,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import os
 import sys
 from pathlib import Path
@@ -279,6 +280,7 @@ _DEEP_DIVE_PREFS_KEYS = (
     "dd_show_volume_profile",
     "dd_show_willr",
     "dd_show_stoch",
+    "dd_show_fundamentals",
 )
 
 
@@ -1311,6 +1313,113 @@ def _get_cached_fetch(st):
     if _CACHED_FETCH is None:
         _CACHED_FETCH = _build_cached_fetch(st)
     return _CACHED_FETCH
+
+
+# Per-process holder for the lazily-built cached fundamentals fetch
+# (LC-T9) — same lazy-singleton pattern as ``_CACHED_FETCH`` above so
+# ``import report_app`` stays free of any streamlit dependency.
+_CACHED_FUNDAMENTALS_FETCH = None
+
+
+class _FundamentalsNotCached(Exception):
+    """Carries a non-OK ``FetchResult`` out of the cache wrapper.
+
+    Raising inside the ``st.cache_data`` body keeps the failure out of
+    the cache (exceptions are never cached), so a transient 503 retries
+    on the next rerun; the production fetch_fn converts it back.
+    """
+
+    def __init__(self, result):
+        super().__init__(getattr(result, "status", "non-OK"))
+        self.result = result
+
+
+def _build_cached_fundamentals_fetch(st):
+    """Return an ``st.cache_data``-wrapped fundamentals fetch keyed on
+    ``(base_url, ticker, timeout_seconds)``.
+
+    Only OK results are cached — a non-OK result raises
+    :class:`_FundamentalsNotCached` from inside the wrapper so the
+    cache never stores it.  ``deep_dive_fundamentals`` is imported
+    lazily here (never at module import) to keep this module
+    importable without streamlit-side effects.
+    """
+    import deep_dive_fundamentals as _fundamentals_client
+
+    @st.cache_data(ttl=_CACHE_TTL_S, show_spinner=False)
+    def _cached(base_url: str, ticker: str, timeout_seconds: float):
+        result = _fundamentals_client.fetch_fundamentals(
+            ticker, base_url=base_url, timeout=timeout_seconds
+        )
+        if getattr(result, "status", None) != _fundamentals_client.OK:
+            raise _FundamentalsNotCached(result)
+        return result
+
+    return _cached
+
+
+def _get_cached_fundamentals_fetch(st):
+    """Return the process-wide cached fundamentals fetch, building it
+    on first use (mirrors :func:`_get_cached_fetch`)."""
+    global _CACHED_FUNDAMENTALS_FETCH
+    if _CACHED_FUNDAMENTALS_FETCH is None:
+        _CACHED_FUNDAMENTALS_FETCH = _build_cached_fundamentals_fetch(st)
+    return _CACHED_FUNDAMENTALS_FETCH
+
+
+def _production_fundamentals_fetch_fn(st, config):
+    """Production ``fetch_fn(ticker) -> FetchResult`` for the Deep Dive
+    fundamentals panel: the cached client call keyed on the configured
+    ``(base_url, ticker, timeout_seconds)``, converting the wrapper's
+    non-OK raise back into the ``FetchResult`` it carried."""
+    fundamentals = getattr(config, "fundamentals", None)
+    base_url = getattr(fundamentals, "base_url", "") or ""
+    timeout_seconds = getattr(fundamentals, "timeout_seconds", 3.0)
+    cached = _get_cached_fundamentals_fetch(st)
+
+    def _fetch(ticker):
+        try:
+            return cached(base_url, ticker, timeout_seconds)
+        except _FundamentalsNotCached as exc:
+            return exc.result
+
+    return _fetch
+
+
+def _production_fundamentals_metadata_fn(st, config):
+    """Production ``metadata_fn(ticker) -> dict | None`` fallback: the
+    local ``company_metadata`` row for the ticker, or ``None``.
+
+    The symbol is validated before it is formatted into the SQL text;
+    every failure (bad symbol, query error, empty result) is swallowed
+    to ``None`` — the panel is best-effort and must never break.
+    """
+    import re
+
+    symbol_re = re.compile(r"^[A-Z0-9.\-]{1,20}$")
+
+    def _metadata(ticker):
+        if not isinstance(ticker, str) or not symbol_re.fullmatch(ticker):
+            return None
+        try:
+            frame = cached_fetch_dataframe(
+                st,
+                "SELECT company_name, sector, industry, quote_type "
+                f"FROM company_metadata WHERE ticker = '{ticker}'",
+                config,
+            )
+            if frame is None or frame.empty:
+                return None
+            row = frame.iloc[0]
+            values = row.to_dict() if hasattr(row, "to_dict") else dict(row)
+        except Exception:
+            return None
+        return {
+            key: values.get(key)
+            for key in ("company_name", "sector", "industry", "quote_type")
+        }
+
+    return _metadata
 
 
 def cached_fetch_dataframe(
@@ -2724,6 +2833,327 @@ def _render_correlation_tab(st, config: PipelineConfig) -> None:
         )
 
 
+# ------------------------------------------------------------------
+# Deep Dive fundamentals panel (LC-T9) — best-effort, below the chart.
+# The chart is primary: this renderer never raises and never stops the
+# app; every failure state degrades to a single info/warning line.
+# ------------------------------------------------------------------
+
+_FUNDAMENTAL_FACTOR_LABELS = (
+    ("growth", "Growth"),
+    ("profitability", "Profitability"),
+    ("cash_generation", "Cash Generation"),
+    ("balance_sheet", "Balance Sheet"),
+    ("shareholder_quality", "Shareholder Quality"),
+    ("stability", "Stability"),
+)
+
+_FUNDAMENTAL_METRIC_LABELS = (
+    ("pe_ttm", "P/E (TTM)"),
+    ("ev_ebitda", "EV/EBITDA"),
+    ("ev_sales", "EV/Sales"),
+    ("p_fcf", "P/FCF"),
+    ("fcf_yield", "FCF yield"),
+    ("peg", "PEG"),
+)
+
+
+def _fundamentals_section(profile, name):
+    """Return ``profile[name]`` when it is a dict, else ``{}``."""
+    section = profile.get(name) if isinstance(profile, dict) else None
+    return section if isinstance(section, dict) else {}
+
+
+def _fundamentals_text(value, fallback="N/A"):
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return fallback
+
+
+def _fundamentals_number(value):
+    """``g``-format a metric value; ``N/A`` for null/non-numeric."""
+    if value is None or isinstance(value, bool):
+        return "N/A"
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return "N/A"
+    if not math.isfinite(number):
+        return "N/A"
+    return f"{number:g}"
+
+
+def _fundamentals_coverage(value):
+    """Valuation coverage is a 0–1 fraction; render it as a percent."""
+    if value is None or isinstance(value, bool):
+        return "N/A"
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return "N/A"
+    if not math.isfinite(number):
+        return "N/A"
+    if 0.0 <= number <= 1.0:
+        return f"{number * 100:.1f}%"
+    return f"{number:.1f}%"
+
+
+def _fundamentals_reliability(value):
+    return value.strip().upper() if isinstance(value, str) else ""
+
+
+def _render_deep_dive_fundamentals(st, symbol, config, fetch_fn, metadata_fn=None) -> None:
+    """Render the best-effort fundamentals panel for ``symbol``.
+
+    ``fetch_fn(ticker)`` returns an LC-T8 ``FetchResult`` and
+    ``metadata_fn(ticker)`` (optional) returns a local
+    ``company_metadata`` row dict or ``None`` for the non-OK fallback
+    caption.  When ``config.fundamentals.enabled`` is false nothing is
+    rendered and ``fetch_fn`` is never called.  This renderer never
+    raises: a raising ``fetch_fn``/``metadata_fn``, a malformed
+    profile, and every non-OK status degrade to ``N/A`` lines or a
+    single info/warning line.  ``null`` always renders as ``N/A``,
+    never 0.
+    """
+    import deep_dive_fundamentals as _fund
+
+    fundamentals_cfg = getattr(config, "fundamentals", None)
+    if fundamentals_cfg is not None and not getattr(
+        fundamentals_cfg, "enabled", True
+    ):
+        return
+    base_url = (
+        getattr(fundamentals_cfg, "base_url", "") or _fund.DEFAULT_BASE_URL
+    )
+
+    try:
+        result = fetch_fn(symbol)
+    except Exception:
+        result = _fund.FetchResult(
+            _fund.BAD_DATA, detail="fundamentals fetch raised"
+        )
+    status = getattr(result, "status", None)
+    profile = getattr(result, "profile", None)
+    if not isinstance(profile, dict):
+        profile = {}
+
+    if status != _fund.OK:
+        row = None
+        if metadata_fn is not None:
+            try:
+                row = metadata_fn(symbol)
+            except Exception:
+                row = None
+        if isinstance(row, dict) and row:
+            st.caption(
+                "Local metadata: "
+                + " · ".join(
+                    _fundamentals_text(row.get(key))
+                    for key in (
+                        "company_name",
+                        "sector",
+                        "industry",
+                        "quote_type",
+                    )
+                )
+            )
+        if status == _fund.NOT_FOUND:
+            st.info(f"No fundamental ranking for {symbol}")
+        elif status == _fund.UNAVAILABLE:
+            st.warning(
+                "Fundamentals: fundamentals snapshot rebuild in "
+                "progress — retry later."
+            )
+        elif status == _fund.UNREACHABLE:
+            st.warning(
+                f"Fundamentals: fundamentals service unreachable at {base_url}."
+            )
+        elif status == _fund.UNSUPPORTED:
+            st.info(f"Fundamentals: fundamentals API does not cover {symbol}.")
+        else:
+            st.warning(
+                "Fundamentals: fundamentals data unavailable "
+                "(inconsistent snapshot)."
+            )
+        return
+
+    try:
+        quality = _fundamentals_section(profile, "quality")
+        classification = _fundamentals_section(profile, "classification")
+        factors = _fundamentals_section(profile, "factors")
+        explanation = _fundamentals_section(profile, "explanation")
+        valuation = _fundamentals_section(profile, "valuation")
+        risk = _fundamentals_section(profile, "risk")
+        momentum = _fundamentals_section(profile, "momentum")
+        screens = _fundamentals_section(profile, "screens")
+
+        company_name = _fundamentals_text(
+            profile.get("company_name"), fallback=str(symbol)
+        )
+        st.markdown(f"#### Fundamentals — {company_name} ({symbol})")
+        st.markdown(
+            f"Quality status: {_fundamentals_text(quality.get('quality_status'))}"
+            f" · Sector: {_fundamentals_text(classification.get('sector'))}"
+            f" · Industry: {_fundamentals_text(classification.get('industry'))}"
+            f" · Peer group: {_fundamentals_text(classification.get('peer_group'))}"
+        )
+        analysis_date = getattr(result, "analysis_date", None) or profile.get(
+            "analysis_date"
+        )
+        st.caption(
+            f"As of {_fundamentals_text(analysis_date)} · "
+            f"{_fundamentals_text(profile.get('methodology_version'))}"
+        )
+
+        for key, words in (
+            ("why_good", "**Why good:**"),
+            ("why_bad", "**Why bad:**"),
+        ):
+            text = explanation.get(key)
+            if (
+                isinstance(text, str)
+                and text.strip()
+                and text.strip().lower() != "(none)"
+            ):
+                st.markdown(f"{words} {text.strip()}")
+
+        st.markdown("**Factors**")
+        for factor_key, factor_label in _FUNDAMENTAL_FACTOR_LABELS:
+            st.markdown(
+                f"- {factor_label}: {_fund.format_percentile(factors.get(factor_key))}"
+            )
+
+        st.markdown("**Quality cohorts**")
+        st.markdown(
+            f"- Overall percentile: {_fund.format_percentile(quality.get('overall_percentile'))}"
+        )
+        for label, prefix in (
+            ("Sector", "sector"),
+            ("Industry", "industry"),
+            ("Peer group", "peer"),
+        ):
+            reliability = _fundamentals_reliability(
+                classification.get(f"{prefix}_benchmark_reliability")
+            )
+            if reliability == "INVALID":
+                st.markdown(
+                    f"- {label}: N/A (benchmark reliability INVALID "
+                    "— percentile suppressed)"
+                )
+                continue
+            rank_text = _fund.format_rank(
+                quality.get(f"{prefix}_rank"), quality.get(f"{prefix}_rank_n")
+            )
+            rank_suffix = f" ({rank_text})" if rank_text != "N/A" else ""
+            line = (
+                f"- {label} percentile: "
+                f"{_fund.format_percentile(quality.get(f'{prefix}_percentile'))}"
+                f"{rank_suffix}"
+            )
+            if reliability == "LOW":
+                line += " — low reliability, treat with caution"
+                st.caption(
+                    f"{label} cohort reliability is LOW — treat the "
+                    f"{label.lower()} percentile with caution."
+                )
+            st.markdown(line)
+
+        st.markdown("**Valuation** (cheap percentile: higher = cheaper)")
+        st.markdown(
+            f"- Score: {_fund.format_percentile(valuation.get('score'))}"
+            f" · Coverage: {_fundamentals_coverage(valuation.get('coverage'))}"
+            f" · Status: {_fundamentals_text(valuation.get('status'))}"
+        )
+        st.markdown(
+            f"- Market cap: {_fund.format_money(valuation.get('market_cap'))}"
+            f" · Enterprise value: {_fund.format_money(valuation.get('enterprise_value'))}"
+        )
+        metrics = valuation.get("metrics")
+        if not isinstance(metrics, dict):
+            metrics = {}
+        for metric_key, metric_label in _FUNDAMENTAL_METRIC_LABELS:
+            entry = metrics.get(metric_key)
+            if not isinstance(entry, dict):
+                entry = {}
+            reliability = _fundamentals_reliability(entry.get("reliability"))
+            cheap = (
+                "N/A"
+                if reliability == "INVALID"
+                else _fund.format_percentile(entry.get("cheap_percentile"))
+            )
+            line = (
+                f"- {metric_label}: value "
+                f"{_fundamentals_number(entry.get('value'))}"
+                f" · cheap percentile {cheap} (higher = cheaper)"
+            )
+            if reliability == "INVALID":
+                line += " (reliability INVALID)"
+            elif reliability == "LOW":
+                line += " (low reliability)"
+            st.markdown(line)
+
+        st.markdown("**Risk**")
+        st.markdown(
+            f"- Risk status: {_fundamentals_text(risk.get('risk_status'))}"
+            f" · Data quality score: {_fund.format_percentile(risk.get('data_quality_score'))}"
+        )
+        for flag_key, flag_label_text in (
+            ("positive_flags", "Positive flags"),
+            ("red_flags", "Red flags"),
+        ):
+            flags = risk.get(flag_key)
+            if isinstance(flags, list):
+                flags_text = (
+                    ", ".join(_fund.flag_label(flag) for flag in flags)
+                    or "none"
+                )
+            else:
+                flags_text = "N/A"
+            st.markdown(f"- {flag_label_text}: {flags_text}")
+
+        st.markdown("**Reasons**")
+        reasons = profile.get("reasons")
+        if isinstance(reasons, list) and reasons:
+            for reason in reasons:
+                if not isinstance(reason, dict):
+                    continue
+                kind = reason.get("kind")
+                kind_text = (
+                    kind.strip().lower()
+                    if isinstance(kind, str) and kind.strip()
+                    else "neutral"
+                )
+                text = reason.get("text")
+                if not (isinstance(text, str) and text.strip()):
+                    text = _fund.flag_label(reason.get("code"))
+                st.markdown(f"- ({kind_text}) {text.strip()}")
+        else:
+            st.markdown("- Reasons: N/A")
+
+        matches = screens.get("matches")
+        if isinstance(matches, list):
+            matches_text = (
+                ", ".join(str(match) for match in matches if str(match).strip())
+                or "none"
+            )
+        else:
+            matches_text = "N/A"
+        st.markdown(f"- Screens matches: {matches_text}")
+
+        st.caption(
+            f"Momentum: trend {_fundamentals_text(momentum.get('quality_trend'))}"
+            f" · quadrant {_fundamentals_text(momentum.get('quadrant'))}"
+        )
+    except Exception:
+        try:
+            st.info(
+                "Fundamentals: fundamentals data unavailable "
+                "(inconsistent snapshot)."
+            )
+        except Exception:
+            pass
+
+
 def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
     """Deep Dive — interactive Lightweight Charts candlestick explorer.
 
@@ -2861,6 +3291,9 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
             show_stoch = st.checkbox(
                 "Slow Stochastic", value=False, key="dd_show_stoch"
             )
+            show_fundamentals = st.checkbox(
+                "Fundamentals", value=True, key="dd_show_fundamentals"
+            )
         if st.button("Refresh data", key="dd_refresh"):
             _get_cached_fetch(st).clear()
 
@@ -2897,6 +3330,7 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
             "dd_show_volume_profile": bool(show_volume_profile),
             "dd_show_willr": bool(show_willr),
             "dd_show_stoch": bool(show_stoch),
+            "dd_show_fundamentals": bool(show_fundamentals),
         }
     )
 
@@ -2964,6 +3398,14 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
             height=_DEEP_DIVE_CHART_HEIGHT,
             key="dd_chart",
         )
+        if show_fundamentals:
+            _render_deep_dive_fundamentals(
+                st,
+                symbol,
+                config,
+                _production_fundamentals_fetch_fn(st, config),
+                _production_fundamentals_metadata_fn(st, config),
+            )
 
 
 def main() -> None:
