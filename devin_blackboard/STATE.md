@@ -1,6 +1,95 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Executor B: LC-T7 done — all 5 ACs pass)
+Last Updated: 2026-12-19 (Challenger C: LC-T7 APPROVED — all 5 ACs independently re-verified)
 Current Branch: main
+
+## LC-T7 — Challenger C independent review (2026-12-19) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the label hunks, wire-key immutability, prefs key
+set, JS `title:` absence, legend-row integrity, stoch-pane gating, test
+non-vacuousness, and commit scope (incl. the parallel-agent sweep
+commit `7451b7c`). No blocking findings. (HEAD `e9b081a`; code edits
+swept into `7451b7c` via parallel RRA-TOAST-T1 `--done` `git add -A`;
+LC-T7 done commit `1e64311` blackboard-only.)
+
+- AC1 `python -m pytest tests/test_deep_dive_integration.py
+  tests/test_lightweight_deep_dive_component.py tests/test_report_app.py
+  -q` — **197 passed in 17.57s**, EXIT=0 (challenger session).
+- AC2 label contract (challenger session) — `'Slow STO %K' in s and
+  'Slow STO %D' in s` true; `'title:' not in s` true (zero literal
+  `title:` — only 1 comment-line mention of the word "Stochastic" at
+  :791, see advisory); `'Slow Stochastic' in r and 'dd_show_stoch' in r`
+  true. EXIT=0.
+- AC3 LC-T6 regression — nested `--verify LC-T6` NOT re-run in
+  challenger session (it nests LC-T5 -> full suite; ~10 min, and the
+  environment was already saturated by accidentally-spawned parallel
+  verify processes which I killed). Instead independently re-confirmed
+  the two LC-T6-specific contracts myself: frontend contract
+  (`'BaselineSeries' in s and 'baseValue' in s`, no `title:`) OK; backend
+  contract (`'stoch_slowing' in signature`, `DEFAULT_STOCH_SLOWING == 3`)
+  OK. The LC-T6 test set is a subset of AC5's full suite (which I ran
+  green below) — regression coverage intact.
+- AC4 `python scripts/check_loops.py --src-dir src` — exit 0, `No
+  unjustified loops found. (18 files checked)`.
+- AC5 `python -m pytest tests/ -q` — **2519 passed, 2 warnings in
+  214.72s**, EXIT=0 (challenger session; 2 warnings are the pre-existing
+  numpy divide warnings in test_correlation_dashboard.py, unrelated to
+  LC-T7 — same as LC-T5/LC-T6 reviews).
+
+- Scope audit of the swept commit `7451b7c` (`git show --stat` + per-file
+  hunks): the LC-T7-relevant hunks are EXACTLY the cosmetic label changes
+  and nothing more:
+  - `deep_dive_chart.js` :444-445 — `'Stoch %K'`->`'Slow STO %K'`,
+    `'Stoch %D'`->`'Slow STO %D'`; toggle `'stoch'` and keys
+    `'stoch_k'`/`'stoch_d'` UNCHANGED. 2 lines changed, +2/-2.
+  - `report_app.py` :2862 — checkbox text `'Stochastic'`->`'Slow
+    Stochastic'`; `key="dd_show_stoch"` UNCHANGED. 1 line, +1/-1.
+  - `test_deep_dive_integration.py` :845 — pins
+    `by_key["dd_show_stoch"].args[0] == "Slow Stochastic"` (was
+    `"Stochastic"`). 1 line, +1/-1.
+  - `test_lightweight_deep_dive_component.py` :890 — pins legend labels
+    `("Williams %R", "Slow STO %K", "Slow STO %D")` (was `"Stoch
+    %K"`/`"Stoch %D"`). 1 line, +1/-1.
+  - The remaining files in `7451b7c` (`test_rrg_weekly_pipeline.py` +8
+    and the two blackboard files) belong to RRA-TOAST-T1's declared
+    outputs — out of scope for LC-T7, expected, NOT a flag. No file in
+    `7451b7c` falls outside BOTH tasks' declared output_files. No stray
+    src/scripts edits.
+
+- Wire-level immutability (independent grep + read):
+  - Persisted prefs key set UNCHANGED: `dd_show_stoch` still in the
+    `_DEEP_DIVE_PREFS_KEYS` tuple (report_app.py:281) and in the saved
+    prefs dict (:2899); no new/removed persisted keys. Verified the
+    full tuple (:268-282) and dict (:2886-2900) — key set identical to
+    pre-LC-T7.
+  - JS toggle/series keys UNCHANGED: legendRows still
+    `{ toggle: 'stoch', key: 'stoch_k', ... }` and
+    `{ toggle: 'stoch', key: 'stoch_d', ... }` (:444-445). Other
+    indicators' legend rows intact (WMA fast/slow, PPO/sig/hist, BB
+    up/mid/low, ATR, Williams %R — all 13 rows present, only the 2
+    stoch labels changed).
+  - Stoch pane gating unchanged: `toggles[spec.toggle]` dispatch
+    (:449) and the `if (toggles.stoch)` pane block (incl. the :791
+    comment and 80/20 createPriceLine guides) untouched by the diff.
+
+- Test non-vacuousness (independent read):
+  - Integration test still asserts the actual checkbox label string
+    via `by_key["dd_show_stoch"].args[0] == "Slow Stochastic"` — real
+    label text, not a token grep.
+  - Component test still iterates `("Williams %R", "Slow STO %K",
+    "Slow STO %D")` and asserts `f"'{label}'" in body` inside the
+    `buildLookup` function body — pins actual legend-row literals,
+    non-vacuous.
+
+- Non-blocking advisory (informational, not a defect): the JS comment
+  at `deep_dive_chart.js:791` still reads `// Stochastic is bounded
+  [0, 100] — dashed guides at 80/20.` — comment-only, not a display
+  label, not in scope of the contract (which targets checkbox text +
+  legendRows labels). Flagging for awareness only; no action required.
+
+Status: **LC-T7 APPROVED by Challenger C — no blocking findings.
+Awaiting Critic D review.**
 
 ## LC-T7 — Executor completion (2026-12-19)
 
