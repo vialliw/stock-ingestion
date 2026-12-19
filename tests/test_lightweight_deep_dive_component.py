@@ -887,7 +887,7 @@ class TestOscillatorPanes:
 
     def test_legend_rows_include_oscillators(self, js_source):
         body = _extract_function_body(js_source, "buildLookup")
-        for label in ("Williams %R", "Stoch %K", "Stoch %D"):
+        for label in ("Williams %R", "Slow STO %K", "Slow STO %D"):
             assert f"'{label}'" in body, (
                 f"legend row {label!r} missing — oscillators are "
                 "identified only by the DOM legend now"

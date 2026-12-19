@@ -2859,7 +2859,7 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
                 "Williams %R", value=False, key="dd_show_willr"
             )
             show_stoch = st.checkbox(
-                "Stochastic", value=False, key="dd_show_stoch"
+                "Slow Stochastic", value=False, key="dd_show_stoch"
             )
         if st.button("Refresh data", key="dd_refresh"):
             _get_cached_fetch(st).clear()

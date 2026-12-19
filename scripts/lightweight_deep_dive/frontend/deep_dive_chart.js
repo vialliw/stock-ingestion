@@ -441,8 +441,8 @@
       { toggle: 'bollinger', key: 'bollinger_lower', label: 'BB low' },
       { toggle: 'atr', key: 'atr', label: 'ATR' },
       { toggle: 'willr', key: 'willr', label: 'Williams %R' },
-      { toggle: 'stoch', key: 'stoch_k', label: 'Stoch %K' },
-      { toggle: 'stoch', key: 'stoch_d', label: 'Stoch %D' },
+      { toggle: 'stoch', key: 'stoch_k', label: 'Slow STO %K' },
+      { toggle: 'stoch', key: 'stoch_d', label: 'Slow STO %D' },
     ];
     for (i = 0; i < lineSpecs.length; i++) {
       var spec = lineSpecs[i];

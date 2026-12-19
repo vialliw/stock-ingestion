@@ -842,7 +842,7 @@ class TestDeepDivePrefs:
         }
         assert by_key["dd_show_willr"].args[0] == "Williams %R"
         assert by_key["dd_show_willr"].kwargs["value"] is False
-        assert by_key["dd_show_stoch"].args[0] == "Stochastic"
+        assert by_key["dd_show_stoch"].args[0] == "Slow Stochastic"
         assert by_key["dd_show_stoch"].kwargs["value"] is False
 
     def test_symbol_not_in_persisted_key_set(self):

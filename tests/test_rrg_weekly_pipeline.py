@@ -27,6 +27,14 @@ sys.path.insert(0, str(REPO_ROOT / ".devin" / "skills" / "summarize_rra"))
 import summarize_rra as sr  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_real_toast(monkeypatch):
+    """Stub rp.toast module-wide: the real one shells
+    scripts/notify_done.ps1 and fires an actual Windows toast on the
+    developer's desktop every time the suite runs."""
+    monkeypatch.setattr(rp, "toast", lambda *a, **k: None)
+
+
 # ------------------------------------------------------------------
 # Date math — last_friday
 # ------------------------------------------------------------------

@@ -8792,3 +8792,35 @@ Status: LC-T6 FINAL ACCEPTANCE PASS. Orchestrator live smoke of %R zone shading 
 [2026-12-19T19:45:00+00:00] [ORCHESTRATOR] LC-T7 registered + B spawned: relabel Stochastic -> Slow Stochastic / Slow STO %K/%D (display-only; wire keys stoch/stoch_k/stoch_d/dd_show_stoch unchanged). Advised user re "still identical": most likely stale app module — restart Streamlit + Ctrl+F5 (deep_dive module + component JS are cached); residual ~89% correlation is inherent (slow %K = SMA3 of %R shifted +100) and matches the stockcharts reference (%R jagged, slow stoch smooth). Verified numerically: stoch_k now differs from willr+100 by mean ~10pts.
 
 [2026-12-19T19:34:11.091064+00:00] [EXECUTOR] claimed LC-T7
+[2026-12-19T19:49:17.484805+00:00] [EXECUTOR] claimed RRA-TOAST-T1
+[2026-12-19T19:49:58.156569+00:00] [EXECUTOR] completed RRA-TOAST-T1 -> Added module-level autouse fixture _no_real_toast (tests/test_rrg_weekly_pipeline.py, after imports) that monkeypatches rp.toast to a no-op for EVERY test in the module — covers test_render_runs_before_clone (the one that fired real notify_done.ps1 toasts via rp.publish() preflight-failure path) plus all current/future tests. Kept the 3 redundant per-test stubs (lines ~446/560/674, harmless). Focused suite: 84 passed in ~1s, exit 0. check_loops: clean (18 files), exit 0. --verify ALL PASS 3/3.
+Evidence map:
+[
+  {
+    "id": "RT1-AC1",
+    "check": "focused tests",
+    "command": "python -m pytest tests/test_rrg_weekly_pipeline.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 1.20s\n"
+  },
+  {
+    "id": "RT1-AC2",
+    "check": "loop checker",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "unknown",
+    "check": "unknown",
+    "command": "",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": ""
+  }
+]
