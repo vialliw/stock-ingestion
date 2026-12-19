@@ -1,6 +1,41 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Challenger C: LC-T7 APPROVED — all 5 ACs independently re-verified)
+Last Updated: 2026-12-19 (Critic D: LC-T7 FINAL ACCEPTANCE PASS — all 5 ACs re-verified in critic session)
 Current Branch: main
+
+## LC-T7 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
+
+Trusted nothing from B/C self-reports; re-ran every acceptance criterion
+in the critic session plus independent file/line audits and commit-scope
+review. Verdict: **PASS** — no blocking findings.
+
+- `python scripts/poll_tasks.py --verify LC-T7` (critic session) —
+  **ALL PASS 5/5, exit 0**:
+  - AC1 focused suites: **197 passed in 17.69s**.
+  - AC2 label contract: `label contract ok`.
+  - AC3 nested `--verify LC-T6`: ran FULL nested chain in critic session
+    (inner full suite 2519 passed, 222.03s) — exit 0. No substitution.
+  - AC4 `check_loops.py --src-dir src`: exit 0, 18 files clean.
+  - AC5 full suite: **2519 passed, 2 warnings in 214.29s** (pre-existing
+    numpy divide warnings in test_correlation_dashboard.py, unrelated).
+- Independent audits (HEAD 0005f6a):
+  - `report_app.py:2862` — checkbox `"Slow Stochastic"`,
+    `key="dd_show_stoch"` unchanged; `dd_show_stoch` still in
+    `_DEEP_DIVE_PREFS_KEYS` (:281) and saved prefs dict (:2899); no bare
+    `"Stochastic"` label remains in the file.
+  - `deep_dive_chart.js:444-445` — `'Slow STO %K'`/`'Slow STO %D'`;
+    toggle `'stoch'` + keys `'stoch_k'`/`'stoch_d'` unchanged;
+    `title:` count = 0; old `'Stoch %K'`/`'Stoch %D'` literals absent
+    repo-wide outside blackboard history.
+  - Scope of swept commit `7451b7c`: the 4 LC-T7 files carry exactly
+    the label hunks (+2/-2 JS, +1/-1 report_app, +1/-1 each test);
+    remaining files are RRA-TOAST-T1's declared outputs + blackboard —
+    expected, not a flag.
+  - Tests non-vacuous: integration pins
+    `by_key["dd_show_stoch"].args[0] == "Slow Stochastic"`;
+    component pins literal legend labels `("Williams %R", "Slow STO %K",
+    "Slow STO %D")`.
+- Advisory (non-blocking, same as C): JS comment :791 still reads
+  "// Stochastic is bounded..." — comment-only, not a display label.
 
 ## LC-T7 — Challenger C independent review (2026-12-19) — APPROVED
 
