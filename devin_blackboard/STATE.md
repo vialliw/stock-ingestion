@@ -1,6 +1,85 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Challenger C: LC-T6 independent review — APPROVED)
+Last Updated: 2026-12-19 (Critic D: LC-T6 FINAL ACCEPTANCE — PASS)
 Current Branch: main
+
+## LC-T6 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
+
+**CRITIC-D verdict: PASS.** Trusted nothing from B or C; re-ran every
+acceptance criterion in the critic session, independently re-ran the
+focused suites + loop checker, audited code file:line against the TASKS.json
+`note` contract, hand-verified the slow-stochastic math on my own frame,
+and probed edge cases myself. No blocking findings. (HEAD 9b54e05;
+implementation commit 96f4d16; done b7b40fd.)
+
+- `python scripts/poll_tasks.py --verify LC-T6` — **ALL PASS 6/6** in the
+  critic session (~13 min wall including nested suites):
+  - AC1 focused suites — **189 passed in 2.57s**, exit 0.
+  - AC2 frontend contract — `frontend contract ok`, exit 0.
+  - AC3 backend contract — `backend contract ok`, exit 0.
+  - AC4 nested `--verify LC-T5` — ALL PASS (its AC6 inner run: 2519
+    passed in 207.47s). Process tree observed live: LC-T6 verify ->
+    LC-T5 verify -> pytest tests/ — regression green in-session.
+  - AC5 `check_loops --src-dir src` — `No unjustified loops found.
+    (18 files checked)`, exit 0.
+  - AC6 full suite — **2519 passed, 2 warnings in 205.22s**, exit 0
+    (pre-existing numpy divide warnings in test_correlation_dashboard,
+    unrelated to LC-T6).
+- Independent re-runs (critic session): focused suites 189 passed 3.35s;
+  check_loops standalone exit 0.
+- Slow-stoch math own probe (src/deep_dive.py:414-425, 6-bar non-flat
+  frame, willr_window=3/stoch_k=3/stoch_slowing=2/stoch_d=2):
+  - fast_k (internal) idx2-5 = 75 / 33.333 / 25 / 66.667 — note idx5
+    window HH=max(12,11,12)=12, LL=9 (my first hand-calc reused idx4's
+    range — my error, code correct).
+  - slowed stoch_k idx3-5 = 54.167 / 29.167 / 45.833; warm-up NaN =
+    (k-1)+(slowing-1) = 3 bars; `min_periods=stoch_slowing` gives no
+    early partial means (:423). stoch_d = SMA(stoch_k, stoch_d)
+    idx4-5 = 41.667 / 37.5 (:425). All match code output exactly.
+  - Zero-range: flat frame -> stoch_k/stoch_d all NaN (mask on raw
+    fast_k :422), never inf.
+  - `stoch_slowing` `_positive_int` validated (:355) — rejects
+    0/-2/True/"3". DEFAULT_STOCH_SLOWING=3 (:70).
+- Edge probes: slowed stoch_k != willr+100 on non-flat frame at multiple
+  indices (45.833 vs 66.667 etc. — user's "identical lines" complaint
+  resolved); stoch_slowing=1 recovers the exact raw identity
+  (stoch_k == willr+100) — verified via assert_series_equal.
+- BaselineSeries zone-fill audit (deep_dive_chart.js:715-758): two
+  BaselineSeries sharing `willrData` (= series.willr guarded by
+  Array.isArray) — overbought `baseValue {type:'price', price:-20}`
+  topFillColor1/2 = rgba(46,125,50,0.35/0.05) GREEN + transparent
+  bottom; oversold `baseValue {type:'price', price:-80}`
+  bottomFillColor1/2 = rgba(183,28,28,0.35/0.05) RED + transparent top;
+  both `lineVisible:false`, `priceLineVisible:false`,
+  `lastValueVisible:false`, `crosshairMarkerVisible:false`; no `title:`.
+- Vendored v5.0.8 spot-check: `lineVisible` honored — guard
+  `!i.lineVisible)return` present in bundle, `lineVisible:!0` in
+  defaults (4 occurrences); fill-side selection `>=baseValue.price ? top
+  : bottom` confirmed — green shades only while %R > -20, red only while
+  %R < -80 (excursion shading matches stockcharts reference).
+- Draw order: BaselineSeries x2 (:721,:737) added BEFORE willrLine
+  LineSeries (:753-754) -> %R paints on top. Guides: 2 createPriceLine
+  (-80/-20, dashed, axisLabelVisible:true, NO title field :761-774).
+- Stoch colors: COLORS.stochK '#212121' (black), stochD '#e53935' (red)
+  (:68-69 of COLORS block) — stockcharts styling.
+- No `title:` literal anywhere in deep_dive_chart.js (grep exit 1; only
+  4 comment-line mentions of the word). LC-T5 contract stands.
+- Scope: `git show --stat 96f4d16` = exactly the 4 declared
+  output_files (deep_dive_chart.js +49, src/deep_dive.py +19,
+  test_deep_dive.py +82, test_lightweight_deep_dive_component.py +88).
+  Done commit b7b40fd + HEAD 9b54e05 blackboard-only.
+- Tests non-vacuous: golden floats == my independent hand-calc;
+  non-identity test + slowing=1 identity-recovery; validation matrix;
+  component tests pin 2 BaselineSeries + 3 setData(willrData), literal
+  baseValue regex, per-region lineVisible/rgba/title checks via
+  balanced-delimiter extraction, index>rindex draw-order assertion,
+  2 guides, hex color pins.
+- Non-blocking advisory (agree with C): two fills share one data array,
+  so each fills faintly toward its base when the line is on the other
+  side — correctly suppressed by the transparent opposite fill colors.
+
+Status: **LC-T6 FINAL ACCEPTANCE PASS.** Orchestrator live smoke of the
+%R zone shading + slow-stoch panes remains a separate gate (not part of
+ACs — already running streamlit observed on :8502).
 
 ## LC-T6 — Challenger C independent review (2026-12-19) — APPROVED
 
