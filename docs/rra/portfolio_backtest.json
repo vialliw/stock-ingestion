@@ -1,48 +1,48 @@
 {
-  "generated_at": "2026-12-06T09:00:15",
+  "generated_at": "2026-12-18T22:15:15",
   "rules_version": "cal-1.0",
   "calibrated_through": "2026-11-27",
   "nav_start": 100000.0,
   "universe_size": 99,
   "eval_window": {
     "first": "2026-05-15",
-    "last": "2026-12-04",
-    "n_weeks": 30
+    "last": "2026-12-18",
+    "n_weeks": 32
   },
   "execution": "signal-Friday-close (same bar as signal; lookahead-free, mildly optimistic vs next-session)",
   "stats": {
     "rra_130_30_net": {
-      "n_intervals": 29,
-      "cum_return": -0.0966,
-      "ann_return": -0.1666,
-      "ann_vol": 0.0657,
-      "sharpe": -1.981,
-      "max_drawdown": -0.1104,
-      "hit_rate_vs_spy": 0.379,
+      "n_intervals": 31,
+      "cum_return": -0.1117,
+      "ann_return": -0.1802,
+      "ann_vol": 0.0651,
+      "sharpe": -2.254,
+      "max_drawdown": -0.1253,
+      "hit_rate_vs_spy": 0.387,
       "best_week": 0.0151,
       "worst_week": -0.0187,
-      "avg_turnover_per_rebal": 1.5316,
-      "avg_long_seats": 5.37,
-      "avg_short_seats": 2.6,
-      "cost_drag_total": 2826.63
+      "avg_turnover_per_rebal": 1.5297,
+      "avg_long_seats": 5.28,
+      "avg_short_seats": 2.59,
+      "cost_drag_total": 2996.26
     },
     "rra_130_30_gross": {
-      "n_intervals": 29,
-      "cum_return": -0.0445,
-      "ann_return": -0.0784,
-      "ann_vol": 0.066,
-      "sharpe": -1.204,
-      "max_drawdown": -0.0721,
-      "hit_rate_vs_spy": 0.448,
+      "n_intervals": 31,
+      "cum_return": -0.0569,
+      "ann_return": -0.0935,
+      "ann_vol": 0.0654,
+      "sharpe": -1.469,
+      "max_drawdown": -0.084,
+      "hit_rate_vs_spy": 0.452,
       "best_week": 0.0162,
       "worst_week": -0.0178
     },
     "spy_100": {
-      "n_intervals": 29,
-      "cum_return": -0.01,
-      "ann_return": -0.0179,
-      "ann_vol": 0.1764,
-      "sharpe": -0.016,
+      "n_intervals": 31,
+      "cum_return": -0.011,
+      "ann_return": -0.0183,
+      "ann_vol": 0.1801,
+      "sharpe": -0.014,
       "max_drawdown": -0.114,
       "hit_rate_vs_spy": 0.0,
       "best_week": 0.0558,
@@ -3175,8 +3175,8 @@
       "nav_net": 91216.38,
       "nav_gross": 96341.73,
       "nav_spy": 99031.28,
-      "ret_net": -0.009702,
-      "ret_gross": -0.008241,
+      "ret_net": -0.009699,
+      "ret_gross": -0.008238,
       "ret_spy": -0.00033
     },
     {
@@ -3280,12 +3280,216 @@
       "costs": {
         "commission": 16.57,
         "slippage": 70.11,
+        "borrow": 1.56
+      },
+      "turnover": 1.553836,
+      "nav_net": 90245.0,
+      "nav_gross": 95548.08,
+      "nav_spy": 98998.65,
+      "ret_net": -0.013496,
+      "ret_gross": -0.012519,
+      "ret_spy": -0.031302
+    },
+    {
+      "date": "2026-12-11",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.826,
+      "longs": [
+        {
+          "ticker": "XPH",
+          "score": 16.6667,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XLI",
+          "score": 0.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "XTN",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "IYF",
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "FTGC",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "IEO",
+          "score": 8.3333,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "IFRA",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IWD",
+          "side": "long",
+          "reason": "heading_sw"
+        },
+        {
+          "ticker": "IYT",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "JETS",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XBI",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "BCD",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "FCG",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "VNM",
+          "side": "short",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "XPH": 0.118,
+        "XLI": 0.118,
+        "XTN": 0.118,
+        "SGOV": 0.826,
+        "IYF": -0.06,
+        "FTGC": -0.06,
+        "IEO": -0.06
+      },
+      "costs": {
+        "commission": 16.85,
+        "slippage": 67.44,
+        "borrow": 1.54
+      },
+      "turnover": 1.516417,
+      "nav_net": 88942.73,
+      "nav_gross": 94351.95,
+      "nav_spy": 95899.84,
+      "ret_net": -0.00136,
+      "ret_gross": -0.000395,
+      "ret_spy": 0.031335
+    },
+    {
+      "date": "2026-12-18",
+      "bearish": true,
+      "park": "SGOV",
+      "park_weight": 0.56,
+      "longs": [
+        {
+          "ticker": "CLOU",
+          "score": 50.0,
+          "reason": "cross"
+        },
+        {
+          "ticker": "CIBR",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "IYT",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "JETS",
+          "score": 8.3333,
+          "reason": "momentum_cross"
+        },
+        {
+          "ticker": "VOT",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "shorts": [
+        {
+          "ticker": "VDE",
+          "score": 8.3333,
+          "reason": "cross"
+        },
+        {
+          "ticker": "COMT",
+          "score": 0.0,
+          "reason": "cross"
+        }
+      ],
+      "exits": [
+        {
+          "ticker": "XLI",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XPH",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "XTN",
+          "side": "long",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "FTGC",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IEO",
+          "side": "short",
+          "reason": "rank_decay"
+        },
+        {
+          "ticker": "IYF",
+          "side": "short",
+          "reason": "rank_decay"
+        }
+      ],
+      "flags": [],
+      "weights": {
+        "CLOU": 0.112,
+        "CIBR": 0.112,
+        "IYT": 0.112,
+        "JETS": 0.112,
+        "VOT": 0.112,
+        "SGOV": 0.56,
+        "VDE": -0.06,
+        "COMT": -0.06
+      },
+      "costs": {
+        "commission": 16.31,
+        "slippage": 65.93,
         "borrow": 0.0
       },
-      "turnover": 1.553837,
-      "nav_net": 90244.7,
-      "nav_gross": 95547.76,
-      "nav_spy": 98998.65,
+      "turnover": 1.486008,
+      "nav_net": 88739.53,
+      "nav_gross": 94314.68,
+      "nav_spy": 98904.83,
       "ret_net": null,
       "ret_gross": null,
       "ret_spy": null

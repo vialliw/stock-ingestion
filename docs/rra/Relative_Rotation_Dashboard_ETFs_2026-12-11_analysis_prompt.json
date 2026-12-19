@@ -1,0 +1,2404 @@
+{
+  "system_prompt": "You are an institutional market technician specializing in relative rotation analysis, sector rotation, and momentum regimes.",
+  "analysis_query": "Analyze the RRA data to identify consistent leaders, high-velocity improvers, decaying momentum, and actionable portfolio tilts.",
+  "instructions": {
+    "focus_priority": [
+      "leadership_regime",
+      "improving_trends",
+      "weakening_momentum",
+      "velocity_analysis"
+    ],
+    "interpretation_rules": {
+      "lead_quadrant": "Strong RS and momentum - overweight",
+      "improving_quadrant": "Building momentum - tactical entry watch",
+      "weakening_quadrant": "Fading momentum - reduce exposure",
+      "lagging_quadrant": "Weak RS and momentum - avoid"
+    },
+    "response_style": "institutional technical concise actionable"
+  },
+  "market_snapshot": {
+    "analysis_date": "2026-12-11",
+    "benchmark": "SPY",
+    "lookback_weeks": 12,
+    "ticker_data": {
+      "AMLP": {
+        "current_position": {
+          "rs_ratio": 95.27,
+          "rs_momentum": 95.64,
+          "quadrant": "LAGGING",
+          "angle_deg": -135.4
+        },
+        "trajectory": {
+          "velocity_1w": 1.49,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 96.33,
+          "prev_rs_momentum": 96.69,
+          "delta_rs_ratio": -1.06,
+          "delta_rs_momentum": -1.05,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 5,
+          "consistency_score": 16.7
+        }
+      },
+      "ARKK": {
+        "current_position": {
+          "rs_ratio": 87.26,
+          "rs_momentum": 84.65,
+          "quadrant": "LAGGING",
+          "angle_deg": -93.5
+        },
+        "trajectory": {
+          "velocity_1w": 7.44,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 87.72,
+          "prev_rs_momentum": 92.07,
+          "delta_rs_ratio": -0.45,
+          "delta_rs_momentum": -7.43,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 8,
+          "lag_weeks_3m": 2,
+          "consistency_score": 66.7
+        }
+      },
+      "AWAY": {
+        "current_position": {
+          "rs_ratio": 89.24,
+          "rs_momentum": 78.21,
+          "quadrant": "LAGGING",
+          "angle_deg": -39.1
+        },
+        "trajectory": {
+          "velocity_1w": 2.88,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 87.01,
+          "prev_rs_momentum": 80.03,
+          "delta_rs_ratio": 2.23,
+          "delta_rs_momentum": -1.82,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 10,
+          "consistency_score": 0.0
+        }
+      },
+      "BATT": {
+        "current_position": {
+          "rs_ratio": 76.12,
+          "rs_momentum": 85.51,
+          "quadrant": "LAGGING",
+          "angle_deg": -82.0
+        },
+        "trajectory": {
+          "velocity_1w": 4.72,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 75.46,
+          "prev_rs_momentum": 90.18,
+          "delta_rs_ratio": 0.66,
+          "delta_rs_momentum": -4.67,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "BCD": {
+        "current_position": {
+          "rs_ratio": 96.75,
+          "rs_momentum": 102.73,
+          "quadrant": "IMPROVING",
+          "angle_deg": -119.6
+        },
+        "trajectory": {
+          "velocity_1w": 5.88,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 99.66,
+          "prev_rs_momentum": 107.85,
+          "delta_rs_ratio": -2.91,
+          "delta_rs_momentum": -5.12,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 10,
+          "lag_weeks_3m": 0,
+          "consistency_score": 83.3
+        }
+      },
+      "CANE": {
+        "current_position": {
+          "rs_ratio": 103.42,
+          "rs_momentum": 98.07,
+          "quadrant": "WEAKENING",
+          "angle_deg": -107.1
+        },
+        "trajectory": {
+          "velocity_1w": 6.15,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 105.23,
+          "prev_rs_momentum": 103.95,
+          "delta_rs_ratio": -1.81,
+          "delta_rs_momentum": -5.88,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "LEADING->WEAKENING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 11,
+          "lag_weeks_3m": 0,
+          "consistency_score": 91.7
+        }
+      },
+      "CIBR": {
+        "current_position": {
+          "rs_ratio": 116.47,
+          "rs_momentum": 93.77,
+          "quadrant": "WEAKENING",
+          "angle_deg": 54.6
+        },
+        "trajectory": {
+          "velocity_1w": 11.0,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 110.1,
+          "prev_rs_momentum": 84.8,
+          "delta_rs_ratio": 6.37,
+          "delta_rs_momentum": 8.97,
+          "heading": "NE",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 0,
+          "consistency_score": 0.0
+        }
+      },
+      "CLOU": {
+        "current_position": {
+          "rs_ratio": 98.57,
+          "rs_momentum": 81.28,
+          "quadrant": "LAGGING",
+          "angle_deg": 4.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.88,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 96.69,
+          "prev_rs_momentum": 81.13,
+          "delta_rs_ratio": 1.88,
+          "delta_rs_momentum": 0.14,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 7,
+          "lag_weeks_3m": 4,
+          "consistency_score": 58.3
+        }
+      },
+      "COMT": {
+        "current_position": {
+          "rs_ratio": 101.17,
+          "rs_momentum": 112.27,
+          "quadrant": "LEADING",
+          "angle_deg": -123.3
+        },
+        "trajectory": {
+          "velocity_1w": 8.84,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 106.02,
+          "prev_rs_momentum": 119.66,
+          "delta_rs_ratio": -4.85,
+          "delta_rs_momentum": -7.39,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "COPX": {
+        "current_position": {
+          "rs_ratio": 70.74,
+          "rs_momentum": 68.56,
+          "quadrant": "LAGGING",
+          "angle_deg": -91.6
+        },
+        "trajectory": {
+          "velocity_1w": 6.19,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 70.91,
+          "prev_rs_momentum": 74.75,
+          "delta_rs_ratio": -0.17,
+          "delta_rs_momentum": -6.19,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 4,
+          "consistency_score": 41.7
+        }
+      },
+      "CORN": {
+        "current_position": {
+          "rs_ratio": 93.24,
+          "rs_momentum": 97.72,
+          "quadrant": "LAGGING",
+          "angle_deg": -118.7
+        },
+        "trajectory": {
+          "velocity_1w": 8.56,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 97.35,
+          "prev_rs_momentum": 105.23,
+          "delta_rs_ratio": -4.11,
+          "delta_rs_momentum": -7.51,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 6,
+          "lag_weeks_3m": 1,
+          "consistency_score": 50.0
+        }
+      },
+      "CPER": {
+        "current_position": {
+          "rs_ratio": 88.32,
+          "rs_momentum": 89.54,
+          "quadrant": "LAGGING",
+          "angle_deg": -128.2
+        },
+        "trajectory": {
+          "velocity_1w": 2.04,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 89.58,
+          "prev_rs_momentum": 91.14,
+          "delta_rs_ratio": -1.26,
+          "delta_rs_momentum": -1.6,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 5,
+          "consistency_score": 33.3
+        }
+      },
+      "DBB": {
+        "current_position": {
+          "rs_ratio": 93.13,
+          "rs_momentum": 98.71,
+          "quadrant": "LAGGING",
+          "angle_deg": -129.6
+        },
+        "trajectory": {
+          "velocity_1w": 2.82,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 94.92,
+          "prev_rs_momentum": 100.88,
+          "delta_rs_ratio": -1.8,
+          "delta_rs_momentum": -2.17,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 2,
+          "consistency_score": 0.0
+        }
+      },
+      "DBC": {
+        "current_position": {
+          "rs_ratio": 99.71,
+          "rs_momentum": 107.39,
+          "quadrant": "IMPROVING",
+          "angle_deg": -121.1
+        },
+        "trajectory": {
+          "velocity_1w": 7.48,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 103.58,
+          "prev_rs_momentum": 113.8,
+          "delta_rs_ratio": -3.87,
+          "delta_rs_momentum": -6.41,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "LEADING->IMPROVING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 11,
+          "lag_weeks_3m": 0,
+          "consistency_score": 91.7
+        }
+      },
+      "DIA": {
+        "current_position": {
+          "rs_ratio": 100.25,
+          "rs_momentum": 97.4,
+          "quadrant": "WEAKENING",
+          "angle_deg": -142.4
+        },
+        "trajectory": {
+          "velocity_1w": 0.3,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 100.49,
+          "prev_rs_momentum": 97.58,
+          "delta_rs_ratio": -0.24,
+          "delta_rs_momentum": -0.18,
+          "heading": "SW",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "EEM": {
+        "current_position": {
+          "rs_ratio": 91.49,
+          "rs_momentum": 93.94,
+          "quadrant": "LAGGING",
+          "angle_deg": -88.9
+        },
+        "trajectory": {
+          "velocity_1w": 1.89,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 91.45,
+          "prev_rs_momentum": 95.83,
+          "delta_rs_ratio": 0.04,
+          "delta_rs_momentum": -1.89,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "EFA": {
+        "current_position": {
+          "rs_ratio": 98.58,
+          "rs_momentum": 96.37,
+          "quadrant": "LAGGING",
+          "angle_deg": -100.0
+        },
+        "trajectory": {
+          "velocity_1w": 0.73,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 98.71,
+          "prev_rs_momentum": 97.08,
+          "delta_rs_ratio": -0.13,
+          "delta_rs_momentum": -0.72,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 5,
+          "consistency_score": 0.0
+        }
+      },
+      "EWA": {
+        "current_position": {
+          "rs_ratio": 98.8,
+          "rs_momentum": 98.48,
+          "quadrant": "LAGGING",
+          "angle_deg": -111.9
+        },
+        "trajectory": {
+          "velocity_1w": 2.28,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 99.65,
+          "prev_rs_momentum": 100.6,
+          "delta_rs_ratio": -0.85,
+          "delta_rs_momentum": -2.12,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 1,
+          "consistency_score": 0.0
+        }
+      },
+      "EWC": {
+        "current_position": {
+          "rs_ratio": 99.24,
+          "rs_momentum": 96.22,
+          "quadrant": "LAGGING",
+          "angle_deg": -79.1
+        },
+        "trajectory": {
+          "velocity_1w": 1.87,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 98.89,
+          "prev_rs_momentum": 98.05,
+          "delta_rs_ratio": 0.35,
+          "delta_rs_momentum": -1.83,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 2,
+          "consistency_score": 41.7
+        }
+      },
+      "EWJ": {
+        "current_position": {
+          "rs_ratio": 98.2,
+          "rs_momentum": 95.82,
+          "quadrant": "LAGGING",
+          "angle_deg": 45.5
+        },
+        "trajectory": {
+          "velocity_1w": 0.62,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 97.77,
+          "prev_rs_momentum": 95.37,
+          "delta_rs_ratio": 0.44,
+          "delta_rs_momentum": 0.45,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 3,
+          "lag_weeks_3m": 5,
+          "consistency_score": 25.0
+        }
+      },
+      "EWY": {
+        "current_position": {
+          "rs_ratio": 82.88,
+          "rs_momentum": 87.34,
+          "quadrant": "LAGGING",
+          "angle_deg": -17.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.79,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 81.17,
+          "prev_rs_momentum": 87.87,
+          "delta_rs_ratio": 1.71,
+          "delta_rs_momentum": -0.53,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "EWZ": {
+        "current_position": {
+          "rs_ratio": 92.81,
+          "rs_momentum": 103.17,
+          "quadrant": "IMPROVING",
+          "angle_deg": -119.2
+        },
+        "trajectory": {
+          "velocity_1w": 5.08,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 95.29,
+          "prev_rs_momentum": 107.61,
+          "delta_rs_ratio": -2.47,
+          "delta_rs_momentum": -4.44,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 6,
+          "lag_weeks_3m": 0,
+          "consistency_score": 50.0
+        }
+      },
+      "FCG": {
+        "current_position": {
+          "rs_ratio": 93.8,
+          "rs_momentum": 99.81,
+          "quadrant": "LAGGING",
+          "angle_deg": -125.7
+        },
+        "trajectory": {
+          "velocity_1w": 7.73,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 98.31,
+          "prev_rs_momentum": 106.08,
+          "delta_rs_ratio": -4.51,
+          "delta_rs_momentum": -6.27,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 10,
+          "lag_weeks_3m": 1,
+          "consistency_score": 83.3
+        }
+      },
+      "FTGC": {
+        "current_position": {
+          "rs_ratio": 89.29,
+          "rs_momentum": 98.43,
+          "quadrant": "LAGGING",
+          "angle_deg": -144.9
+        },
+        "trajectory": {
+          "velocity_1w": 13.09,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 100.01,
+          "prev_rs_momentum": 105.95,
+          "delta_rs_ratio": -10.72,
+          "delta_rs_momentum": -7.52,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "LEADING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 11,
+          "lag_weeks_3m": 1,
+          "consistency_score": 91.7
+        }
+      },
+      "FXI": {
+        "current_position": {
+          "rs_ratio": 93.76,
+          "rs_momentum": 100.23,
+          "quadrant": "IMPROVING",
+          "angle_deg": -116.2
+        },
+        "trajectory": {
+          "velocity_1w": 3.76,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 95.41,
+          "prev_rs_momentum": 103.61,
+          "delta_rs_ratio": -1.66,
+          "delta_rs_momentum": -3.38,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 0,
+          "consistency_score": 16.7
+        }
+      },
+      "GDX": {
+        "current_position": {
+          "rs_ratio": 84.98,
+          "rs_momentum": 80.88,
+          "quadrant": "LAGGING",
+          "angle_deg": -88.2
+        },
+        "trajectory": {
+          "velocity_1w": 12.73,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 84.58,
+          "prev_rs_momentum": 93.6,
+          "delta_rs_ratio": 0.4,
+          "delta_rs_momentum": -12.73,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 8,
+          "lag_weeks_3m": 2,
+          "consistency_score": 66.7
+        }
+      },
+      "GLD": {
+        "current_position": {
+          "rs_ratio": 87.84,
+          "rs_momentum": 93.86,
+          "quadrant": "LAGGING",
+          "angle_deg": -87.0
+        },
+        "trajectory": {
+          "velocity_1w": 6.31,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 87.52,
+          "prev_rs_momentum": 100.16,
+          "delta_rs_ratio": 0.33,
+          "delta_rs_momentum": -6.3,
+          "heading": "SE",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 1,
+          "consistency_score": 0.0
+        }
+      },
+      "GRID": {
+        "current_position": {
+          "rs_ratio": 92.26,
+          "rs_momentum": 99.31,
+          "quadrant": "LAGGING",
+          "angle_deg": 43.4
+        },
+        "trajectory": {
+          "velocity_1w": 2.65,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 90.33,
+          "prev_rs_momentum": 97.49,
+          "delta_rs_ratio": 1.93,
+          "delta_rs_momentum": 1.82,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "HERO": {
+        "current_position": {
+          "rs_ratio": 112.75,
+          "rs_momentum": 108.08,
+          "quadrant": "LEADING",
+          "angle_deg": -19.1
+        },
+        "trajectory": {
+          "velocity_1w": 3.49,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 109.45,
+          "prev_rs_momentum": 109.22,
+          "delta_rs_ratio": 3.3,
+          "delta_rs_momentum": -1.14,
+          "heading": "SE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "HYG": {
+        "current_position": {
+          "rs_ratio": 103.02,
+          "rs_momentum": 106.75,
+          "quadrant": "LEADING",
+          "angle_deg": -136.8
+        },
+        "trajectory": {
+          "velocity_1w": 1.54,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 104.14,
+          "prev_rs_momentum": 107.8,
+          "delta_rs_ratio": -1.12,
+          "delta_rs_momentum": -1.05,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 0,
+          "consistency_score": 33.3
+        }
+      },
+      "IAI": {
+        "current_position": {
+          "rs_ratio": 93.46,
+          "rs_momentum": 91.3,
+          "quadrant": "LAGGING",
+          "angle_deg": -114.7
+        },
+        "trajectory": {
+          "velocity_1w": 3.16,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 94.78,
+          "prev_rs_momentum": 94.17,
+          "delta_rs_ratio": -1.32,
+          "delta_rs_momentum": -2.87,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 11,
+          "consistency_score": 0.0
+        }
+      },
+      "IBB": {
+        "current_position": {
+          "rs_ratio": 111.78,
+          "rs_momentum": 94.5,
+          "quadrant": "WEAKENING",
+          "angle_deg": -93.2
+        },
+        "trajectory": {
+          "velocity_1w": 4.02,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 112.01,
+          "prev_rs_momentum": 98.52,
+          "delta_rs_ratio": -0.23,
+          "delta_rs_momentum": -4.01,
+          "heading": "SW",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 10,
+          "lag_weeks_3m": 0,
+          "consistency_score": 83.3
+        }
+      },
+      "ICLN": {
+        "current_position": {
+          "rs_ratio": 89.23,
+          "rs_momentum": 112.87,
+          "quadrant": "IMPROVING",
+          "angle_deg": 71.7
+        },
+        "trajectory": {
+          "velocity_1w": 3.12,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 88.25,
+          "prev_rs_momentum": 109.91,
+          "delta_rs_ratio": 0.98,
+          "delta_rs_momentum": 2.97,
+          "heading": "NE",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "IEO": {
+        "current_position": {
+          "rs_ratio": 99.09,
+          "rs_momentum": 95.82,
+          "quadrant": "LAGGING",
+          "angle_deg": -123.0
+        },
+        "trajectory": {
+          "velocity_1w": 8.74,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 103.85,
+          "prev_rs_momentum": 103.15,
+          "delta_rs_ratio": -4.76,
+          "delta_rs_momentum": -7.33,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "LEADING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 11,
+          "lag_weeks_3m": 1,
+          "consistency_score": 91.7
+        }
+      },
+      "IFRA": {
+        "current_position": {
+          "rs_ratio": 103.29,
+          "rs_momentum": 107.31,
+          "quadrant": "LEADING",
+          "angle_deg": 60.6
+        },
+        "trajectory": {
+          "velocity_1w": 2.11,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 102.25,
+          "prev_rs_momentum": 105.46,
+          "delta_rs_ratio": 1.04,
+          "delta_rs_momentum": 1.84,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 9,
+          "consistency_score": 16.7
+        }
+      },
+      "IHI": {
+        "current_position": {
+          "rs_ratio": 109.97,
+          "rs_momentum": 101.8,
+          "quadrant": "LEADING",
+          "angle_deg": -80.3
+        },
+        "trajectory": {
+          "velocity_1w": 2.72,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 109.51,
+          "prev_rs_momentum": 104.48,
+          "delta_rs_ratio": 0.46,
+          "delta_rs_momentum": -2.69,
+          "heading": "SE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 9,
+          "lag_weeks_3m": 0,
+          "consistency_score": 75.0
+        }
+      },
+      "INDA": {
+        "current_position": {
+          "rs_ratio": 113.23,
+          "rs_momentum": 115.37,
+          "quadrant": "LEADING",
+          "angle_deg": -160.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.04,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 114.21,
+          "prev_rs_momentum": 115.72,
+          "delta_rs_ratio": -0.98,
+          "delta_rs_momentum": -0.35,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 2,
+          "consistency_score": 41.7
+        }
+      },
+      "ITB": {
+        "current_position": {
+          "rs_ratio": 106.43,
+          "rs_momentum": 101.27,
+          "quadrant": "LEADING",
+          "angle_deg": -37.6
+        },
+        "trajectory": {
+          "velocity_1w": 1.11,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 105.55,
+          "prev_rs_momentum": 101.95,
+          "delta_rs_ratio": 0.88,
+          "delta_rs_momentum": -0.68,
+          "heading": "SE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 5,
+          "consistency_score": 33.3
+        }
+      },
+      "IWD": {
+        "current_position": {
+          "rs_ratio": 105.46,
+          "rs_momentum": 99.96,
+          "quadrant": "WEAKENING",
+          "angle_deg": -146.6
+        },
+        "trajectory": {
+          "velocity_1w": 0.93,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 106.23,
+          "prev_rs_momentum": 100.47,
+          "delta_rs_ratio": -0.77,
+          "delta_rs_momentum": -0.51,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "LEADING->WEAKENING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 2,
+          "consistency_score": 16.7
+        }
+      },
+      "IWF": {
+        "current_position": {
+          "rs_ratio": 94.21,
+          "rs_momentum": 98.07,
+          "quadrant": "LAGGING",
+          "angle_deg": 22.7
+        },
+        "trajectory": {
+          "velocity_1w": 1.12,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 93.18,
+          "prev_rs_momentum": 97.63,
+          "delta_rs_ratio": 1.03,
+          "delta_rs_momentum": 0.43,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 6,
+          "consistency_score": 0.0
+        }
+      },
+      "IWM": {
+        "current_position": {
+          "rs_ratio": 97.22,
+          "rs_momentum": 94.27,
+          "quadrant": "LAGGING",
+          "angle_deg": 36.5
+        },
+        "trajectory": {
+          "velocity_1w": 1.02,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 96.4,
+          "prev_rs_momentum": 93.66,
+          "delta_rs_ratio": 0.82,
+          "delta_rs_momentum": 0.61,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "IYF": {
+        "current_position": {
+          "rs_ratio": 99.93,
+          "rs_momentum": 94.2,
+          "quadrant": "LAGGING",
+          "angle_deg": -134.5
+        },
+        "trajectory": {
+          "velocity_1w": 2.21,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 101.48,
+          "prev_rs_momentum": 95.77,
+          "delta_rs_ratio": -1.55,
+          "delta_rs_momentum": -1.57,
+          "heading": "SW",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "WEAKENING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 1,
+          "lag_weeks_3m": 6,
+          "consistency_score": 8.3
+        }
+      },
+      "IYR": {
+        "current_position": {
+          "rs_ratio": 105.39,
+          "rs_momentum": 105.53,
+          "quadrant": "LEADING",
+          "angle_deg": 32.0
+        },
+        "trajectory": {
+          "velocity_1w": 1.0,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 104.55,
+          "prev_rs_momentum": 105.01,
+          "delta_rs_ratio": 0.85,
+          "delta_rs_momentum": 0.53,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 3,
+          "lag_weeks_3m": 7,
+          "consistency_score": 25.0
+        }
+      },
+      "IYT": {
+        "current_position": {
+          "rs_ratio": 101.97,
+          "rs_momentum": 98.28,
+          "quadrant": "WEAKENING",
+          "angle_deg": 41.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.06,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 101.17,
+          "prev_rs_momentum": 97.58,
+          "delta_rs_ratio": 0.79,
+          "delta_rs_momentum": 0.7,
+          "heading": "NE",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 10,
+          "consistency_score": 0.0
+        }
+      },
+      "JETS": {
+        "current_position": {
+          "rs_ratio": 105.23,
+          "rs_momentum": 93.3,
+          "quadrant": "WEAKENING",
+          "angle_deg": 53.7
+        },
+        "trajectory": {
+          "velocity_1w": 7.92,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 100.54,
+          "prev_rs_momentum": 86.92,
+          "delta_rs_ratio": 4.7,
+          "delta_rs_momentum": 6.38,
+          "heading": "NE",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 9,
+          "consistency_score": 0.0
+        }
+      },
+      "JNK": {
+        "current_position": {
+          "rs_ratio": 102.71,
+          "rs_momentum": 106.33,
+          "quadrant": "LEADING",
+          "angle_deg": -137.2
+        },
+        "trajectory": {
+          "velocity_1w": 1.6,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 103.88,
+          "prev_rs_momentum": 107.41,
+          "delta_rs_ratio": -1.17,
+          "delta_rs_momentum": -1.09,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 0,
+          "consistency_score": 33.3
+        }
+      },
+      "KBWP": {
+        "current_position": {
+          "rs_ratio": 112.79,
+          "rs_momentum": 104.8,
+          "quadrant": "LEADING",
+          "angle_deg": -170.4
+        },
+        "trajectory": {
+          "velocity_1w": 2.63,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 115.38,
+          "prev_rs_momentum": 105.24,
+          "delta_rs_ratio": -2.59,
+          "delta_rs_momentum": -0.44,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 1,
+          "consistency_score": 33.3
+        }
+      },
+      "KRE": {
+        "current_position": {
+          "rs_ratio": 95.14,
+          "rs_momentum": 91.69,
+          "quadrant": "LAGGING",
+          "angle_deg": -153.1
+        },
+        "trajectory": {
+          "velocity_1w": 2.97,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 97.79,
+          "prev_rs_momentum": 93.03,
+          "delta_rs_ratio": -2.65,
+          "delta_rs_momentum": -1.34,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 11,
+          "consistency_score": 0.0
+        }
+      },
+      "LIT": {
+        "current_position": {
+          "rs_ratio": 77.56,
+          "rs_momentum": 92.08,
+          "quadrant": "LAGGING",
+          "angle_deg": -81.5
+        },
+        "trajectory": {
+          "velocity_1w": 5.01,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 76.82,
+          "prev_rs_momentum": 97.04,
+          "delta_rs_ratio": 0.74,
+          "delta_rs_momentum": -4.95,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "NANR": {
+        "current_position": {
+          "rs_ratio": 93.41,
+          "rs_momentum": 92.02,
+          "quadrant": "LAGGING",
+          "angle_deg": -105.9
+        },
+        "trajectory": {
+          "velocity_1w": 6.72,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 95.25,
+          "prev_rs_momentum": 98.48,
+          "delta_rs_ratio": -1.84,
+          "delta_rs_momentum": -6.46,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 9,
+          "lag_weeks_3m": 2,
+          "consistency_score": 75.0
+        }
+      },
+      "PALL": {
+        "current_position": {
+          "rs_ratio": 70.62,
+          "rs_momentum": 78.26,
+          "quadrant": "LAGGING",
+          "angle_deg": -103.7
+        },
+        "trajectory": {
+          "velocity_1w": 6.99,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 72.28,
+          "prev_rs_momentum": 85.05,
+          "delta_rs_ratio": -1.66,
+          "delta_rs_momentum": -6.79,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 4,
+          "consistency_score": 0.0
+        }
+      },
+      "PBW": {
+        "current_position": {
+          "rs_ratio": 73.82,
+          "rs_momentum": 93.31,
+          "quadrant": "LAGGING",
+          "angle_deg": 59.4
+        },
+        "trajectory": {
+          "velocity_1w": 4.36,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 71.6,
+          "prev_rs_momentum": 89.55,
+          "delta_rs_ratio": 2.22,
+          "delta_rs_momentum": 3.75,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "PLTM": {
+        "current_position": {
+          "rs_ratio": 77.0,
+          "rs_momentum": 89.78,
+          "quadrant": "LAGGING",
+          "angle_deg": -101.7
+        },
+        "trajectory": {
+          "velocity_1w": 8.71,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 78.76,
+          "prev_rs_momentum": 98.31,
+          "delta_rs_ratio": -1.76,
+          "delta_rs_momentum": -8.53,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 1,
+          "lag_weeks_3m": 2,
+          "consistency_score": 8.3
+        }
+      },
+      "QCLN": {
+        "current_position": {
+          "rs_ratio": 88.53,
+          "rs_momentum": 107.86,
+          "quadrant": "IMPROVING",
+          "angle_deg": 57.1
+        },
+        "trajectory": {
+          "velocity_1w": 6.63,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 84.93,
+          "prev_rs_momentum": 102.29,
+          "delta_rs_ratio": 3.6,
+          "delta_rs_momentum": 5.57,
+          "heading": "NE",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 9,
+          "consistency_score": 0.0
+        }
+      },
+      "QQQ": {
+        "current_position": {
+          "rs_ratio": 96.44,
+          "rs_momentum": 98.41,
+          "quadrant": "LAGGING",
+          "angle_deg": 42.7
+        },
+        "trajectory": {
+          "velocity_1w": 1.64,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 95.24,
+          "prev_rs_momentum": 97.3,
+          "delta_rs_ratio": 1.21,
+          "delta_rs_momentum": 1.11,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "REMX": {
+        "current_position": {
+          "rs_ratio": 62.16,
+          "rs_momentum": 81.92,
+          "quadrant": "LAGGING",
+          "angle_deg": -80.4
+        },
+        "trajectory": {
+          "velocity_1w": 7.4,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 60.93,
+          "prev_rs_momentum": 89.22,
+          "delta_rs_ratio": 1.23,
+          "delta_rs_momentum": -7.3,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 10,
+          "consistency_score": 0.0
+        }
+      },
+      "SCHD": {
+        "current_position": {
+          "rs_ratio": 107.82,
+          "rs_momentum": 103.81,
+          "quadrant": "LEADING",
+          "angle_deg": -129.0
+        },
+        "trajectory": {
+          "velocity_1w": 2.08,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 109.12,
+          "prev_rs_momentum": 105.42,
+          "delta_rs_ratio": -1.31,
+          "delta_rs_momentum": -1.61,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 10,
+          "lag_weeks_3m": 0,
+          "consistency_score": 83.3
+        }
+      },
+      "SCHH": {
+        "current_position": {
+          "rs_ratio": 105.95,
+          "rs_momentum": 106.31,
+          "quadrant": "LEADING",
+          "angle_deg": 69.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.0,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 105.59,
+          "prev_rs_momentum": 105.38,
+          "delta_rs_ratio": 0.35,
+          "delta_rs_momentum": 0.93,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 3,
+          "lag_weeks_3m": 8,
+          "consistency_score": 25.0
+        }
+      },
+      "SGOV": {
+        "current_position": {
+          "rs_ratio": 106.92,
+          "rs_momentum": 111.0,
+          "quadrant": "LEADING",
+          "angle_deg": -150.4
+        },
+        "trajectory": {
+          "velocity_1w": 1.42,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 108.15,
+          "prev_rs_momentum": 111.7,
+          "delta_rs_ratio": -1.23,
+          "delta_rs_momentum": -0.7,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 0,
+          "consistency_score": 41.7
+        }
+      },
+      "SLV": {
+        "current_position": {
+          "rs_ratio": 70.25,
+          "rs_momentum": 85.13,
+          "quadrant": "LAGGING",
+          "angle_deg": -88.5
+        },
+        "trajectory": {
+          "velocity_1w": 8.09,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 70.04,
+          "prev_rs_momentum": 93.22,
+          "delta_rs_ratio": 0.21,
+          "delta_rs_momentum": -8.09,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 2,
+          "consistency_score": 0.0
+        }
+      },
+      "SLX": {
+        "current_position": {
+          "rs_ratio": 91.2,
+          "rs_momentum": 93.67,
+          "quadrant": "LAGGING",
+          "angle_deg": -145.7
+        },
+        "trajectory": {
+          "velocity_1w": 0.29,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 91.44,
+          "prev_rs_momentum": 93.83,
+          "delta_rs_ratio": -0.24,
+          "delta_rs_momentum": -0.16,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 1,
+          "lag_weeks_3m": 8,
+          "consistency_score": 8.3
+        }
+      },
+      "SMH": {
+        "current_position": {
+          "rs_ratio": 82.8,
+          "rs_momentum": 84.38,
+          "quadrant": "LAGGING",
+          "angle_deg": 49.9
+        },
+        "trajectory": {
+          "velocity_1w": 2.92,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 80.92,
+          "prev_rs_momentum": 82.15,
+          "delta_rs_ratio": 1.88,
+          "delta_rs_momentum": 2.23,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "SMOG": {
+        "current_position": {
+          "rs_ratio": 94.16,
+          "rs_momentum": 106.4,
+          "quadrant": "IMPROVING",
+          "angle_deg": -74.8
+        },
+        "trajectory": {
+          "velocity_1w": 2.03,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 93.63,
+          "prev_rs_momentum": 108.36,
+          "delta_rs_ratio": 0.53,
+          "delta_rs_momentum": -1.96,
+          "heading": "SE",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 5,
+          "consistency_score": 0.0
+        }
+      },
+      "SOYB": {
+        "current_position": {
+          "rs_ratio": 103.89,
+          "rs_momentum": 105.42,
+          "quadrant": "LEADING",
+          "angle_deg": -126.5
+        },
+        "trajectory": {
+          "velocity_1w": 5.28,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 107.03,
+          "prev_rs_momentum": 109.66,
+          "delta_rs_ratio": -3.14,
+          "delta_rs_momentum": -4.24,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "TAN": {
+        "current_position": {
+          "rs_ratio": 81.58,
+          "rs_momentum": 107.21,
+          "quadrant": "IMPROVING",
+          "angle_deg": 58.5
+        },
+        "trajectory": {
+          "velocity_1w": 6.1,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 78.4,
+          "prev_rs_momentum": 102.0,
+          "delta_rs_ratio": 3.19,
+          "delta_rs_momentum": 5.21,
+          "heading": "NE",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 9,
+          "consistency_score": 0.0
+        }
+      },
+      "TLT": {
+        "current_position": {
+          "rs_ratio": 105.56,
+          "rs_momentum": 112.49,
+          "quadrant": "LEADING",
+          "angle_deg": -131.7
+        },
+        "trajectory": {
+          "velocity_1w": 1.77,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 106.74,
+          "prev_rs_momentum": 113.82,
+          "delta_rs_ratio": -1.18,
+          "delta_rs_momentum": -1.32,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 1,
+          "consistency_score": 33.3
+        }
+      },
+      "UNG": {
+        "current_position": {
+          "rs_ratio": 107.16,
+          "rs_momentum": 124.1,
+          "quadrant": "LEADING",
+          "angle_deg": 147.8
+        },
+        "trajectory": {
+          "velocity_1w": 1.32,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 108.28,
+          "prev_rs_momentum": 123.39,
+          "delta_rs_ratio": -1.12,
+          "delta_rs_momentum": 0.71,
+          "heading": "NW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 0,
+          "consistency_score": 33.3
+        }
+      },
+      "USO": {
+        "current_position": {
+          "rs_ratio": 106.27,
+          "rs_momentum": 127.32,
+          "quadrant": "LEADING",
+          "angle_deg": -130.7
+        },
+        "trajectory": {
+          "velocity_1w": 12.74,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 114.59,
+          "prev_rs_momentum": 136.97,
+          "delta_rs_ratio": -8.31,
+          "delta_rs_momentum": -9.65,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 11,
+          "lag_weeks_3m": 0,
+          "consistency_score": 91.7
+        }
+      },
+      "VBK": {
+        "current_position": {
+          "rs_ratio": 97.28,
+          "rs_momentum": 94.82,
+          "quadrant": "LAGGING",
+          "angle_deg": 28.9
+        },
+        "trajectory": {
+          "velocity_1w": 2.87,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 94.77,
+          "prev_rs_momentum": 93.43,
+          "delta_rs_ratio": 2.51,
+          "delta_rs_momentum": 1.39,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "VBR": {
+        "current_position": {
+          "rs_ratio": 103.71,
+          "rs_momentum": 99.71,
+          "quadrant": "WEAKENING",
+          "angle_deg": -121.1
+        },
+        "trajectory": {
+          "velocity_1w": 0.28,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 103.86,
+          "prev_rs_momentum": 99.95,
+          "delta_rs_ratio": -0.14,
+          "delta_rs_momentum": -0.24,
+          "heading": "SW",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "VDE": {
+        "current_position": {
+          "rs_ratio": 101.28,
+          "rs_momentum": 101.51,
+          "quadrant": "LEADING",
+          "angle_deg": -123.1
+        },
+        "trajectory": {
+          "velocity_1w": 5.92,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 104.51,
+          "prev_rs_momentum": 106.47,
+          "delta_rs_ratio": -3.23,
+          "delta_rs_momentum": -4.96,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "VGK": {
+        "current_position": {
+          "rs_ratio": 98.89,
+          "rs_momentum": 96.36,
+          "quadrant": "LAGGING",
+          "angle_deg": -100.0
+        },
+        "trajectory": {
+          "velocity_1w": 0.95,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 99.05,
+          "prev_rs_momentum": 97.3,
+          "delta_rs_ratio": -0.17,
+          "delta_rs_momentum": -0.94,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "VHT": {
+        "current_position": {
+          "rs_ratio": 112.14,
+          "rs_momentum": 100.07,
+          "quadrant": "LEADING",
+          "angle_deg": -117.3
+        },
+        "trajectory": {
+          "velocity_1w": 2.68,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 113.37,
+          "prev_rs_momentum": 102.45,
+          "delta_rs_ratio": -1.23,
+          "delta_rs_momentum": -2.38,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "VIG": {
+        "current_position": {
+          "rs_ratio": 106.96,
+          "rs_momentum": 104.85,
+          "quadrant": "LEADING",
+          "angle_deg": 120.3
+        },
+        "trajectory": {
+          "velocity_1w": 0.21,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 107.07,
+          "prev_rs_momentum": 104.67,
+          "delta_rs_ratio": -0.11,
+          "delta_rs_momentum": 0.18,
+          "heading": "NW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 7,
+          "lag_weeks_3m": 1,
+          "consistency_score": 58.3
+        }
+      },
+      "VNM": {
+        "current_position": {
+          "rs_ratio": 94.06,
+          "rs_momentum": 109.49,
+          "quadrant": "IMPROVING",
+          "angle_deg": -117.9
+        },
+        "trajectory": {
+          "velocity_1w": 7.69,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 97.66,
+          "prev_rs_momentum": 116.29,
+          "delta_rs_ratio": -3.6,
+          "delta_rs_momentum": -6.8,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 3,
+          "lag_weeks_3m": 3,
+          "consistency_score": 25.0
+        }
+      },
+      "VOE": {
+        "current_position": {
+          "rs_ratio": 106.11,
+          "rs_momentum": 101.69,
+          "quadrant": "LEADING",
+          "angle_deg": -130.1
+        },
+        "trajectory": {
+          "velocity_1w": 0.76,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 106.6,
+          "prev_rs_momentum": 102.27,
+          "delta_rs_ratio": -0.49,
+          "delta_rs_momentum": -0.58,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 7,
+          "lag_weeks_3m": 0,
+          "consistency_score": 58.3
+        }
+      },
+      "VOT": {
+        "current_position": {
+          "rs_ratio": 99.97,
+          "rs_momentum": 96.04,
+          "quadrant": "LAGGING",
+          "angle_deg": 31.1
+        },
+        "trajectory": {
+          "velocity_1w": 3.01,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 97.4,
+          "prev_rs_momentum": 94.48,
+          "delta_rs_ratio": 2.58,
+          "delta_rs_momentum": 1.56,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "VXUS": {
+        "current_position": {
+          "rs_ratio": 96.34,
+          "rs_momentum": 96.12,
+          "quadrant": "LAGGING",
+          "angle_deg": -91.0
+        },
+        "trajectory": {
+          "velocity_1w": 1.26,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 96.36,
+          "prev_rs_momentum": 97.38,
+          "delta_rs_ratio": -0.02,
+          "delta_rs_momentum": -1.26,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 7,
+          "consistency_score": 0.0
+        }
+      },
+      "VTV": {
+        "current_position": {
+          "rs_ratio": 105.07,
+          "rs_momentum": 100.55,
+          "quadrant": "LEADING",
+          "angle_deg": -127.6
+        },
+        "trajectory": {
+          "velocity_1w": 0.6,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 105.44,
+          "prev_rs_momentum": 101.02,
+          "delta_rs_ratio": -0.37,
+          "delta_rs_momentum": -0.47,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 8,
+          "lag_weeks_3m": 2,
+          "consistency_score": 66.7
+        }
+      },
+      "WEAT": {
+        "current_position": {
+          "rs_ratio": 84.17,
+          "rs_momentum": 85.78,
+          "quadrant": "LAGGING",
+          "angle_deg": -123.8
+        },
+        "trajectory": {
+          "velocity_1w": 7.47,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 88.32,
+          "prev_rs_momentum": 91.99,
+          "delta_rs_ratio": -4.15,
+          "delta_rs_momentum": -6.21,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 6,
+          "consistency_score": 33.3
+        }
+      },
+      "XAR": {
+        "current_position": {
+          "rs_ratio": 92.64,
+          "rs_momentum": 87.73,
+          "quadrant": "LAGGING",
+          "angle_deg": 41.3
+        },
+        "trajectory": {
+          "velocity_1w": 9.86,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 85.23,
+          "prev_rs_momentum": 81.23,
+          "delta_rs_ratio": 7.41,
+          "delta_rs_momentum": 6.5,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 12,
+          "consistency_score": 0.0
+        }
+      },
+      "XBI": {
+        "current_position": {
+          "rs_ratio": 103.68,
+          "rs_momentum": 86.69,
+          "quadrant": "WEAKENING",
+          "angle_deg": -54.5
+        },
+        "trajectory": {
+          "velocity_1w": 2.28,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 102.35,
+          "prev_rs_momentum": 88.55,
+          "delta_rs_ratio": 1.33,
+          "delta_rs_momentum": -1.86,
+          "heading": "SE",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 4,
+          "consistency_score": 16.7
+        }
+      },
+      "XES": {
+        "current_position": {
+          "rs_ratio": 84.66,
+          "rs_momentum": 93.23,
+          "quadrant": "LAGGING",
+          "angle_deg": -91.3
+        },
+        "trajectory": {
+          "velocity_1w": 2.94,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 84.73,
+          "prev_rs_momentum": 96.17,
+          "delta_rs_ratio": -0.07,
+          "delta_rs_momentum": -2.94,
+          "heading": "SW",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 4,
+          "consistency_score": 0.0
+        }
+      },
+      "XLB": {
+        "current_position": {
+          "rs_ratio": 103.8,
+          "rs_momentum": 102.88,
+          "quadrant": "LEADING",
+          "angle_deg": -87.6
+        },
+        "trajectory": {
+          "velocity_1w": 2.28,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 103.7,
+          "prev_rs_momentum": 105.16,
+          "delta_rs_ratio": 0.09,
+          "delta_rs_momentum": -2.28,
+          "heading": "SE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 6,
+          "lag_weeks_3m": 2,
+          "consistency_score": 50.0
+        }
+      },
+      "XLC": {
+        "current_position": {
+          "rs_ratio": 103.63,
+          "rs_momentum": 109.54,
+          "quadrant": "LEADING",
+          "angle_deg": -3.1
+        },
+        "trajectory": {
+          "velocity_1w": 2.84,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 100.79,
+          "prev_rs_momentum": 109.69,
+          "delta_rs_ratio": 2.84,
+          "delta_rs_momentum": -0.15,
+          "heading": "SE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 3,
+          "lag_weeks_3m": 0,
+          "consistency_score": 25.0
+        }
+      },
+      "XLE": {
+        "current_position": {
+          "rs_ratio": 103.09,
+          "rs_momentum": 102.74,
+          "quadrant": "LEADING",
+          "angle_deg": -124.2
+        },
+        "trajectory": {
+          "velocity_1w": 5.79,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 106.34,
+          "prev_rs_momentum": 107.52,
+          "delta_rs_ratio": -3.25,
+          "delta_rs_momentum": -4.79,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "XLF": {
+        "current_position": {
+          "rs_ratio": 103.21,
+          "rs_momentum": 96.37,
+          "quadrant": "WEAKENING",
+          "angle_deg": -131.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.78,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 104.38,
+          "prev_rs_momentum": 97.7,
+          "delta_rs_ratio": -1.17,
+          "delta_rs_momentum": -1.33,
+          "heading": "SW",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 1,
+          "lag_weeks_3m": 4,
+          "consistency_score": 8.3
+        }
+      },
+      "XLI": {
+        "current_position": {
+          "rs_ratio": 100.1,
+          "rs_momentum": 96.63,
+          "quadrant": "WEAKENING",
+          "angle_deg": 43.3
+        },
+        "trajectory": {
+          "velocity_1w": 3.45,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 97.59,
+          "prev_rs_momentum": 94.26,
+          "delta_rs_ratio": 2.51,
+          "delta_rs_momentum": 2.37,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "LAGGING->WEAKENING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 10,
+          "consistency_score": 0.0
+        }
+      },
+      "XLK": {
+        "current_position": {
+          "rs_ratio": 91.34,
+          "rs_momentum": 89.95,
+          "quadrant": "LAGGING",
+          "angle_deg": 61.0
+        },
+        "trajectory": {
+          "velocity_1w": 1.88,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 90.42,
+          "prev_rs_momentum": 88.3,
+          "delta_rs_ratio": 0.91,
+          "delta_rs_momentum": 1.65,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 8,
+          "consistency_score": 0.0
+        }
+      },
+      "XLP": {
+        "current_position": {
+          "rs_ratio": 114.84,
+          "rs_momentum": 117.48,
+          "quadrant": "LEADING",
+          "angle_deg": -167.6
+        },
+        "trajectory": {
+          "velocity_1w": 1.02,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 115.84,
+          "prev_rs_momentum": 117.69,
+          "delta_rs_ratio": -1.0,
+          "delta_rs_momentum": -0.22,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 7,
+          "lag_weeks_3m": 0,
+          "consistency_score": 58.3
+        }
+      },
+      "XLU": {
+        "current_position": {
+          "rs_ratio": 108.29,
+          "rs_momentum": 116.0,
+          "quadrant": "LEADING",
+          "angle_deg": 149.4
+        },
+        "trajectory": {
+          "velocity_1w": 0.95,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 109.11,
+          "prev_rs_momentum": 115.51,
+          "delta_rs_ratio": -0.82,
+          "delta_rs_momentum": 0.48,
+          "heading": "NW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 4,
+          "lag_weeks_3m": 2,
+          "consistency_score": 33.3
+        }
+      },
+      "XLV": {
+        "current_position": {
+          "rs_ratio": 113.37,
+          "rs_momentum": 102.0,
+          "quadrant": "LEADING",
+          "angle_deg": -121.0
+        },
+        "trajectory": {
+          "velocity_1w": 3.16,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 115.0,
+          "prev_rs_momentum": 104.71,
+          "delta_rs_ratio": -1.63,
+          "delta_rs_momentum": -2.71,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 12,
+          "lag_weeks_3m": 0,
+          "consistency_score": 100.0
+        }
+      },
+      "XLY": {
+        "current_position": {
+          "rs_ratio": 108.15,
+          "rs_momentum": 112.25,
+          "quadrant": "LEADING",
+          "angle_deg": 40.3
+        },
+        "trajectory": {
+          "velocity_1w": 1.08,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 107.33,
+          "prev_rs_momentum": 111.55,
+          "delta_rs_ratio": 0.82,
+          "delta_rs_momentum": 0.7,
+          "heading": "NE",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 6,
+          "lag_weeks_3m": 4,
+          "consistency_score": 50.0
+        }
+      },
+      "XME": {
+        "current_position": {
+          "rs_ratio": 78.78,
+          "rs_momentum": 82.37,
+          "quadrant": "LAGGING",
+          "angle_deg": -88.1
+        },
+        "trajectory": {
+          "velocity_1w": 4.94,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 78.61,
+          "prev_rs_momentum": 87.3,
+          "delta_rs_ratio": 0.16,
+          "delta_rs_momentum": -4.93,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 6,
+          "consistency_score": 0.0
+        }
+      },
+      "XOP": {
+        "current_position": {
+          "rs_ratio": 94.06,
+          "rs_momentum": 95.55,
+          "quadrant": "LAGGING",
+          "angle_deg": -124.1
+        },
+        "trajectory": {
+          "velocity_1w": 8.78,
+          "velocity_direction": "ACCELERATING",
+          "prev_rs_ratio": 98.98,
+          "prev_rs_momentum": 102.83,
+          "delta_rs_ratio": -4.93,
+          "delta_rs_momentum": -7.27,
+          "heading": "SW",
+          "prev_quadrant": "IMPROVING",
+          "quadrant_change": "IMPROVING->LAGGING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 10,
+          "lag_weeks_3m": 1,
+          "consistency_score": 83.3
+        }
+      },
+      "XPH": {
+        "current_position": {
+          "rs_ratio": 101.21,
+          "rs_momentum": 83.9,
+          "quadrant": "WEAKENING",
+          "angle_deg": -25.1
+        },
+        "trajectory": {
+          "velocity_1w": 1.48,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 99.87,
+          "prev_rs_momentum": 84.53,
+          "delta_rs_ratio": 1.34,
+          "delta_rs_momentum": -0.63,
+          "heading": "SE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "LAGGING->WEAKENING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 2,
+          "lag_weeks_3m": 9,
+          "consistency_score": 16.7
+        }
+      },
+      "XRT": {
+        "current_position": {
+          "rs_ratio": 107.49,
+          "rs_momentum": 104.55,
+          "quadrant": "LEADING",
+          "angle_deg": -145.3
+        },
+        "trajectory": {
+          "velocity_1w": 0.82,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 108.16,
+          "prev_rs_momentum": 105.02,
+          "delta_rs_ratio": -0.67,
+          "delta_rs_momentum": -0.47,
+          "heading": "SW",
+          "prev_quadrant": "LEADING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 5,
+          "lag_weeks_3m": 4,
+          "consistency_score": 41.7
+        }
+      },
+      "XSW": {
+        "current_position": {
+          "rs_ratio": 106.04,
+          "rs_momentum": 88.58,
+          "quadrant": "WEAKENING",
+          "angle_deg": -82.5
+        },
+        "trajectory": {
+          "velocity_1w": 1.7,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 105.82,
+          "prev_rs_momentum": 90.26,
+          "delta_rs_ratio": 0.22,
+          "delta_rs_momentum": -1.68,
+          "heading": "SE",
+          "prev_quadrant": "WEAKENING",
+          "quadrant_change": "UNCHANGED"
+        },
+        "persistence": {
+          "lead_weeks_3m": 8,
+          "lag_weeks_3m": 0,
+          "consistency_score": 66.7
+        }
+      },
+      "XTN": {
+        "current_position": {
+          "rs_ratio": 101.31,
+          "rs_momentum": 99.14,
+          "quadrant": "WEAKENING",
+          "angle_deg": 59.9
+        },
+        "trajectory": {
+          "velocity_1w": 3.77,
+          "velocity_direction": "DECELERATING",
+          "prev_rs_ratio": 99.42,
+          "prev_rs_momentum": 95.88,
+          "delta_rs_ratio": 1.89,
+          "delta_rs_momentum": 3.26,
+          "heading": "NE",
+          "prev_quadrant": "LAGGING",
+          "quadrant_change": "LAGGING->WEAKENING"
+        },
+        "persistence": {
+          "lead_weeks_3m": 0,
+          "lag_weeks_3m": 11,
+          "consistency_score": 0.0
+        }
+      }
+    },
+    "requested_as_of_date": "2026-12-11",
+    "historical_reconstruction": true
+  }
+}

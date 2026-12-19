@@ -8570,3 +8570,20 @@ ocolPreserved" reuses `_resolved_host_messages` to confirm `isStreamlitMessage:t
 - Out-of-scope note (not a finding against LC-T4): a live re-smoke by the orchestrator is still warranted before deployment to confirm the bars are now visually discernible behind the candles; the static ACs and tests prove the contract is implemented but cannot prove on-screen perception. This matches the task's own note and the orchestrator's existing re-smoke plan.
 
 Status: **LC-T4 Challenger review APPROVED.** Ready for Critic D final acceptance.
+
+[2026-12-09T00:00:00+00:00] [ORCHESTRATOR] Advisory (no code change): analyzed where n8n fits the project. Mapped automation surface (APScheduler daemon, ~6 schtasks jobs, GH Actions cron daily_load, toast-only notifications, incident_watch pipeline). Top candidates: (1) dependency chaining daily_load->data_health->r2_sync/publish replacing blind wall-clock scheduling; (2) notification fan-out beyond local toast (SEV1/SEV2 re-page, 26h-outage precedent); (3) watchdog/recovery workflows for Flight service; (4) webhook ad-hoc ops; (5) unified run-history UI. Caveats logged: n8n orchestration-only (compute stays SQL/vectorized per perf rule), adds always-on service to monitor, one trigger authority per job to avoid duplicate DuckDB lock contention.
+
+[2026-12-11T22:15:19.113079+00:00] [RRG-WEEKLY] published 32 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit b885439); skipped 8 unenriched; 0 remote deleted, 0 held
+[2026-12-11T22:45:00.868570+00:00] [ENRICH-T1] state pending -> spawning headless devin -p session (resolved_date=2026-12-11)
+[2026-12-11T22:45:02.974976+00:00] [ENRICH-T1] spawned headless session pid=16004 cmd=devin.exe -p <prompt> cwd=B:\projects\stock-ingestion
+2026-12-11T22:48:33Z [ENRICH-T1] Phase B complete for 2026-12-11: enriched analysis_report (Weekly read + 6x Read + Net call), added weekly_summary.md row + refreshed arc recap (31 reports), regenerated report_index.md. Note: portfolio_overlay.yaml stanza skipped — task scope limited edits to docs/rra/*.md.
+
+[2026-12-11T22:48:49.325087+00:00] [ENRICH-T1] session exit code 0
+[2026-12-11T22:48:49.332681+00:00] [ENRICH-T1] post-run marker verification: report_markers=True summary_has_date=True summary_draft_markers=[]
+[2026-12-18T22:15:38.613293+00:00] [RRG-WEEKLY] published 33 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit 6543e45); skipped 8 unenriched; 0 remote deleted, 0 held
+[2026-12-18T22:45:01.266381+00:00] [ENRICH-T1] state pending -> spawning headless devin -p session (resolved_date=2026-12-18)
+[2026-12-18T22:45:04.118247+00:00] [ENRICH-T1] spawned headless session pid=23284 cmd=devin.exe -p <prompt> cwd=B:\projects\stock-ingestion
+2026-12-18T22:48:14Z [ENRICH-T1] Phase B enrichment complete for 2026-12-18: report enriched (Weekly read + 6 Read lines + Net call); weekly_summary.md row added + arc recap refreshed; report_index.md regenerated (32 rows).
+
+[2026-12-18T22:48:29.485126+00:00] [ENRICH-T1] session exit code 0
+[2026-12-18T22:48:29.490709+00:00] [ENRICH-T1] post-run marker verification: report_markers=True summary_has_date=True summary_draft_markers=[][2026-12-19T00:38:45.025463+00:00] [ORCHESTRATOR] Weekly RRA check 2026-12-19: pipeline generated+enriched 12-04/12-11/12-18 correctly (ENRICH-T1). 12-18 uncommitted+unpublished — committing artifacts and publishing.
