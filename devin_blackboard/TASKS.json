@@ -6461,7 +6461,7 @@
     "id": "LC-T8",
     "title": "Deep Dive fundamentals backend: fundamentals API client (scripts/deep_dive_fundamentals.py) + fundamentals config section",
     "role": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T7"
     ],
