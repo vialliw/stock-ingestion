@@ -160,7 +160,35 @@ Use the script, not a hand-rolled toast (a plain "PowerShell" AppID is
 silently dropped on Windows 11). If it's missing, say so and move on —
 notification failure never blocks completion.
 
-## 9. Repo map
+## 9. Handoff — document what you did for Devin's awareness (mandatory)
+
+The user switches between Opencode and Devin (the orchestrator). Devin was
+**not in your session** — it reconstructs what happened solely from the
+blackboard, git history, and docs. Leave a trail it can pick up cold:
+
+- **EVENTS.log, as you go** — one `[OPENCODE]` line per meaningful action
+  (claim, each commit, design decision, verification result, blocker), not a
+  single summary at the end. Each line should say *what* and *why*.
+- **STATE.md per task** — extend the `## <task-id>` section with: what
+  changed, why, evidence (commands + outputs), commit SHAs.
+- **End-of-session handoff block** — before you stop (or when asked),
+  write/update a `## OPENCODE handoff (<date>)` section at the top of
+  `devin_blackboard/STATE.md` containing:
+  - Done: tasks/commits completed this session, one line each.
+  - In flight: anything claimed or half-done — exact status and where it
+    stopped.
+  - Remaining: what's next, in order.
+  - Open questions / blockers / surprises Devin needs to know.
+  - Any deviations you made from the protocol, and why.
+- **No silent `in_progress`** — if you stop mid-task, either finish it,
+  `--blocked` it with a reason, or reset it to `todo` via `--clean-stale`
+  semantics so nothing hangs on a dead lock.
+- **Commits are part of the record** — `[OC]` tag + a message that explains
+  the *why*, so `git log` alone tells the story.
+
+Write it for a reader who knows the project but saw none of your session.
+
+## 10. Repo map
 
 ```
 src/                    # ingestion + processing source (DuckDB-first)
@@ -174,7 +202,7 @@ data/                   # local data files
 incidents/              # incident folders (see docs/INCIDENT_PLAYBOOK.md)
 ```
 
-## 10. Quick checklist for every session
+## 11. Quick checklist for every session
 
 1. Read STATE.md + tail of EVENTS.log + TASKS.json.
 2. `git status` clean? Claim task (`--claim`) or propose one to the user.
@@ -182,4 +210,5 @@ incidents/              # incident folders (see docs/INCIDENT_PLAYBOOK.md)
 4. Self-review the diff adversarially.
 5. `--verify` all ACs pass; `check_loops.py` exit 0; pytest green.
 6. `--done` with real evidence; append EVENTS.log; update STATE.md.
-7. Toast via `scripts/notify_done.ps1`.
+7. Write the handoff block in STATE.md (§9) — leave nothing undocumented.
+8. Toast via `scripts/notify_done.ps1`.
