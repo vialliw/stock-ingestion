@@ -1334,3 +1334,7 @@ client_dml:
   max_namespace_mb: null
   # dml_sweep drops only pinned=false registry objects older than this
   ttl_days: 90
+fundamentals:
+  enabled: true
+  base_url: http://127.0.0.1:8000
+  timeout_seconds: 3.0

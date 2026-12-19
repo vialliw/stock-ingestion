@@ -10,6 +10,7 @@ Spec reference: docs/tech_spec/gemini_tech_spec.1.0.2.md §3 (Configuration).
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from datetime import date, datetime
@@ -623,6 +624,71 @@ class SchedulerConfig(BaseModel):
         return v
 
 
+class FundamentalsConfig(BaseModel):
+    """Ticker Fundamentals API client settings (LC-T8).
+
+    ``enabled`` gates the best-effort Deep Dive fundamentals panel.
+    ``base_url`` is the fundamentals service origin (whitespace and
+    trailing slashes stripped).  ``timeout_seconds`` bounds each HTTP GET.
+    """
+
+    enabled: bool = True
+    base_url: str = "http://127.0.0.1:8000"
+    timeout_seconds: float = Field(default=3.0, gt=0)
+
+    @field_validator("enabled", mode="before")
+    @classmethod
+    def validate_enabled(cls, v) -> bool:
+        """``None`` falls back to the default; only real bools are
+        accepted (Pydantic's lax mode would silently coerce strings
+        like ``"yes"``)."""
+        if v is None:
+            return True
+        if not isinstance(v, bool):
+            raise ValueError(f"enabled must be a bool, got {v!r}")
+        return v
+
+    @field_validator("base_url", mode="before")
+    @classmethod
+    def validate_base_url(cls, v) -> str:
+        """``None`` falls back to the default; surrounding whitespace
+        and trailing slashes are stripped so callers can join paths
+        with a single ``/``."""
+        if v is None:
+            return "http://127.0.0.1:8000"
+        if not isinstance(v, str):
+            raise ValueError(
+                f"base_url must be a string, got {type(v).__name__} {v!r}"
+            )
+        cleaned = v.strip().rstrip("/")
+        if not cleaned:
+            raise ValueError("base_url must be a non-empty string")
+        return cleaned
+
+    @field_validator("timeout_seconds", mode="before")
+    @classmethod
+    def validate_timeout_seconds(cls, v) -> float:
+        """Must be a finite number > 0; booleans are rejected — ``gt=0``
+        would otherwise silently accept ``True`` as ``1``."""
+        if v is None:
+            return 3.0
+        if isinstance(v, bool):
+            raise ValueError(
+                f"timeout_seconds must be a number > 0, got bool {v}"
+            )
+        try:
+            number = float(v)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(
+                f"timeout_seconds must be a number > 0, got {v!r}"
+            )
+        if not math.isfinite(number) or number <= 0:
+            raise ValueError(
+                f"timeout_seconds must be a finite number > 0, got {v!r}"
+            )
+        return number
+
+
 class PipelineConfig(BaseModel):
     """Top-level pipeline configuration aggregating all sub-configs."""
 
@@ -639,6 +705,7 @@ class PipelineConfig(BaseModel):
         default_factory=SignalAnalysisConfig
     )
     client_dml: ClientDmlConfig = Field(default_factory=ClientDmlConfig)
+    fundamentals: FundamentalsConfig = Field(default_factory=FundamentalsConfig)
 
     @property
     def db_path(self) -> str:
