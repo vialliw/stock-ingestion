@@ -29,7 +29,6 @@ ingestion:
   - AEE
   - AEO
   - AEP
-  - AES
   - AESI
   - AFL
   - AIG
@@ -522,7 +521,7 @@ ingestion:
   - HWM
   - HXL
   - HYG
-  - HZO
+  - HZN
   - IAI
   - IBB
   - IBM
@@ -1025,7 +1024,6 @@ ingestion:
   - TDW
   - TDY
   - TEAM
-  - TECH
   - TEL
   - TEM
   - TENB
@@ -1243,6 +1241,7 @@ ingestion:
   exclude_tickers:
   - ACA
   - AVB
+  - BKH
   - CCRN
   - CRNX
   - DBRG
