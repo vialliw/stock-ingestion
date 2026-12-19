@@ -1,6 +1,27 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Critic D: LC-T6 FINAL ACCEPTANCE — PASS)
+Last Updated: 2026-12-19 (Orchestrator: LC-T6 cycle CLOSED — all gates pass)
 Current Branch: main
+
+## LC-T6 — Orchestrator live smoke + cycle closure (2026-12-19)
+
+User-reported defect: Williams %R line identical to blue stochastic.
+Root cause confirmed by all agents: raw fast %K ≡ %R + 100
+mathematically (same 14-bar window) — pixel-identical shapes, NOT a
+data-routing bug. StockCharts plots *slowed* %K, hence different.
+
+Fix (B impl `96f4d16`): Slow Stochastic — stoch_k = SMA3(fast %K),
+stoch_d = SMA3(stoch_k); %R zone shading via two BaselineSeries
+(green fill above -20, red below -80, invisible lines, transparent
+opposite fills); stoch %K black / %D red per stockcharts.com.
+
+Live smoke (fresh :8502, headless Playwright): stoch pane renders two
+smoothed lines clearly different from %R; %R pane shows red excursion
+shading below -80 (ticker rarely >-20 in window — little green,
+correct); guides intact; no title chips; persistence + LC-T4 profile
+still green (nested verify).
+
+Cycle complete: B `96f4d16` -> C APPROVED `9b54e05` -> D FINAL
+ACCEPTANCE `46cec91` (6/6 ACs, 189 focused + 2519 full suite).
 
 ## LC-T6 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
