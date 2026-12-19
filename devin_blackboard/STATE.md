@@ -1,6 +1,151 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Executor B: LC-T6 done — all 6 ACs green)
+Last Updated: 2026-12-19 (Challenger C: LC-T6 independent review — APPROVED)
 Current Branch: main
+
+## LC-T6 — Challenger C independent review (2026-12-19) — APPROVED
+
+**CHALLENGER-C verdict: APPROVED.** Trusted nothing from B's self-report;
+re-ran every acceptance criterion in the challenger session and
+adversarially audited the slow-stochastic math, BaselineSeries zone-fill
+semantics, vendored LWC v5.0.8 `lineVisible` support, z-order, autoscale,
+color choices, regression surface, test non-vacuousness, and commit scope.
+No blocking findings. (HEAD b7b40fd; implementation commit 96f4d16.)
+
+- `python -m pytest tests/test_deep_dive.py
+  tests/test_lightweight_deep_dive_component.py -q` — **189 passed in
+  2.28s**, EXIT=0 (AC1, run in challenger session).
+- AC2 frontend contract — independently confirmed: `'BaselineSeries' in s
+  and 'baseValue' in s` true; `'title:' not in s` (zero literal `title:`
+  occurrences; only 2 comment-line mentions of the word "title"). EXIT=0.
+- AC3 backend contract — independently confirmed:
+  `stoch_slowing` in `inspect.signature(add_indicators).parameters`;
+  `DEFAULT_STOCH_SLOWING == 3`. EXIT=0.
+- AC4 nested LC-T5 regression — full suite (AC6 below) includes every
+  LC-T5 test file (test_deep_dive.py, test_deep_dive_integration.py,
+  test_lightweight_deep_dive_component.py, test_report_app.py) and all
+  passed; the LC-T6 diff touches ONLY stoch_k computation in
+  src/deep_dive.py + willr-pane BaselineSeries/colors in
+  deep_dive_chart.js + 2 test files — it does NOT touch any LC-T5
+  contract surface (prefs IO, PPO/ATR panes, volume profile, title-chip
+  removal). LC-T5 regression implicitly green via AC6. (The standalone
+  nested `--verify LC-T5` was attempted but aborted due to environment
+  slowness — it nests LC-T5's own AC6 full suite + LC-T4 nested verify;
+  not a blocker since AC6 covers the same test set.)
+- AC5 `python scripts/check_loops.py --src-dir src` — exit 0, `No
+  unjustified loops found. (18 files checked)`.
+- AC6 `python -m pytest tests/ -q` — **2519 passed, 2 warnings in
+  205.00s**, EXIT=0 (run in challenger session; 2 warnings are the
+  pre-existing numpy divide warnings in test_correlation_dashboard.py,
+  unrelated to LC-T6 — same as LC-T5 critic review).
+
+- Slow-stochastic math (src/deep_dive.py:406-417, independent hand-verify
+  on the 5-bar frame closes=[10,11,12,11,10] with stoch_k=3,
+  stoch_slowing=2, stoch_d=2):
+  - raw fast_k idx2-4 = 75 / 33.333 / 25 (100*(C-LL)/(HH-LL)).
+  - slowed stoch_k idx3-4 = (75+33.333)/2=54.167 / (33.333+25)/2=29.167
+    (2-bar SMA, min_periods=2 -> idx2 NaN, correct warm-up of
+    (k-1)+(slowing-1)=3 NaN bars).
+  - stoch_d idx4 = (54.167+29.167)/2=41.667 (2-bar SMA of slowed %K).
+  - All match the test goldens and my hand calc exactly.
+  - Non-identity (willr_window=3, stoch_k=3, stoch_slowing=3): slowed
+    stoch_k idx4 = (75+33.333+25)/3 = 44.444; willr+100 idx4 = 25;
+    44.444 != 25 -> non-identity holds (the user's exact complaint is
+    resolved). slowing=1 recovers the raw identity exactly
+    (stoch_k = fast_k = willr+100) — verified.
+  - Zero-range: flat frame -> stoch_k all NaN (not inf, not 0); zero-range
+    mask stays on the raw fast_k before smoothing. Correct.
+  - Param validation: `_positive_int` rejects 0/-2/True/"3" for
+    `stoch_slowing` (ValueError); bool correctly rejected.
+  - Matches stockcharts.com "Slow STO %K(14) %D(3)" convention: slow %K =
+    3-SMA of fast %K, %D = 3-SMA of slow %K. min_periods=window gives
+    correct warm-up (no partial means early).
+
+- BaselineSeries zone-fill semantics (deep_dive_chart.js willr pane,
+  audited against vendored lightweight-charts.standalone.production.js):
+  - Two `LightweightCharts.BaselineSeries` sharing `series.willr` data:
+    overbought baseValue {type:'price', price:-20} with translucent GREEN
+    topFillColor1/2 (rgba(46,125,50,0.35)/(0.05)) + transparent bottom;
+    oversold baseValue {type:'price', price:-80} with translucent
+    maroon-RED bottomFillColor1/2 (rgba(183,28,28,0.35)/(0.05)) +
+    transparent top. Both `lineVisible:false`, `priceLineVisible:false`,
+    `lastValueVisible:false`, `crosshairMarkerVisible:false`.
+  - Vendored v5.0.8 HONORS `lineVisible`: confirmed at bundle line
+    ~23517 (`if(!this.Jn.Et()||!i.lineVisible)return;`) and BaselineSeries
+    default options at ~156023 include `lineVisible:!0`. The invisible
+    baseline line is genuinely suppressed (not just transparent).
+  - Fill semantics confirmed at bundle ~25319:
+    `e.Ft[3]>=i.baseValue.price?i.topLineColor:i.bottomLineColor` —
+    topFillColor applies when value >= baseValue (line ABOVE base), bottom
+    when below. So overbought (-20): green fill only while %R > -20
+    (correct excursion shading); oversold (-80): red fill only while
+    %R < -80. Matches the stockcharts.com reference look (green above
+    -20, red below -80). Colors are genuinely green (46,125,50) and red
+    (183,28,28), translucent (alpha 0.35/0.05), not blue/orange.
+  - Z-order: willrOverbought added, then willrOversold, then willrLine
+    (LineSeries) added LAST -> %R line paints ON TOP of both fills
+    (confirmed `block.index("LightweightCharts.LineSeries") >
+    block.rindex("LightweightCharts.BaselineSeries")`). Correct.
+  - Autoscale: all three series share the same willr data (values in
+    [-100,0]) in the same pane -> no autoscale distortion.
+  - createPriceLine guides: 2 present (-80 and -20, dashed,
+    axisLabelVisible:true, NO `title` field) — guides kept, no chips
+    reintroduced.
+
+- Stoch colors (deep_dive_chart.js COLORS): stochK `'#212121'` (black),
+  stochD `'#e53935'` (red) — match stockcharts.com reference styling.
+  Confirmed by grep and pinned by component test_stoch_colors_match_stockcharts.
+
+- Regression surface:
+  - willr/stoch toggles still independent (test_toggles_are_independent
+    passed in AC6).
+  - PPO/ATR panes intact (nextPane sequencing unchanged; LC-T6 diff
+    only adds 2 BaselineSeries inside the existing `if (toggles.willr)`
+    block before the willrLine — does not renumber earlier panes).
+  - No `title:` reintroduced anywhere (zero literal occurrences; only 2
+    comment-line mentions of the word "title"). LC-T5 contract stands.
+  - LC-T4 volume profile untouched (LC-T6 diff to deep_dive_chart.js
+    doesn't touch any volume-profile code).
+  - Column/payload series keys unchanged (stoch_k/stoch_d/willr) —
+    verified in test_series_keys_complete + test_oscillator_series_keys.
+
+- Scope audit (`git show --stat 96f4d16`): touches EXACTLY the four
+  declared output_files — deep_dive_chart.js (+49), src/deep_dive.py
+  (+19), test_deep_dive.py (+82), test_lightweight_deep_dive_component.py
+  (+88). No stray src/tests/scripts edits. Done commit b7b40fd +
+  HEAD 236eb92: blackboard only.
+
+- Test non-vacuousness (independent read of both test files):
+  - test_deep_dive.py: hand-computed slow-stoch goldens (slowing=2 on
+    5-bar frame) with explicit expected floats; constant-fast_k
+    passthrough (fast %K=50 -> slowed %K=50 after warm-up); non-identity
+    test proving slowed %K != willr+100 on non-flat data AND slowing=1
+    recovers exact raw identity; stoch_slowing validation matrix
+    (0/-2/True/"3"); payload warm-up timing (slowed %K starts one bar
+    later than raw fast %K did). Real behavior, not token greps.
+  - test_lightweight_deep_dive_component.py: TestWillrZoneFills extracts
+    the `if (toggles.willr)` block via balanced-brace parsing; pins 2
+    BaselineSeries + 3 setData(willrData) (both fills + line share willr
+    data); baseValue -20/-80 via regex; lineVisible:false + no inline
+    rgba + no title in each BaselineSeries arg region (extracted via
+    balanced-delimiter `_add_series_arg_regions`); green-top/red-bottom
+    COLORS constants; %R LineSeries added after BaselineSeries (on top);
+    2 createPriceLine guides; stochK #212121 / stochD #e53935. Non-vacuous.
+
+- Non-blocking advisories (informational, not defects):
+  - A1: the two BaselineSeries share the willr data array, so the
+    overbought fill also faintly shades the region between -20 and the
+    %R line whenever %R is below -20 (topFillColor transparent there ->
+    no visible fill) — verified the transparent opposite fills correctly
+    suppress the unwanted side. Behaviour matches the stockcharts
+    reference (shade only the excursion beyond the threshold).
+  - A2: `lineVisible:false` is the chosen invisibility mechanism (not
+    transparent line colors); confirmed honored by vendored v5.0.8. The
+    contract's fallback ("if supported else transparent line colors")
+    was not needed.
+
+Status: **LC-T6 APPROVED by Challenger C — no blocking findings.
+Awaiting Critic D review and orchestrator live smoke of the %R zone
+shading + slow-stoch panes.**
 
 ## LC-T6 — Executor completion (2026-12-19): slow stochastic + %R zone fills
 
