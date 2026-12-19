@@ -6514,7 +6514,7 @@
     "id": "LC-T9",
     "title": "Deep Dive fundamentals panel UI: best-effort panel below chart in report_app (ticker-change fetch, prefs toggle, graceful states)",
     "role": "executor",
-    "status": "todo",
+    "status": "in_progress",
     "depends_on": [
       "LC-T8"
     ],
