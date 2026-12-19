@@ -1,6 +1,100 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-09 (Orchestrator: n8n fit advisory — no code change)
+Last Updated: 2026-12-19 (Critic D: LC-T4 FINAL ACCEPTANCE PASS)
 Current Branch: main
+
+## LC-T4 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
+
+**CRITIC-D verdict: ACCEPTED.** Trusted nothing from B or C; re-ran
+every acceptance criterion in the critic session and independently
+audited the volume-merge root-cause fix, primitive zOrder layering in
+the vendored v5.0.8 bundle, visible-range recalc triggers, test
+non-vacuousness, and commit scope. (HEAD a102775; implementation
+commit f7101d4.)
+
+- `python scripts/poll_tasks.py --verify LC-T4` — **ALL PASS, 4/4,
+  exit 0** (run in the critic session):
+  - AC1 `pytest tests/test_lightweight_deep_dive_component.py -q` —
+    **66 passed in 1.74s** inside the wrapper; independently re-run
+    standalone: **66 passed in 1.88s**, EXIT=0.
+  - AC2 profile visual contract — `profile visual contract present`
+    (exit 0); independently confirmed by grep/read: `zOrder` at
+    deep_dive_chart.js:199-201 returning `'bottom'`,
+    `subscribeVisibleLogicalRangeChange` at :707-709,
+    `requestAnimationFrame` at :333, `PROFILE_MAX_PX` grep exit=1
+    (absent), `PROFILE_MAX_FRACTION = 0.7` at :66.
+  - AC3 nested `--verify LC-T2R` — ALL PASS 4/4 inside the wrapper
+    (protocol regression green).
+  - AC4 `check_loops --src-dir src` — exit 0 inside wrapper;
+    independently re-run: `No unjustified loops found. (18 files
+    checked)`, EXIT=0.
+- Scope (`git show --stat` on f7101d4, fd107cd, 67f2aa1, aba0358):
+  implementation commit f7101d4 touches ONLY declared output_files
+  `scripts/lightweight_deep_dive/frontend/deep_dive_chart.js`
+  (+46/-11) and `tests/test_lightweight_deep_dive_component.py`
+  (+212) plus blackboard (EVENTS.log, TASKS.json, LC-T4.lock removal).
+  fd107cd/67f2aa1/aba0358 are blackboard-only. The unrelated
+  `docs/rra/*` working-tree modifications are from the 12-18/12-19
+  RRA pipeline runs, not LC-T4. No stray `src/`/`tests/`/`scripts/`
+  edits.
+- Volume-merge root-cause audit (independent read + diff): the diff
+  removes `state.candles = candles` (raw, no `.volume`) and adds
+  `state.candles = candles.map(...)` at :606-617 merging
+  `volume: vol` via `volumeMap.get(c.time)` — `volumeMap =
+  indexByTime(series.volume)` (:597) keys by `p.time`
+  (indexByTime :347-357), the same key source the proven-working
+  volume pane uses (:619-631). Missing/NaN volume -> `vol=0`, filtered
+  by `isFinite(vol) && vol > 0` (:164). `candleSeries.setData(candles)`
+  (:594) uses the RAW array — candlestick rendering unaffected.
+  Defect mechanics confirmed: pre-fix `Number(undefined)`->NaN->all
+  bins 0->`maxVolume` 0->`_draw` early-return (:247-255).
+- Layering audit: `_paneView.zOrder` (:199-201) returns `'bottom'`;
+  vendored bundle honors `paneView.zOrder?.() ?? "normal"` and the
+  pane-sort comparator `"top"===r&&"top"!==h||"normal"===r&&"bottom"===h`
+  gives bottom<normal<top — profile draws behind 'normal'
+  candlesticks. `paneViews()` -> `[this._paneView]` (:227-229);
+  `attachPrimitive` on `candleSeries` (:701) inside the
+  `toggles.volume_profile` gate (:697); `autoscaleInfo -> null`
+  (:233-235).
+- Width/style audit: `PROFILE_MAX_PX` removed entirely (grep exit=1);
+  `PROFILE_MAX_FRACTION = 0.7` (:66); `_draw` uses `maxWidth =
+  paneWidth * PROFILE_MAX_FRACTION` (:259) with NO `Math.min` cap;
+  bar width `(bin.volume / profile.maxVolume) * maxWidth` (:287);
+  `fillRect(PROFILE_ANCHOR_X=0, y, w, h)` (:289); fills
+  `rgba(33,150,243,0.25)` / POC `rgba(33,150,243,0.55)` (:56-57);
+  typical-price `(h+l+c)/3` (:123) and clamp(24,80,h/8) (:113-119)
+  preserved.
+- Dynamic recalc audit: `visibleBars()` (:301-315) clamps
+  floor/ceil of `getVisibleLogicalRange()` to `[0,len-1]`, slices
+  `state.candles`; `scheduleVolumeProfileRecalc` (:328-342) rAF-
+  throttles via `rafPending` and recomputes from
+  `visibleBars()+mainPaneHeightPx()`; triggers: post-attach kick
+  (:710), `subscribeVisibleLogicalRangeChange` (:707-709),
+  `ResizeObserver` (:723-737, recalc at :734); `destroyChart`
+  (:486-514) disconnects the observer and resets all profile state
+  — data replacement re-subscribes fresh.
+- Protocol audit: exactly ONE `window.parent.postMessage` (count=1)
+  inside `postToHost` (:95-98) stamping
+  `Object.assign({}, message, {isStreamlitMessage:true})` — the diff
+  does not touch postToHost; `componentReady` (:768) and
+  `setFrameHeight` (:106) unchanged.
+- Tests non-vacuous (independent read, test file :619-810): the 14
+  new LC-T4 tests use balanced-delimiter extraction
+  (`_extract_property_object`, `_extract_method_body`,
+  `_extract_function_body`, `_balanced_region`) on the ACTUAL
+  `_paneView`/`_draw`/`renderPayload`/`visibleBars`/
+  `scheduleVolumeProfileRecalc` bodies — not token greps.
+  `test_merged_bars_produce_nonzero_profile` is a behavioral mirror
+  asserting `max_volume > 0` for the merged path AND `max_volume == 0`
+  for the defective path (fails pre-fix, passes post-fix);
+  `test_visible_range_semantics` mirrors clamp/slice edge cases
+  (zoom, clamp-past-ends, inverted, null-range);
+  `TestVolumeProfileProtocolPreserved` resolves real envelopes and
+  pins `isStreamlitMessage:true` on each.
+- Out-of-scope note: orchestrator live visual smoke still pending —
+  static ACs prove the contract is implemented; on-screen perception
+  is verified separately by the orchestrator.
+
+Status: **LC-T4 accepted by Critic D — FINAL ACCEPTANCE PASS.**
 
 ## LC-T4 — Executor B completion (2026-12-08): reference-style dynamic volume profile
 
