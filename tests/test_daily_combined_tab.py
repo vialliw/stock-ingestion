@@ -309,7 +309,9 @@ class TestBuildDailyHistorySql:
 class TestBuildDayListSql:
     def test_contents(self):
         sql = report_app.build_day_list_sql()
-        assert "SELECT Date AS day FROM daily_close" in sql
+        # DISTINCT — one row per ticker would otherwise consume the
+        # whole LIMIT on the newest day.
+        assert "SELECT DISTINCT Date AS day FROM daily_close" in sql
         assert "ORDER BY day DESC" in sql
         assert "LIMIT 260" in sql
 
@@ -400,7 +402,7 @@ class TestGranularityWiring:
         fold = spec["transform"][0]["fold"]
         assert fold == ["latest_volume", "avg_day_volume"]
         domain = spec["encoding"]["color"]["scale"]["domain"]
-        assert domain == ["latest_volume", "avg_day_volume"]
+        assert domain == ["Latest", "Avg"]
 
 
 # ==================================================================

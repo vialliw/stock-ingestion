@@ -2163,13 +2163,15 @@ def build_daily_history_sql(
 
 def build_day_list_sql(limit: int = _WC2_AS_OF_WEEKS_LIMIT) -> str:
     """Session dates present in ``daily_close`` for the daily tab's
-    as-of dropdown — newest first; ``limit`` caps how far back the
-    dropdown reaches (~1 trading year at the default)."""
+    as-of dropdown — DISTINCT (one row per ticker otherwise consumes
+    the whole LIMIT on the newest day), newest first; ``limit`` caps
+    how far back the dropdown reaches (~1 trading year at the
+    default)."""
     limit = int(_require_number("limit", limit))
     if limit <= 0:
         raise ValueError(f"limit must be a positive int, got {limit}")
     return (
-        "SELECT Date AS day "
+        "SELECT DISTINCT Date AS day "
         "FROM daily_close "
         f"ORDER BY day DESC LIMIT {limit}"
     )
@@ -2211,7 +2213,7 @@ def _enhanced_rvol_bar_spec(df: pd.DataFrame, accel: float, strong_accel: float)
                     "y": {
                         "field": "rvol",
                         "type": "quantitative",
-                        "axis": {"title": "RVOL (week vol / avg week vol)"},
+                        "axis": {"title": "RVOL (latest vol / avg vol)"},
                     },
                     "color": {
                         "field": "volume_regime",
@@ -2290,7 +2292,7 @@ def _enhanced_quadrant_spec(df: pd.DataFrame) -> dict:
                     "x": {
                         "field": "pct_change",
                         "type": "quantitative",
-                        "axis": {"title": "Weekly % change"},
+                        "axis": {"title": "% change"},
                     },
                     "y": {
                         "field": "relative_dollar_vol",
@@ -2332,7 +2334,13 @@ def _enhanced_volume_grouped_spec(
             {
                 "fold": ["latest_volume", avg_col],
                 "as": ["Measure", "Shares"],
-            }
+            },
+            {
+                "calculate": (
+                    f'datum.Measure == "latest_volume" ? "Latest" : "Avg"'
+                ),
+                "as": "Measure",
+            },
         ],
         "mark": {"type": "bar"},
         "encoding": {
@@ -2347,7 +2355,7 @@ def _enhanced_volume_grouped_spec(
                 "field": "Measure",
                 "type": "nominal",
                 "scale": {
-                    "domain": ["latest_volume", avg_col],
+                    "domain": ["Latest", "Avg"],
                     "range": ["#2a7fd4", "#b8c4cc"],
                 },
                 "legend": {"title": ""},
@@ -2372,8 +2380,8 @@ def _enhanced_candlestick_spec(
     hist_df: pd.DataFrame,
     *,
     pfx: str = "week",
-    noun: str = "Week",
-    axis_title: str = "Weekly close",
+    noun: str = "Date",
+    axis_title: str = "Close",
 ) -> dict:
     """OHLC candlesticks over a volume-bar sub-pane (vconcat).
 
@@ -2501,8 +2509,8 @@ _VOLUME_GRANS = {
         "avg_vol_col": "avg_week_volume",
         "display_columns": _WC2_DISPLAY_COLUMNS,
         "candle_pfx": "week",
-        "candle_noun": "Week",
-        "candle_axis": "Weekly close",
+        "candle_noun": "Date",
+        "candle_axis": "Close",
         "lookback_label": "Lookback weeks",
         "as_of_label": "As of week ending",
         "as_of_key": "as_of_week",
@@ -2526,8 +2534,8 @@ _VOLUME_GRANS = {
         "avg_vol_col": "avg_day_volume",
         "display_columns": _DC2_DISPLAY_COLUMNS,
         "candle_pfx": "day",
-        "candle_noun": "Day",
-        "candle_axis": "Daily close",
+        "candle_noun": "Date",
+        "candle_axis": "Close",
         "lookback_label": "Lookback days",
         "as_of_label": "As of day ending",
         "as_of_key": "as_of_day",
