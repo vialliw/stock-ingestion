@@ -9099,4 +9099,4 @@ Evidence map:
     "passed": true,
     "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2710 passed, 2 warnings in 210.85s (0:03:30)\n"
   }
-]
+][2026-12-20T17:56:07+00:00] [ORCHESTRATOR-DEVIN] EWC-T1 done (6683622; verify 4/4 ACs incl. full suite 2710). Single-agent per user override. Code 68dd835, docs fdbbd07. Next: EWC-T2 parity gate needs live app + user satisfaction.

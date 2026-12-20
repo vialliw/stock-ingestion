@@ -1,6 +1,39 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-20 (OpenCode orchestrator: LC-T8/LC-T9/LC-T10 fundamentals cycle COMPLETE — all Critic D PASS)
+Last Updated: 2026-12-20 (Devin orchestrator: EWC-T1 DONE — single-agent implementation under explicit user override "orchestrator may code")
 Current Branch: main
+
+## EWC-T1 complete (2026-12-20, Devin orchestrator single-agent)
+
+User approved all orchestrator review recommendations and authorized
+direct implementation (token saving — no B/C/D subagents this cycle).
+
+- Done: **EWC-T1** Enhanced Weekly Combined tab — code `68dd835`,
+  spec/doc revisions `fdbbd07`, closed `6683622` (verify 4/4 ACs:
+  focused 165 passed, contract ok, loop gate exit 0, full suite
+  **2,710 passed**). Lock released.
+- New first tab `Weekly — Combined (Enhanced)`; legacy
+  `Weekly — Combined Regimes` untouched in position 2; Deep Dive last.
+  Same `build_weekly_combined_sql`, same defaults, `wc2_*` keys.
+- Shipped: header context line, 5-metric KPI strip (Total Screened on
+  RAW df, others filtered), collapsed params expander, regime
+  multiselect + ticker search, Strong-Acceleration callout (top 1 by
+  relative_dollar_vol), sortable numeric master table via
+  numeric-dtype display df + pandas Styler (abbrev formats, regime/
+  pct/rvol coloring — Streamlit renders Styler text/color but not
+  data bars), master-detail card with 30W sparkline
+  (`build_weekly_history_sql`, DATE_TRUNC('week') consistent with the
+  report's own bucketing, bounds-checked selection), 4 Vega-Lite
+  charts (rvol bar w/ param-driven threshold rules, regime donut,
+  quadrant scatter w/ guides, grouped latest-vs-avg volume), Excel/CSV
+  exports on raw df + copy-tickers, interpretation guide reuse.
+- Spec deviations fixed vs opencode's draft note: formatted-strings
+  table (would have broken column sorting) → numeric + Styler;
+  Total Screened filtered→raw; AC2 command rewritten cmd-safe (was
+  un-runnable `\\u2014`/`\"` mix under `shell=True`). Plan doc renamed
+  F12→EWC and gained a revision + descoped-items section.
+- Remaining (registered in plan, NOT started): **EWC-T2** parity
+  verification + user satisfaction gate; **EWC-T3** legacy-tab
+  deletion after that gate.
 
 ## OPENCODE handoff (2026-12-20)
 
