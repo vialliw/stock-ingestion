@@ -83,6 +83,17 @@ def _combined_df() -> pd.DataFrame:
     )
 
 
+def _weeks_df() -> pd.DataFrame:
+    """Week-ending dates as build_week_list_sql returns (DESC)."""
+    return pd.DataFrame(
+        {
+            "week_end": pd.to_datetime(
+                ["2026-12-18", "2026-12-11", "2026-12-04"]
+            )
+        }
+    )
+
+
 def _history_df() -> pd.DataFrame:
     """Newest-first weekly OHLCV history as build_weekly_history_sql
     returns it."""
@@ -144,6 +155,10 @@ def _fake_st(overrides=None, session_state=None, selection=None):
     st.multiselect.side_effect = lambda label, options=None, **kw: _resolve(
         kw["key"], kw.get("default", list(options or []))
     )
+    st.selectbox.side_effect = lambda label, options=None, **kw: _resolve(
+        kw["key"],
+        list(options or [])[kw.get("index", 0)] if options else None,
+    )
     st.text_input.side_effect = lambda label, **kw: _resolve(
         kw["key"], kw.get("value", "")
     )
@@ -152,14 +167,25 @@ def _fake_st(overrides=None, session_state=None, selection=None):
     return st
 
 
-def _patch_fetch(monkeypatch, df, hist=None):
+_NO_WEEKS = object()
+
+
+def _patch_fetch(monkeypatch, df, hist=None, weeks=_NO_WEEKS):
     """Replace ``cached_fetch_dataframe`` with a recorder: returns
-    ``hist`` for arg_max history queries, ``df`` otherwise."""
+    ``hist`` for arg_max history queries, ``weeks`` for the as-of
+    week-list query (``_weeks_df()`` by default — pass ``weeks=None``
+    to emulate the list fetch failing), ``df`` otherwise."""
+    if weeks is _NO_WEEKS:
+        weeks = _weeks_df()
     calls = []
 
     def fake_fetch(st, sql, config):
         calls.append(sql)
-        return hist if "arg_max" in sql else df
+        if "arg_max" in sql:
+            return hist
+        if "AS week_end FROM" in sql:
+            return weeks
+        return df
 
     monkeypatch.setattr(report_app, "cached_fetch_dataframe", fake_fetch)
     return calls
@@ -179,6 +205,7 @@ def _widget_keys(st):
     for attr in (
         "number_input",
         "multiselect",
+        "selectbox",
         "text_input",
         "button",
         "download_button",
@@ -464,6 +491,46 @@ class TestBuildWeeklyHistorySql:
         with pytest.raises((ValueError, TypeError)):
             report_app.build_weekly_history_sql("AAPL", weeks)
 
+    def test_as_of_bounds_history(self):
+        sql = report_app.build_weekly_history_sql(
+            "AAPL", as_of="2026-12-11"
+        )
+        assert "WHERE Ticker = 'AAPL' AND Date <= '2026-12-11'" in sql
+        sql = report_app.build_weekly_history_sql("AAPL")
+        assert "Date <=" not in sql
+
+    def test_bad_as_of_raises(self):
+        for bad in ("2026/12/11", "Dec 11", "'; DROP", 20261211):
+            with pytest.raises(ValueError):
+                report_app.build_weekly_history_sql("AAPL", as_of=bad)
+            with pytest.raises(ValueError):
+                report_app.build_weekly_combined_sql(as_of=bad)
+
+
+class TestAsOfWeekSql:
+    def test_week_list_sql(self):
+        sql = report_app.build_week_list_sql()
+        assert "MAX(Date) AS week_end" in sql
+        assert "DATE_TRUNC('week', Date)" in sql
+        assert "ORDER BY week_end DESC" in sql
+        assert "LIMIT 260" in sql
+
+    def test_as_of_bounds_combined_sql(self):
+        sql = report_app.build_weekly_combined_sql(as_of="2026-12-11")
+        assert "WHERE Date <= '2026-12-11'" in sql
+        sql = report_app.build_weekly_combined_sql()
+        assert "Date <=" not in sql
+
+    def test_week_end_options(self):
+        opts = report_app._week_end_options(_weeks_df())
+        assert [str(d) for d in opts] == [
+            "2026-12-18",
+            "2026-12-11",
+            "2026-12-04",
+        ]
+        assert report_app._week_end_options(None) == []
+        assert report_app._week_end_options(pd.DataFrame({"x": [1]})) == []
+
 
 class TestSelectedRowIndex:
     def test_selection_object(self):
@@ -561,9 +628,11 @@ class TestRenderEndToEnd:
             st, _config(tmp_path)
         )
 
-        # One combined-report fetch; no history query without selection.
-        assert len(calls) == 1
-        assert "FROM" in calls[0] and "arg_max" not in calls[0]
+        # Two fetches: the as-of week list, then the combined report.
+        # No history query without a selection.
+        assert len(calls) == 2
+        assert "AS week_end" in calls[0]
+        assert "week_rank" in calls[1]
 
         # Parameters expander rendered COLLAPSED.
         exp_calls = [
@@ -661,8 +730,8 @@ class TestRenderEndToEnd:
         )
 
         # Exactly one extra fetch — SHOP's history.
-        assert len(calls) == 2
-        assert "Ticker = 'SHOP'" in calls[1]
+        assert len(calls) == 3
+        assert "Ticker = 'SHOP'" in calls[2]
 
         # Detail card shows ticker + regime.
         headings = [str(c.args[0]) for c in st.markdown.call_args_list]
@@ -687,7 +756,7 @@ class TestRenderEndToEnd:
         report_app._render_weekly_combined_enhanced_tab(
             st, _config(tmp_path)
         )
-        assert len(calls) == 1  # no history query
+        assert len(calls) == 2  # weeks + main; no history query
         assert "Select a row to see detail." in _captions(st)
 
     def test_history_failure_shows_caption_never_raises(
@@ -737,7 +806,7 @@ class TestRenderEndToEnd:
         assert _metrics(st)
         assert st.dataframe.call_count == 0
         assert st.vega_lite_chart.call_count == 0
-        assert len(calls) == 1
+        assert len(calls) == 2  # weeks + main; no history query
 
     def test_fetch_none_error_path(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, None)
@@ -776,6 +845,67 @@ class TestRenderEndToEnd:
         )
         warnings = [str(c.args[0]) for c in st.warning.call_args_list]
         assert any("Inverted thresholds" in w for w in warnings)
-        # Widget values flowed into the generated SQL.
-        assert "week_rank <= 20" in calls[0]
-        assert "dollar_rank <= 25" in calls[0]
+        # Widget values flowed into the generated SQL (calls[0] is the
+        # week-list query; the combined report SQL is the other call).
+        main_sql = [c for c in calls if "week_rank" in c][0]
+        assert "week_rank <= 20" in main_sql
+        assert "dollar_rank <= 25" in main_sql
+
+    def test_as_of_selectbox_defaults_to_latest_week(
+        self, tmp_path, monkeypatch
+    ):
+        calls = _patch_fetch(monkeypatch, _combined_df())
+        st = _fake_st()
+        report_app._render_weekly_combined_enhanced_tab(
+            st, _config(tmp_path)
+        )
+        sb = [
+            c
+            for c in st.selectbox.call_args_list
+            if c.kwargs.get("key") == "wc2_as_of_week"
+        ]
+        assert len(sb) == 1
+        # Options are the SQL week_end dates, newest first.
+        options = sb[0].args[1]
+        assert [str(d) for d in options] == [
+            "2026-12-18",
+            "2026-12-11",
+            "2026-12-04",
+        ]
+        # Default (newest week) leaves the report SQL unbounded.
+        main_sql = [c for c in calls if "week_rank" in c][0]
+        assert "Date <=" not in main_sql
+
+    def test_as_of_selection_bounds_main_and_history_sql(
+        self, tmp_path, monkeypatch
+    ):
+        import datetime as _dt
+
+        calls = _patch_fetch(monkeypatch, _combined_df(), _history_df())
+        sel = SimpleNamespace(selection=SimpleNamespace(rows=[0]))
+        st = _fake_st(
+            selection=sel,
+            overrides={"wc2_as_of_week": _dt.date(2026, 12, 11)},
+        )
+        report_app._render_weekly_combined_enhanced_tab(
+            st, _config(tmp_path)
+        )
+        main_sql = [c for c in calls if "week_rank" in c][0]
+        assert "WHERE Date <= '2026-12-11'" in main_sql
+        # The detail-card candle history is bounded the same way.
+        hist_sql = [c for c in calls if "arg_max" in c][0]
+        assert "AND Date <= '2026-12-11'" in hist_sql
+
+    def test_weeks_fetch_failure_hides_selectbox(
+        self, tmp_path, monkeypatch
+    ):
+        calls = _patch_fetch(monkeypatch, _combined_df(), weeks=None)
+        st = _fake_st()
+        report_app._render_weekly_combined_enhanced_tab(
+            st, _config(tmp_path)
+        )
+        # No selectbox rendered; report still renders unbounded.
+        assert st.selectbox.call_count == 0
+        main_sql = [c for c in calls if "week_rank" in c][0]
+        assert "Date <=" not in main_sql
+        assert _metrics(st)

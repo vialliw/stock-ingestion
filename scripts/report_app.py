@@ -335,6 +335,11 @@ _TAB_WC_FILENAME = "weekly_combined_regimes.xlsx"
 # ------------------------------------------------------------------
 
 
+# YYYY-MM-DD literal validation — as-of dates are formatted into SQL
+# text, so anything outside this shape never reaches a query.
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def _require_number(name: str, value) -> float:
     """Return ``value`` as a float after rejecting non-numerics.
 
@@ -751,13 +756,25 @@ You can tighten the threshold easily (e.g. change `1.8` to `2.0` or `2.5` if you
 # ------------------------------------------------------------------
 
 
-def _weekly_cte_prefix(lookback: int) -> str:
+def _weekly_cte_prefix(lookback: int, as_of: Optional[str] = None) -> str:
     """Return the shared weekly CTE prologue (through ``latest_week``).
 
     ``lookback`` bounds the trailing number of *weeks* averaged in
     ``avg_metrics`` — it is a validated int by the time it gets here,
-    so it is safe to format into the SQL text.
+    so it is safe to format into the SQL text.  ``as_of`` is an
+    optional ``YYYY-MM-DD`` bound applied at ``daily_base``, so the
+    whole aggregation — weekly bars, lookback averages AND the
+    "latest" week — reflects only data available on or before that
+    date (the Volume tab's as-of-week control).  ``None`` keeps the
+    historical behaviour (data through the latest bar).
     """
+    as_of_clause = ""
+    if as_of is not None:
+        if not isinstance(as_of, str) or not _ISO_DATE_RE.fullmatch(as_of):
+            raise ValueError(
+                f"as_of must be a 'YYYY-MM-DD' date string, got {as_of!r}"
+            )
+        as_of_clause = f"\n  WHERE Date <= '{as_of}'"
     return f"""
 WITH daily_base AS (
   SELECT
@@ -769,7 +786,7 @@ WITH daily_base AS (
     "Close",
     Volume,
     ((Open + High + Low + "Close") / 4.0) * Volume AS trade_money
-  FROM daily_close
+  FROM daily_close{as_of_clause}
 ),
 
 -- Aggregate into weekly bars (weeks start Monday via DATE_TRUNC)
@@ -839,6 +856,7 @@ def build_weekly_combined_sql(
     accel: float = DEFAULT_ACCEL,
     decel: float = DEFAULT_WEEKLY_DECEL,
     strong_decel: float = DEFAULT_WEEKLY_STRONG_DECEL,
+    as_of: Optional[str] = None,
 ) -> str:
     """Weekly combined report — all four non-Normal regimes among the
     ``top_k`` most-liquid names, regime-priority ordering.
@@ -856,6 +874,9 @@ def build_weekly_combined_sql(
     decel = float(_require_number("decel", decel))
     strong_decel = float(_require_number("strong_decel", strong_decel))
 
+    # ``as_of`` is validated inside ``_weekly_cte_prefix`` where it is
+    # formatted into the daily_base bound.
+
     # NOTE — deliberate deviation from the source md: its own SQL ranks
     # the ORDER BY priorities Deceleration=3 / Strong Deceleration=4,
     # but the same md's interpretation guide gives the recommended
@@ -863,7 +884,7 @@ def build_weekly_combined_sql(
     # Strong Deceleration -> Deceleration.  PM approved matching the
     # guide, so Strong Deceleration ranks third below.
     return (
-        _weekly_cte_prefix(lookback)
+        _weekly_cte_prefix(lookback, as_of)
         + f""",
 combined AS (
   SELECT
@@ -1818,22 +1839,34 @@ def _enhanced_table_styler(
     return styler
 
 
-def build_weekly_history_sql(ticker: str, weeks: int = _WC2_HISTORY_WEEKS) -> str:
+def build_weekly_history_sql(
+    ticker: str,
+    weeks: int = _WC2_HISTORY_WEEKS,
+    as_of: Optional[str] = None,
+) -> str:
     """Per-ticker weekly OHLC + volume history for the detail-card
     candlestick chart.
 
     Uses the same ``DATE_TRUNC('week')`` Monday-start bucketing as
-    ``_weekly_cte_prefix`` so sparkline weeks line up with the report's
+    ``_weekly_cte_prefix`` so candle weeks line up with the report's
     own weekly bars.  Returns the newest ``weeks`` weeks DESC — the
     renderer reverses to ASC for display.  ``ticker`` must match the
     ``_WC2_TICKER_RE`` whitelist; anything else raises ``ValueError``
-    before it can reach SQL text.
+    before it can reach SQL text.  ``as_of`` (optional ``YYYY-MM-DD``)
+    bounds the history so the candles end at the selected week.
     """
     if not isinstance(ticker, str) or not _WC2_TICKER_RE.fullmatch(ticker):
         raise ValueError(f"invalid ticker for history query: {ticker!r}")
     weeks = int(_require_number("weeks", weeks))
     if weeks <= 0:
         raise ValueError(f"weeks must be a positive int, got {weeks}")
+    where = f"WHERE Ticker = '{ticker}'"
+    if as_of is not None:
+        if not isinstance(as_of, str) or not _ISO_DATE_RE.fullmatch(as_of):
+            raise ValueError(
+                f"as_of must be a 'YYYY-MM-DD' date string, got {as_of!r}"
+            )
+        where += f" AND Date <= '{as_of}'"
     return (
         "SELECT DATE_TRUNC('week', Date) AS week_start, "
         "(ARRAY_AGG(Open ORDER BY Date ASC))[1] AS week_open, "
@@ -1841,8 +1874,38 @@ def build_weekly_history_sql(ticker: str, weeks: int = _WC2_HISTORY_WEEKS) -> st
         "MIN(Low) AS week_low, "
         'arg_max("Close", Date) AS week_close, '
         "SUM(Volume) AS week_volume "
-        f"FROM daily_close WHERE Ticker = '{ticker}' "
+        f"FROM daily_close {where} "
         f"GROUP BY 1 ORDER BY 1 DESC LIMIT {weeks}"
+    )
+
+
+_WC2_AS_OF_WEEKS_LIMIT = 260
+
+
+def build_week_list_sql(limit: int = _WC2_AS_OF_WEEKS_LIMIT) -> str:
+    """Week-ending dates present in ``daily_close`` for the as-of-week
+    dropdown — same ``DATE_TRUNC('week')`` bucketing as the report so
+    every listed week maps exactly onto a report period.  Newest
+    first; ``limit`` caps how far back the dropdown reaches."""
+    limit = int(_require_number("limit", limit))
+    if limit <= 0:
+        raise ValueError(f"limit must be a positive int, got {limit}")
+    return (
+        "SELECT MAX(Date) AS week_end "
+        "FROM daily_close "
+        "GROUP BY DATE_TRUNC('week', Date) "
+        f"ORDER BY week_end DESC LIMIT {limit}"
+    )
+
+
+def _week_end_options(weeks_df) -> list:
+    """``date`` objects for the as-of dropdown, in SQL (DESC) order."""
+    if weeks_df is None or "week_end" not in getattr(weeks_df, "columns", []):
+        return []
+    return (
+        pd.to_datetime(weeks_df["week_end"], errors="coerce")
+        .dropna()
+        .dt.date.tolist()
     )
 
 
@@ -2203,6 +2266,40 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     ):
         st.warning(msg)
 
+    # Filters row — declared BEFORE the SQL build because the as-of
+    # week selectbox feeds the query itself.  The weeks dropdown is a
+    # separate cached fetch; when it fails the selectbox is skipped and
+    # the report behaves exactly as before (latest week).
+    weeks_df = cached_fetch_dataframe(st, build_week_list_sql(), config)
+    week_options = _week_end_options(weeks_df)
+
+    filter_left, filter_mid, filter_right = st.columns([2, 1, 1])
+    with filter_left:
+        regimes = st.multiselect(
+            "Regimes",
+            list(_WC2_REGIMES),
+            default=list(_WC2_REGIMES),
+            key="wc2_regime_filter",
+        )
+    with filter_mid:
+        as_of = None
+        if week_options:
+            chosen = st.selectbox(
+                "As of week ending",
+                week_options,
+                index=0,
+                format_func=lambda d: d.strftime("%b %d, %Y"),
+                key="wc2_as_of_week",
+            )
+            # Selecting the newest week is the unbounded default —
+            # keeps the default SQL (and its cache entry) unchanged.
+            if chosen is not None and chosen != week_options[0]:
+                as_of = chosen.strftime("%Y-%m-%d")
+    with filter_right:
+        search = st.text_input(
+            "Ticker search", value="", key="wc2_search"
+        )
+
     try:
         sql = build_weekly_combined_sql(
             lookback=lookback,
@@ -2211,6 +2308,7 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             accel=accel,
             decel=decel,
             strong_decel=strong_decel,
+            as_of=as_of,
         )
     except (TypeError, ValueError) as exc:
         st.error(f"Invalid parameters: {exc}")
@@ -2232,19 +2330,6 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
         )
         return
 
-    # Filters row — KPIs/table/charts/callout all follow these.
-    filter_left, filter_right = st.columns(2)
-    with filter_left:
-        regimes = st.multiselect(
-            "Regimes",
-            list(_WC2_REGIMES),
-            default=list(_WC2_REGIMES),
-            key="wc2_regime_filter",
-        )
-    with filter_right:
-        search = st.text_input(
-            "Ticker search", value="", key="wc2_search"
-        )
     filtered = filter_combined_df(df, regimes, search)
 
     kpis = compute_combined_kpis(filtered)
@@ -2335,7 +2420,11 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             )
             try:
                 hist = cached_fetch_dataframe(
-                    st, build_weekly_history_sql(ticker, _WC2_HISTORY_WEEKS), config
+                    st,
+                    build_weekly_history_sql(
+                        ticker, _WC2_HISTORY_WEEKS, as_of=as_of
+                    ),
+                    config,
                 )
             except Exception:
                 hist = None
