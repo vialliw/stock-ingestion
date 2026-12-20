@@ -23,14 +23,14 @@ from the fundamental_stock_ranking Ticker Fundamentals API
   for LC-T9 and A1-A4 for LC-T8 are recorded in their STATE sections.
 - Done: LC-T10 layout swap + side-by-side tables — B `deeed7f`, C APPROVED
   `39d4e6e` (incl. mutation proof of table-order tests), D PASS `e6ff89e`
-  (2,661-test suite), `--done` closing at time of writing. Visual order is
+  (2,661-test suite), closed `c5eed7d`. Visual order is
   now chart -> Deep Dive controls -> Fundamentals; Factors / Quality
   cohorts / Valuation (row 1) and Risk / Reasons (row 2, `[1, 2]`) render
   as `st.table`s left-to-right. Mechanical deviation: 6-line `_fake_st`
   columns-spec extension in `tests/test_deep_dive_integration.py`
   (audited legitimate by C and D). Advisories A1-A3 non-blocking.
-- In flight: nothing. LC-T8/T9/T10 all Critic-D PASS; no open claims
-  once the LC-T10 `--done` commit lands.
+- In flight: nothing. LC-T8/T9/T10 all Critic-D PASS and closed; no open
+  claims or locks.
 - Remaining: none for this request. Follow-ups NOT started:
   fundamentals snapshot date-picker via `/dates`; starting/registering the
   fundamentals `serve-api` service (other repo; currently NOT running —
