@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-20 (Devin orchestrator: Volume tab as-of week parameter shipped — single-agent under explicit user override "orchestrator may code")
+Last Updated: 2026-12-20 (Devin orchestrator: Daily Volume Acceleration/Deceleration tab shipped — single-agent under explicit user override "orchestrator may code")
 Current Branch: main
 
 ## EWC-T1 complete (2026-12-20, Devin orchestrator single-agent)
@@ -62,6 +62,21 @@ direct implementation (token saving — no B/C/D subagents this cycle).
   since widget values feed the query; weeks-fetch failure hides
   the selectbox and keeps latest behavior. +10 tests (58 in the
   tab file), full suite **2,712 passed**.
+- **Daily Volume Acceleration/Deceleration tab** (2026-12-20,
+  `0102f14` code, `f016a81` docs, user-directed, orchestrator-coded):
+  second tab, same functionality as the weekly tab at session
+  granularity. Shared renderer `_render_volume_combined_tab` driven
+  by `_VOLUME_GRANS["week"|"day"]` (SQL builders, key prefixes
+  `wc2_`/`dc2_`, labels, display maps, guides, export names). New:
+  `_daily_cte_prefix` (sessions as bars — no DATE_TRUNC),
+  `build_daily_combined_sql` (honest `day_*`/`latest_day`/
+  `avg_day_volume` output columns), `build_daily_history_sql`,
+  `build_day_list_sql`; `_period_end_options` generalizes
+  `_week_end_options`; `_DC2_DISPLAY_COLUMNS`; candlestick/
+  grouped-volume specs take `pfx`/`avg_col`. Also: first tab renamed
+  **"Weekly Volume Acceleration/Deceleration"**, as-of selectbox
+  format `yyyy/mm/dd`. New `tests/test_daily_combined_tab.py` (28
+  tests); full suite **2,740 passed**. App now has 9 tabs.
 - Remaining: none for the EWC cycle.
 
 ## OPENCODE handoff (2026-12-20)
