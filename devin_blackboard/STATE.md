@@ -33,9 +33,21 @@ direct implementation (token saving — no B/C/D subagents this cycle).
   Total Screened filtered→raw; AC2 command rewritten cmd-safe (was
   un-runnable `\\u2014`/`\"` mix under `shell=True`). Plan doc renamed
   F12→EWC and gained a revision + descoped-items section.
-- Remaining (registered in plan, NOT started): **EWC-T2** parity
-  verification + user satisfaction gate; **EWC-T3** legacy-tab
-  deletion after that gate.
+- **EWC-T2 gate satisfied** (2026-12-20): user verified the tab live
+  ("verification results are positive") and ordered legacy deletion —
+  explicit user satisfaction per the plan's gate.
+- Done: **EWC-T3** legacy removal, broader than planned per user
+  instruction — deleted ALL THREE legacy weekly tabs ("Weekly —
+  Combined Regimes", "Weekly — Acceleration", "Weekly — Deceleration")
+  incl. `_render_weekly_*_tab`, `build_weekly_accel/decel_sql`,
+  `WEEKLY_ACCEL/DECEL_GUIDE`, `_TAB_WA/_TAB_WD_*`; renamed the enhanced
+  tab to **"Volume Acceleration/Deceleration"** (still first, Deep
+  Dive last); moved the top-level "About / How to read these reports"
+  expander inside the tab merged with the interpretation guide
+  (BASIC_GUIDE + WEEKLY_COMBINED_GUIDE). Code `0f5a513`, docs
+  `d59df79`. Full suite **2,704 passed** (8 dead builder tests
+  removed, 2 wiring/About tests added). App now has 8 tabs.
+- Remaining: none for the EWC cycle.
 
 ## OPENCODE handoff (2026-12-20)
 
