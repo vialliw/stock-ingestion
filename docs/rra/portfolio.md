@@ -1,6 +1,6 @@
 # RRA Portfolio Backtest — 130/30 RRG rules book
 
-Generated: 2026-12-19T14:32:58 · rules version `cal-1.0` · calibrated_through: 2026-11-27
+Generated: 2026-12-20T12:29:47 · rules version `cal-1.0` · calibrated_through: 2026-11-27
 
 ## Methodology
 

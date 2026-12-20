@@ -8992,3 +8992,4 @@ Evidence map:
     "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2658 passed, 2 warnings in 229.60s (0:03:49)\n"
   }
 ]
+[2026-12-20T12:29:58.931738+00:00] [RRG-WEEKLY] published 35 file(s) -> https://github.com/vialliw/Relative-Rotation-Analysis-Dashboard/report (commit c58ed2b); skipped 6 unenriched; 0 remote deleted, 0 held
