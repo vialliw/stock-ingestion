@@ -1,5 +1,5 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-20 (Devin orchestrator: EWC-T1 DONE — single-agent implementation under explicit user override "orchestrator may code")
+Last Updated: 2026-12-20 (Devin orchestrator: Volume tab as-of week parameter shipped — single-agent under explicit user override "orchestrator may code")
 Current Branch: main
 
 ## EWC-T1 complete (2026-12-20, Devin orchestrator single-agent)
@@ -47,6 +47,21 @@ direct implementation (token saving — no B/C/D subagents this cycle).
   (BASIC_GUIDE + WEEKLY_COMBINED_GUIDE). Code `0f5a513`, docs
   `d59df79`. Full suite **2,704 passed** (8 dead builder tests
   removed, 2 wiring/About tests added). App now has 8 tabs.
+- **As-of week parameter** (2026-12-20, `8e8bf33`, user-designed +
+  approved, orchestrator-coded under standing override): new
+  `wc2_as_of_week` selectbox in the Volume tab filters row — user
+  picks the report's "as of" week-end from a dropdown (labels
+  `%b %d, %Y`, newest first). Options come from
+  `build_week_list_sql` (`MAX(Date)` per `DATE_TRUNC('week')`,
+  DESC, `LIMIT 260`); default = max week = unbounded SQL
+  (backward compatible). `as_of` (validated `YYYY-MM-DD`) is
+  injected as `WHERE Date <=` at `daily_base` in
+  `_weekly_cte_prefix`, so RVOL/averages genuinely reflect the
+  chosen week; same bound in `build_weekly_history_sql` for the
+  detail-card candles. Filters row moved ahead of the SQL build
+  since widget values feed the query; weeks-fetch failure hides
+  the selectbox and keeps latest behavior. +10 tests (58 in the
+  tab file), full suite **2,712 passed**.
 - Remaining: none for the EWC cycle.
 
 ## OPENCODE handoff (2026-12-20)
