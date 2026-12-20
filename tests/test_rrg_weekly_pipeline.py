@@ -679,7 +679,13 @@ def _run_publish(tmp_path, monkeypatch, src_files, remote_files,
     monkeypatch.setattr(rp, "EVENTS_LOG", tmp_path / "EVENTS.log")
     clone = tmp_path / "clone"
     monkeypatch.setattr(rp, "CLONE_DIR", clone)
-    monkeypatch.setattr(rp, "toast", lambda *a, **k: None)
+    toast_calls: list[str] = []
+
+    def _record_toast(message="", *a, **k):
+        toast_calls.append(str(message))
+
+    monkeypatch.setattr(rp, "toast", _record_toast)
+    _run_publish.toast_calls = toast_calls
 
     render_calls = []
 
@@ -1059,3 +1065,13 @@ class TestPortfolioArtifactClass:
             remote_files={})
         assert rc == 0
         assert remote == ["portfolio.html"]
+
+    def test_successful_publish_does_not_toast(self, tmp_path, monkeypatch):
+        """Regression: unattended weekly runs must stay silent on
+        success — toasts are reserved for failure paths."""
+        rc, remote, _ = _run_publish(
+            tmp_path, monkeypatch,
+            src_files={_R11_13: ENRICHED},
+            remote_files={})
+        assert rc == 0
+        assert _run_publish.toast_calls == []

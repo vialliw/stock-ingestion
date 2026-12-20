@@ -167,8 +167,10 @@ are deleted remotely).
 5. If diff → commit authored `devin-ai-integration[bot]
    <158243242+devin-ai-integration[bot]@users.noreply.github.com>` →
    push. Remote `auto_index.yaml` regenerates `REPORT_INDEX.md`.
-6. Cleanup temp clone; log to `devin_blackboard/EVENTS.log`; toast via
-   `scripts/notify_done.ps1` only when something was actually published.
+6. Cleanup temp clone; log to `devin_blackboard/EVENTS.log`. Toasts
+   via `scripts/notify_done.ps1` fire on failure paths only —
+   successful unattended publishes stay silent (changed after
+   weekly success toasts proved to be noise).
 
 ### Scheduling — `scripts/register_rrg_weekly.ps1` + `scripts/register_rrg_enrich.ps1`
 

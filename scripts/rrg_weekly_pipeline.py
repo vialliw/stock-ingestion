@@ -38,8 +38,9 @@ Phase C ``--publish``
     DATED artifact — ``*_YYYY-MM-DD_analysis_report.(md|html)`` —
     additionally requires ``--prune``, otherwise it is HELD), commit as
     ``devin-ai-integration[bot]``, push only on
-    diff, cleanup, EVENTS.log entry, toast via
-    ``scripts/notify_done.ps1`` only when published.
+    diff, cleanup, EVENTS.log entry. Toasts (via
+    ``scripts/notify_done.ps1``) fire on failure paths only —
+    successful unattended publishes stay silent.
 
 Usage:
     python scripts/rrg_weekly_pipeline.py --all        (default; cannot
@@ -329,7 +330,8 @@ def toast(message: str, title: str = "RRA weekly pipeline") -> None:
     """Windows toast via scripts/notify_done.ps1 (registered AUMID).
 
     Failures are reported on stderr but never raise — a notification
-    problem must not fail the pipeline.
+    problem must not fail the pipeline. Callers invoke this on
+    FAILURE paths only; successful publishes are logged, not toasted.
     """
     if not NOTIFY_SCRIPT.exists():
         print(f"WARNING: notify script missing: {NOTIFY_SCRIPT}",
@@ -786,9 +788,10 @@ def publish(dry_run: bool = False, prune: bool = False) -> int:
                   f"{REMOTE_URL}/report (commit {commit_sha}); "
                   f"skipped {len(plan['skip'])} unenriched; "
                   f"{len(deleted)} remote deleted, {len(held)} held")
-        toast(f"RRA weekly publish: {pushed} file(s) -> report/ "
-              f"({commit_sha}); {len(deleted)} deleted, "
-              f"{len(held)} held")
+        # No toast on success: this pipeline runs unattended on a
+        # schedule, and a weekly success popup is pure noise. The
+        # publish is recorded above (console + EVENTS.log); toasts
+        # are reserved for failures (preflight/clone/push).
         return 0
     finally:
         _force_rmtree(CLONE_DIR)
