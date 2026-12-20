@@ -9049,3 +9049,5 @@ Evidence map:
   }
 ][2026-12-20T19:30:00+00:00] [OPENCODE] LC-T10 closed (c5eed7d; --done re-verified 5/5 ACs incl. nested LC-T9/LC-T8 chain + full suite) — Deep Dive fundamentals cycle LC-T8/T9/T10 complete; handoff finalized in STATE.md.
 [2026-12-20T20:00:00+00:00] [OPENCODE] Decision on RRA weekly success-toast handoff: Option A accepted — local commit 396a2f9 verified (diff reviewed, failure toasts intact at rrg_weekly_pipeline.py:657/671/778, pytest tests/test_rrg_weekly_pipeline.py 85 passed independently) and pushed; successful unattended publishes now silent (console + EVENTS.log only), failures still toast via notify_done.ps1. No completion toast fired for this fix by design (toast-noise complaint).
+
+[2026-12-20T16:06:14.096047+00:00] [EXECUTOR] claimed EWC-T1
