@@ -1,7 +1,8 @@
-"""Interactive Streamlit report app with eight tabs — the weekly
-Volume Acceleration/Deceleration dashboard first, then the two daily
-ones, then Market Breadth, then Relative Rotation (RRG), then
-Fear & Greed, then Correlation, then Deep Dive:
+"""Interactive Streamlit report app with ten tabs — the weekly
+Volume Acceleration/Deceleration dashboard first, then the daily
+granularity of the same report, then Predefined Scan, then the two
+legacy daily reports, then Market Breadth, then Relative Rotation
+(RRG), then Fear & Greed, then Correlation, then Deep Dive:
 
 * **"Volume Acceleration/Deceleration"**: executive/trader dashboard
   over the combined weekly report from
@@ -18,6 +19,18 @@ Fear & Greed, then Correlation, then Deep Dive:
   and four Vega-Lite charts (EWC-T1; replaced the three legacy weekly
   tabs — "Weekly — Combined Regimes", "Weekly — Acceleration" and
   "Weekly — Deceleration" — after the EWC-T2 verification gate).
+* **"Predefined Scan"**: curated Bollinger Band crossover scans over
+  ``daily_close`` — a Bullish "Lower Band Crossover" (the query from
+  ``scripts/query_stock_ingestion_bullish_crossover_bollinger.py``)
+  and its Bearish "Upper Band Crossover" mirror, rendered as nested
+  sub-tabs under a shared Weekly/Daily granularity radio, an
+  as-of-date selectbox (``yyyy/mm/dd``, latest session = last
+  Friday's data by default) and a ticker-search field.  Each scan
+  shows a KPI strip, a sortable styled master table and a
+  master-detail card with candle history; clicking a row pushes the
+  ticker into the Deep Dive ``dd_symbol`` widget and clicks the Deep
+  Dive tab header client-side (Streamlit has no server-side tab
+  switch).
 * **"Daily — Top 25 by Dollar Volume"**: the top-N tickers ranked by
   latest (most recent trading day) dollar volume, enriched with the
   RVOL / regime edge metrics (latest dollar volume, relative volume,
@@ -2887,6 +2900,742 @@ def _render_daily_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     _render_volume_combined_tab(st, config, _VOLUME_GRANS["day"])
 
 
+# ------------------------------------------------------------------
+# Predefined Scan tab — curated Bollinger Band crossover scans.
+#
+# Two scans share one SQL shape: the bullish query is the one from
+# ``scripts/query_stock_ingestion_bullish_crossover_bollinger.py``
+# (prior bar closed at/below the lower band, latest bar closed back
+# above it on an up candle); the bearish scan mirrors it at the upper
+# band (prior close at/above upper band, latest close back below it on
+# a down candle).  Both run at weekly or daily granularity over
+# ``daily_close``.  Selecting a table row pushes the ticker into the
+# Deep Dive tab's ``dd_symbol`` widget and fires a client-side click
+# on the "Deep Dive" tab header — Streamlit has no server-side tab
+# switch, so the jump goes through a zero-height component.
+# ------------------------------------------------------------------
+
+_PDS_BAND_LEN = 20      # Bollinger window, bars
+_PDS_BAND_WIDTH = 2.0   # band half-width, standard deviations
+_PDS_HISTORY_BARS = 30  # detail-card candle depth
+
+_PDS_DIRECTIONS = ("bullish", "bearish")
+_PDS_GRANULARITIES = ("week", "day")
+
+# Deep Dive hand-off: ``dd_symbol`` is the Deep Dive symbol selectbox's
+# session_state key; ``_pds_jump_pending`` arms the client-side tab
+# click rendered at the end of the scan tab.
+_PDS_JUMP_FLAG = "_pds_jump_pending"
+_DEEP_DIVE_TAB_LABEL = "Deep Dive"
+
+
+def _pds_queue_deep_dive(st, ticker: str) -> None:
+    """Hand ``ticker`` to the Deep Dive symbol selectbox and arm the
+    client-side tab jump.
+
+    The scan tab renders before Deep Dive in :func:`main`, so setting
+    ``dd_symbol`` here lands before that widget is instantiated in the
+    same run — the selectbox picks the pushed value up immediately.
+    The pending flag is consumed at the end of the scan-tab render.
+    """
+    st.session_state["dd_symbol"] = ticker
+    st.session_state[_PDS_JUMP_FLAG] = True
+
+
+def _inject_deep_dive_jump(st) -> None:
+    """Click the "Deep Dive" tab header from the client side.
+
+    ``st.tabs`` offers no server-side switch, so a zero-height
+    ``components.html`` runs a tiny script in the parent document that
+    finds the tab header by its label and clicks it.  Fail-safe: if
+    the DOM shape ever changes the button is still shown in the detail
+    card and the user can click the tab manually.
+    """
+    label = json.dumps(_DEEP_DIVE_TAB_LABEL)
+    st.components.v1.html(
+        "<script>(function(){"
+        'var tabs = window.parent.document.querySelectorAll('
+        '\'button[data-baseweb="tab"]\');'
+        "for (var i = 0; i < tabs.length; i++) {"
+        f"if (tabs[i].innerText.trim() === {label}) "
+        "{ tabs[i].click(); return; }"
+        "}})();</script>",
+        height=0,
+    )
+
+
+def build_bollinger_scan_sql(
+    direction: str = "bullish",
+    granularity: str = "week",
+    length: int = _PDS_BAND_LEN,
+    width: float = _PDS_BAND_WIDTH,
+    as_of: Optional[str] = None,
+) -> str:
+    """Latest-bar Bollinger Band crossover scan over ``daily_close``.
+
+    ``direction="bullish"`` reproduces
+    ``scripts/query_stock_ingestion_bullish_crossover_bollinger.py``:
+    the previous bar closed at/below the lower band and the latest bar
+    closed back above it on an up candle.  ``direction="bearish"`` is
+    the mirror at the upper band.  ``granularity="week"`` aggregates
+    sessions into Monday-start weekly bars (``date_trunc``);
+    ``"day"`` runs the identical logic on session bars.  ``as_of``
+    (``YYYY-MM-DD``, validated) bounds the scan to data available on
+    or before that date — the tab's as-of control.
+
+    Output columns: ``ticker``, ``bar_start``, ``last_trade_date``,
+    ``bar_open``/``bar_high``/``bar_low``/``bar_close``, the three
+    bands, ``bar_pct_change`` (close vs open of the signal bar) and
+    ``band_gap_pct`` (how far the close finished beyond the crossed
+    band).  Ordered by ``bar_pct_change`` descending (bullish) or
+    ascending (bearish) so the strongest signals come first.
+    """
+    if direction not in _PDS_DIRECTIONS:
+        raise ValueError(
+            f"direction must be one of {_PDS_DIRECTIONS}; got {direction!r}"
+        )
+    if granularity not in _PDS_GRANULARITIES:
+        raise ValueError(
+            f"granularity must be one of {_PDS_GRANULARITIES}; "
+            f"got {granularity!r}"
+        )
+    length = int(_require_number("length", length))
+    if not 5 <= length <= 120:
+        raise ValueError(f"length must be in [5, 120]; got {length}")
+    width = float(_require_number("width", width))
+    if not 0 < width <= 10:
+        raise ValueError(f"width must be in (0, 10]; got {width}")
+    as_of_clause = ""
+    if as_of is not None:
+        if not isinstance(as_of, str) or not _ISO_DATE_RE.fullmatch(as_of):
+            raise ValueError(
+                f"as_of must be a 'YYYY-MM-DD' date string, got {as_of!r}"
+            )
+        as_of_clause = f"\n      AND trade_date <= '{as_of}'"
+
+    if granularity == "week":
+        bars_cte = """bars AS (
+    SELECT
+        ticker,
+        date_trunc('week', trade_date) AS bar_start,
+        MAX(trade_date) AS last_trade_date,
+        arg_min(open_px, trade_date) AS bar_open,
+        MAX(high_px) AS bar_high,
+        MIN(low_px) AS bar_low,
+        arg_max(close_px, trade_date) AS bar_close
+    FROM daily_clean
+    GROUP BY ticker, date_trunc('week', trade_date)
+)"""
+    else:
+        bars_cte = """bars AS (
+    SELECT
+        ticker,
+        trade_date AS bar_start,
+        trade_date AS last_trade_date,
+        open_px AS bar_open,
+        high_px AS bar_high,
+        low_px AS bar_low,
+        close_px AS bar_close
+    FROM daily_clean
+)"""
+
+    if direction == "bullish":
+        conditions = """bar_close > bar_open            -- bullish candle
+  AND prev_bar_close <= prev_lower_band -- was at/below prior lower band
+  AND bar_close > lower_band            -- closed back above lower band"""
+        gap_expr = "(bar_close - lower_band) / NULLIF(lower_band, 0) * 100"
+        order_dir = "DESC"
+    else:
+        conditions = """bar_close < bar_open            -- bearish candle
+  AND prev_bar_close >= prev_upper_band -- was at/above prior upper band
+  AND bar_close < upper_band            -- closed back below upper band"""
+        gap_expr = "(upper_band - bar_close) / NULLIF(upper_band, 0) * 100"
+        order_dir = "ASC"
+
+    win = f"ROWS BETWEEN {length - 1} PRECEDING AND CURRENT ROW"
+    return f"""
+WITH daily_clean AS (
+    SELECT
+        CAST("Date" AS DATE) AS trade_date,
+        "Ticker" AS ticker,
+        CAST("Open" AS DOUBLE) AS open_px,
+        CAST("High" AS DOUBLE) AS high_px,
+        CAST("Low" AS DOUBLE) AS low_px,
+        CAST("Close" AS DOUBLE) AS close_px
+    FROM daily_close
+    WHERE CAST("Date" AS DATE) <= CURRENT_DATE{as_of_clause}
+),
+
+{bars_cte},
+
+bb AS (
+    SELECT
+        *,
+        AVG(bar_close) OVER (
+            PARTITION BY ticker ORDER BY bar_start {win}
+        ) AS mid_band,
+        STDDEV_SAMP(bar_close) OVER (
+            PARTITION BY ticker ORDER BY bar_start {win}
+        ) AS band_std,
+        LAG(bar_close) OVER (
+            PARTITION BY ticker ORDER BY bar_start
+        ) AS prev_bar_close
+    FROM bars
+),
+
+signals AS (
+    SELECT
+        *,
+        mid_band + {width} * band_std AS upper_band,
+        mid_band - {width} * band_std AS lower_band,
+        LAG(mid_band - {width} * band_std) OVER (
+            PARTITION BY ticker ORDER BY bar_start
+        ) AS prev_lower_band,
+        LAG(mid_band + {width} * band_std) OVER (
+            PARTITION BY ticker ORDER BY bar_start
+        ) AS prev_upper_band,
+        COUNT(*) OVER (
+            PARTITION BY ticker ORDER BY bar_start {win}
+        ) AS n_bars
+    FROM bb
+),
+
+ranked AS (
+    SELECT
+        *,
+        MAX(bar_start) OVER (PARTITION BY ticker) AS latest_bar_start
+    FROM signals
+)
+
+SELECT
+    ticker,
+    bar_start,
+    last_trade_date,
+    ROUND(bar_open, 4)  AS bar_open,
+    ROUND(bar_high, 4)  AS bar_high,
+    ROUND(bar_low, 4)   AS bar_low,
+    ROUND(bar_close, 4) AS bar_close,
+    ROUND(lower_band, 4) AS lower_band,
+    ROUND(mid_band, 4)   AS mid_band,
+    ROUND(upper_band, 4) AS upper_band,
+    ROUND((bar_close - bar_open) / NULLIF(bar_open, 0) * 100, 2)
+        AS bar_pct_change,
+    ROUND({gap_expr}, 2) AS band_gap_pct
+FROM ranked
+WHERE n_bars >= {length}
+  AND bar_start = latest_bar_start      -- latest available bar per ticker
+  AND {conditions}
+ORDER BY bar_pct_change {order_dir}, ticker;
+"""
+
+
+_PDS_GRANS = {
+    "week": {
+        "label": "Weekly",
+        "list_sql": build_week_list_sql,
+        "list_col": "week_end",
+        "bar_label": "Week",
+        "history_sql": build_weekly_history_sql,
+        "history_limit": _PDS_HISTORY_BARS,
+        "candle_pfx": "week",
+        "noun": "week",
+        "pct_title": "Weekly Δ %",
+    },
+    "day": {
+        "label": "Daily",
+        "list_sql": build_day_list_sql,
+        "list_col": "day",
+        "bar_label": "Date",
+        "history_sql": build_daily_history_sql,
+        "history_limit": _PDS_HISTORY_BARS,
+        "candle_pfx": "day",
+        "noun": "day",
+        "pct_title": "Daily Δ %",
+    },
+}
+
+_PDS_SCANS = {
+    "bullish": {
+        "key_pfx": "pds_bul_",
+        "title": "Bullish — Lower Band Crossover",
+        "band_col": "lower_band",
+        "band_label": "Lower band",
+        "gap_label": "% above lower",
+        "color": "#1a9850",
+        "sheet": "Bullish BB Crossover",
+        "filename": "bollinger_bullish_crossover.xlsx",
+        "csv_name": "bollinger_bullish_crossover.csv",
+        "top_label": "Strongest reversal",
+        "empty": "No bullish lower-band crossovers on the latest bar.",
+    },
+    "bearish": {
+        "key_pfx": "pds_bea_",
+        "title": "Bearish — Upper Band Crossover",
+        "band_col": "upper_band",
+        "band_label": "Upper band",
+        "gap_label": "% below upper",
+        "color": "#d73027",
+        "sheet": "Bearish BB Crossover",
+        "filename": "bollinger_bearish_crossover.xlsx",
+        "csv_name": "bollinger_bearish_crossover.csv",
+        "top_label": "Sharpest breakdown",
+        "empty": "No bearish upper-band crossovers on the latest bar.",
+    },
+}
+
+_PDS_DISPLAY_COLUMNS = {
+    "ticker": "Ticker",
+    "bar_start": "Period",
+    "bar_close": "Close",
+    "bar_pct_change": "Δ %",
+    "band_gap_pct": "Band gap %",
+    "lower_band": "Lower",
+    "mid_band": "Mid",
+    "upper_band": "Upper",
+}
+
+
+def build_scan_display_df(df: pd.DataFrame, bar_label: str = "Week") -> pd.DataFrame:
+    """Trimmed, renamed, still-numeric frame for the scan table.
+
+    Same contract as :func:`build_enhanced_display_df` — values stay
+    numeric so column sorting orders by magnitude; formatting is
+    layered on by :func:`_scan_table_styler`.  The period column takes
+    the granularity's label (``Week`` / ``Date``).
+    """
+    cols = [c for c in _PDS_DISPLAY_COLUMNS if c in df.columns]
+    out = df.loc[:, cols].rename(columns=_PDS_DISPLAY_COLUMNS).copy()
+    if "Period" in out.columns:
+        out = out.rename(columns={"Period": bar_label})
+    if bar_label in out.columns:
+        out[bar_label] = pd.to_datetime(out[bar_label], errors="coerce").dt.date
+    return out
+
+
+def _scan_table_styler(disp: pd.DataFrame, date_col: str = "Week"):
+    """``disp.style`` with compact formats + signed-pct coloring."""
+
+    def _pct_style(value):
+        number = _finite_number(value)
+        if number is None:
+            return ""
+        if number > 0:
+            return "color: #1a9850"
+        if number < 0:
+            return "color: #d73027"
+        return ""
+
+    formats = {
+        date_col: (
+            lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else "N/A"
+        ),
+        "Close": _price_text,
+        "Δ %": _signed_pct,
+        "Band gap %": _signed_pct,
+        "Lower": _price_text,
+        "Mid": _price_text,
+        "Upper": _price_text,
+    }
+    styler = disp.style.format(
+        {k: f for k, f in formats.items() if k in disp.columns}
+    )
+    if "Δ %" in disp.columns:
+        styler = styler.map(_pct_style, subset=["Δ %"])
+    return styler
+
+
+def compute_scan_kpis(df: pd.DataFrame, direction: str = "bullish") -> dict:
+    """Summary KPIs for a scan frame — pure and null-safe.
+
+    ``top_ticker``/``top_pct`` pick the strongest signal: max
+    ``bar_pct_change`` for bullish, min for bearish.
+    """
+    kpis = {
+        "rows": 0 if df is None else len(df),
+        "avg_pct": None,
+        "avg_gap": None,
+        "top_ticker": None,
+        "top_pct": None,
+    }
+    if df is None or df.empty or "bar_pct_change" not in df.columns:
+        return kpis
+    series = df["bar_pct_change"].dropna()
+    if series.empty:
+        return kpis
+    kpis["avg_pct"] = _finite_number(series.mean())
+    if "band_gap_pct" in df.columns:
+        kpis["avg_gap"] = _finite_number(df["band_gap_pct"].mean())
+    idx = series.idxmax() if direction == "bullish" else series.idxmin()
+    kpis["top_pct"] = _finite_number(df.at[idx, "bar_pct_change"])
+    if "ticker" in df.columns:
+        kpis["top_ticker"] = df.at[idx, "ticker"]
+    return kpis
+
+
+def _scan_bar_spec(df: pd.DataFrame, y_col: str, y_title: str, color: str) -> dict:
+    """Ordered bar spec (query ``ORDER BY`` row order) for a scan
+    metric, single directional color."""
+    return {
+        "mark": {"type": "bar"},
+        "encoding": {
+            "x": {
+                "field": "ticker",
+                "type": "nominal",
+                "sort": None,
+                "axis": {"title": "Ticker", "labelAngle": -45},
+            },
+            "y": {
+                "field": y_col,
+                "type": "quantitative",
+                "axis": {"title": y_title},
+            },
+            "color": {"value": color},
+            "tooltip": [
+                {"field": "ticker", "type": "nominal"},
+                {"field": "bar_close", "type": "quantitative", "format": ".2f"},
+                {"field": y_col, "type": "quantitative", "format": "+.2f"},
+            ],
+        },
+        "height": 260,
+    }
+
+
+PREDEFINED_SCAN_GUIDE = """\
+**What this tab scans.**  Two curated Bollinger Band crossover scans
+run over the full ``daily_close`` universe on the latest completed bar:
+
+* **Bullish — Lower Band Crossover** (mean-reversion long): the
+  *previous* bar closed at or below the lower band and the *latest*
+  bar closed back above it on an up candle.
+* **Bearish — Upper Band Crossover** (mean-reversion short /
+  breakdown): the mirror — the previous bar closed at or above the
+  upper band and the latest bar closed back below it on a down candle.
+
+Bands are an N-bar SMA ± Kσ of closes (defaults 20 and 2.0, tunable
+under *Parameters*).  *Band gap %* is how far the close finished
+beyond the crossed band; *Δ %* is the signal bar's open→close move.
+
+**Granularity and as-of.**  *Weekly* aggregates sessions into
+Monday-start weeks (slower, less noise — the original scan);
+*Daily* runs the same crossover on session bars (earlier, noisier).
+*As of* bounds the scan to data available on or before that date —
+the newest option is the latest loaded session (last Friday when the
+data is current), so the default always reflects the freshest bar.
+
+**Using it.**  Click a row to open that ticker in the **Deep Dive**
+tab (chart, indicators, fundamentals).  Crossovers work best in
+ranging markets — confirm against trend, volume and nearby support/
+resistance before acting; a crossover late in a strong trend often
+marks continuation rather than reversal.
+"""
+
+
+def _render_bollinger_scan_section(
+    st,
+    config: PipelineConfig,
+    direction: str,
+    gran_key: str,
+    *,
+    length: int,
+    width: float,
+    as_of: Optional[str],
+    search: Optional[str],
+) -> None:
+    """One Bollinger-crossover scan panel (KPIs, table, detail card,
+    charts, exports) for ``direction`` at granularity ``gran_key``
+    (``_PDS_GRANS`` key).  Row selection hands the ticker to the
+    Deep Dive tab."""
+    scan = _PDS_SCANS[direction]
+    gran = _PDS_GRANS[gran_key]
+    pfx = scan["key_pfx"]
+
+    try:
+        sql = build_bollinger_scan_sql(
+            direction=direction,
+            granularity=gran_key,
+            length=length,
+            width=width,
+            as_of=as_of,
+        )
+    except (TypeError, ValueError) as exc:
+        st.error(f"Invalid parameters: {exc}")
+        return
+
+    df = cached_fetch_dataframe(st, sql, config)
+    if df is None:
+        st.error(
+            "Could not fetch scan data — the Flight server is "
+            "unreachable and the direct read-only DuckDB fallback "
+            "failed (the database write lock is probably held by "
+            "another process, or the database file is unavailable)."
+        )
+        return
+    if df.empty:
+        st.info(scan["empty"])
+        return
+
+    filtered = df
+    if search and "ticker" in df.columns:
+        filtered = df[
+            df["ticker"]
+            .astype(str)
+            .str.contains(search, case=False, na=False, regex=False)
+        ]
+
+    kpis = compute_scan_kpis(filtered, direction)
+    if "last_trade_date" in df.columns and df["last_trade_date"].notna().any():
+        as_of_text = pd.to_datetime(df["last_trade_date"].max()).strftime(
+            "%Y/%m/%d"
+        )
+    else:
+        as_of_text = "N/A"
+    st.caption(
+        f"As of {as_of_text} · {gran['label']} · "
+        f"{length}-bar ± {width}σ · {len(df)} signal(s)"
+    )
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        st.metric("Signals", len(df))
+    with k2:
+        st.metric("Avg Δ %", _signed_pct(kpis["avg_pct"]))
+    with k3:
+        st.metric("Avg band gap", _signed_pct(kpis["avg_gap"]))
+    with k4:
+        top = (
+            f"{kpis['top_ticker']} ({_signed_pct(kpis['top_pct'])})"
+            if kpis["top_ticker"] is not None
+            else "N/A"
+        )
+        st.metric(scan["top_label"], top)
+
+    if filtered.empty:
+        st.info("No tickers match the current filters.")
+        return
+
+    # Master-detail: sortable table left, detail card right.
+    table_col, detail_col = st.columns([2, 1])
+    bar_label = gran["bar_label"]
+    with table_col:
+        disp = build_scan_display_df(filtered, bar_label)
+        selection = st.dataframe(
+            _scan_table_styler(disp, date_col=bar_label),
+            selection_mode="single-row",
+            on_select="rerun",
+            width="stretch",
+            key=f"{pfx}table",
+        )
+        st.caption(
+            "Click a row to open that ticker in the **Deep Dive** tab. "
+            "Band gap %: close beyond the crossed band · Δ %: "
+            "signal bar open→close."
+        )
+
+    with detail_col:
+        sel_key = f"{pfx}sel_ticker"
+        idx = _selected_row_index(selection, len(filtered))
+        if idx is None:
+            st.session_state[sel_key] = None
+            st.caption("Select a row — the ticker opens in Deep Dive.")
+        else:
+            row = filtered.iloc[idx]
+            ticker = str(row["ticker"])
+            # A NEW row click hands the ticker to Deep Dive and arms
+            # the tab jump; a repeat visit with the same selection
+            # just shows the card (return trip from Deep Dive).
+            if st.session_state.get(sel_key) != ticker:
+                _pds_queue_deep_dive(st, ticker)
+            st.session_state[sel_key] = ticker
+            st.markdown(f"### {ticker} — {scan['title']}")
+            st.markdown(
+                f"**Close** {_price_text(row.get('bar_close'))}  \n"
+                f"**Δ {gran['noun']}** {_signed_pct(row.get('bar_pct_change'))}  \n"
+                f"**{scan['band_label']}** "
+                f"{_price_text(row.get(scan['band_col']))}  \n"
+                f"**{scan['gap_label']}** {_signed_pct(row.get('band_gap_pct'))}  \n"
+                f"**Mid band** {_price_text(row.get('mid_band'))}"
+            )
+            try:
+                hist = cached_fetch_dataframe(
+                    st,
+                    gran["history_sql"](
+                        ticker, gran["history_limit"], as_of=as_of
+                    ),
+                    config,
+                )
+            except Exception:
+                hist = None
+            if hist is None or hist.empty:
+                st.caption(f"No {gran['noun']} history available.")
+            else:
+                st.vega_lite_chart(
+                    hist.iloc[::-1],
+                    _enhanced_candlestick_spec(
+                        hist,
+                        pfx=gran["candle_pfx"],
+                        noun="Date",
+                        axis_title="Close",
+                    ),
+                    width="stretch",
+                )
+            if st.button(
+                f"Open {ticker} in Deep Dive →", key=f"{pfx}dd_open"
+            ):
+                _pds_queue_deep_dive(st, ticker)
+
+    # Charts: signal-bar Δ % and band gap per ticker, query order.
+    chart_l, chart_r = st.columns(2)
+    if {"ticker", "bar_pct_change"} <= set(filtered.columns):
+        with chart_l:
+            st.vega_lite_chart(
+                filtered,
+                _scan_bar_spec(
+                    filtered,
+                    "bar_pct_change",
+                    gran["pct_title"],
+                    scan["color"],
+                ),
+                width="stretch",
+            )
+    if {"ticker", "band_gap_pct"} <= set(filtered.columns):
+        with chart_r:
+            st.vega_lite_chart(
+                filtered,
+                _scan_bar_spec(
+                    filtered,
+                    "band_gap_pct",
+                    scan["gap_label"],
+                    scan["color"],
+                ),
+                width="stretch",
+            )
+
+    dl_l, dl_m, dl_r = st.columns([1, 1, 2])
+    with dl_l:
+        st.download_button(
+            label="Download as Excel",
+            data=dataframe_to_xlsx_bytes(df, sheet_name=scan["sheet"]),
+            file_name=scan["filename"],
+            mime=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+            key=f"{pfx}download",
+        )
+    with dl_m:
+        st.download_button(
+            label="Download as CSV",
+            data=df.to_csv(index=False).encode("utf-8"),
+            file_name=scan["csv_name"],
+            mime="text/csv",
+            key=f"{pfx}csv_download",
+        )
+    with dl_r:
+        if "ticker" in filtered.columns:
+            st.code(",".join(filtered["ticker"].astype(str)))
+
+
+def _render_predefined_scan_tab(st, config: PipelineConfig) -> None:
+    """Predefined Scan — third tab: curated Bollinger Band crossover
+    scans (bullish/bearish sub-tabs) with a shared granularity / as-of
+    / search filter row and a shared Parameters expander."""
+    filter_l, filter_m, filter_r = st.columns([1, 1, 2])
+    with filter_l:
+        gran_label = st.radio(
+            "Granularity",
+            ("Weekly", "Daily"),
+            index=0,
+            horizontal=True,
+            key="pds_gran",
+        )
+    gran_key = {"Weekly": "week", "Daily": "day"}[gran_label]
+    gran = _PDS_GRANS[gran_key]
+
+    # The as-of options come from the data (period-ending dates), so
+    # the dropdown only offers sessions that actually exist.
+    periods_df = cached_fetch_dataframe(st, gran["list_sql"](), config)
+    period_options = _period_end_options(periods_df, gran["list_col"])
+
+    with filter_m:
+        as_of = None
+        if period_options:
+            chosen = st.selectbox(
+                "As of",
+                period_options,
+                index=0,
+                format_func=lambda d: d.strftime("%Y/%m/%d"),
+                key="pds_as_of",
+            )
+            # Newest option = latest loaded session = the unbounded
+            # default (keeps the default SQL/cache entry unchanged).
+            if chosen is not None and chosen != period_options[0]:
+                as_of = chosen.strftime("%Y-%m-%d")
+    with filter_r:
+        search = st.text_input(
+            "Ticker search", value="", key="pds_search"
+        )
+
+    with st.expander("Parameters", expanded=False):
+        p1, p2, _p3 = st.columns(3)
+        with p1:
+            length = st.number_input(
+                "Bollinger length (bars)",
+                min_value=5,
+                max_value=120,
+                value=_PDS_BAND_LEN,
+                step=1,
+                key="pds_len",
+            )
+        with p2:
+            width = st.number_input(
+                "Band width (σ)",
+                min_value=0.5,
+                max_value=5.0,
+                value=_PDS_BAND_WIDTH,
+                step=0.1,
+                key="pds_width",
+            )
+        if st.button("Refresh data", key="pds_refresh"):
+            _get_cached_fetch(st).clear()
+
+    scan_bull, scan_bear = st.tabs(
+        [
+            "Bullish — Lower Band Crossover",
+            "Bearish — Upper Band Crossover",
+        ]
+    )
+    with scan_bull:
+        _render_bollinger_scan_section(
+            st,
+            config,
+            "bullish",
+            gran_key,
+            length=length,
+            width=width,
+            as_of=as_of,
+            search=search,
+        )
+    with scan_bear:
+        _render_bollinger_scan_section(
+            st,
+            config,
+            "bearish",
+            gran_key,
+            length=length,
+            width=width,
+            as_of=as_of,
+            search=search,
+        )
+
+    # Consume the jump flag armed by a row click / Deep Dive button and
+    # click the Deep Dive tab header on the client.
+    if st.session_state.get(_PDS_JUMP_FLAG):
+        st.session_state[_PDS_JUMP_FLAG] = False
+        _inject_deep_dive_jump(st)
+
+    with st.expander("About / How to read these scans"):
+        st.markdown(PREDEFINED_SCAN_GUIDE)
+
+
 def _render_market_breadth_tab(st, config: PipelineConfig) -> None:
     """Market Breadth — the 5-panel breadth dashboard ported from the
     legacy ``breadth_builder02.py``.
@@ -4137,8 +4886,15 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
     with st.expander("Deep Dive controls", expanded=False):
         col_sym, col_dates, col_wma = st.columns(3)
         with col_sym:
+            # A ticker pushed in from the Predefined Scan tab may sit
+            # outside the configured universe — offer it as an extra
+            # option so the hand-off never silently snaps back.
+            symbol_options = list(tickers)
+            _pushed = st.session_state.get("dd_symbol")
+            if isinstance(_pushed, str) and _pushed not in symbol_options:
+                symbol_options.append(_pushed)
             symbol = st.selectbox(
-                "Symbol", options=tickers, index=0, key="dd_symbol"
+                "Symbol", options=symbol_options, index=0, key="dd_symbol"
             )
             timeframe = st.selectbox(
                 "Timeframe",
@@ -4345,6 +5101,7 @@ def main() -> None:
     (
         tab_volume_accel,
         tab_daily_volume,
+        tab_predefined_scan,
         tab_top25,
         tab_accel,
         tab_breadth,
@@ -4356,6 +5113,7 @@ def main() -> None:
         [
             "Weekly Volume Acceleration/Deceleration",
             "Daily Volume Acceleration/Deceleration",
+            "Predefined Scan",
             "Daily — Top 25 by Dollar Volume",
             "Daily — Acceleration Candidates",
             "Market Breadth",
@@ -4369,6 +5127,8 @@ def main() -> None:
         _render_weekly_combined_enhanced_tab(st, config)
     with tab_daily_volume:
         _render_daily_combined_enhanced_tab(st, config)
+    with tab_predefined_scan:
+        _render_predefined_scan_tab(st, config)
     with tab_top25:
         _render_top25_tab(st, config)
     with tab_accel:
