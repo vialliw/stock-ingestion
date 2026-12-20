@@ -18,9 +18,8 @@ Covers:
 * ``build_bollinger_scan_sql`` — direction/granularity/parameter
   validation, bullish vs bearish WHERE clauses, weekly vs daily bar
   CTEs, as-of bounding — pure, no Streamlit;
-* the signal grid — "Scan" label column first, per-row "→" button
-  last, sort control, row cap; the ``scan`` column also lands first
-  in the exports;
+* the signal grid — per-row "→" button in the last column (hands
+  ticker + scan timeframe to Deep Dive), sort control, row cap;
 * ``compute_scan_kpis`` / ``_scan_bar_spec`` / ``_sort_scan_df``;
 * the Deep Dive hand-off — ``_pds_queue_deep_dive`` sets
   ``dd_symbol`` + arms the jump flag, ``_inject_deep_dive_jump``
@@ -382,13 +381,20 @@ class TestDisplayAndKpis:
 
 
 class TestDeepDiveHandoff:
-    def test_queue_sets_symbol_and_flag(self):
+    def test_queue_sets_symbol_timeframe_and_flag(self):
         session = {}
         st = MagicMock()
         st.session_state = session
-        report_app._pds_queue_deep_dive(st, "MEI")
+        report_app._pds_queue_deep_dive(st, "MEI", "weekly")
         assert session["dd_symbol"] == "MEI"
+        assert session["dd_timeframe"] == "weekly"
         assert session[report_app._PDS_JUMP_FLAG] is True
+
+    def test_queue_rejects_bad_timeframe(self):
+        st = MagicMock()
+        st.session_state = {}
+        with pytest.raises(ValueError):
+            report_app._pds_queue_deep_dive(st, "MEI", "hourly")
 
     def test_inject_emits_retried_tab_click(self):
         st = MagicMock()
@@ -437,15 +443,10 @@ class TestScanSectionRender:
             "pds_bul_go_OIS",
         ]
         st.dataframe.assert_not_called()
-        # Grid cells: 10 header markdowns, then row cells — Scan label
-        # is the first column of the first data row.
+        # Grid cells: 9 header markdowns, then row cells.
         md = [v[1] for v in st._seen if v[0] == "md"]
-        assert md[0] == "**Scan**"
-        assert md[10] == "Bullish Bollinger Reversal"
-        assert md[11] == "MEI"
-        # Exports carry the scan column first.
-        csv_bytes = st.download_button.call_args_list[1].kwargs["data"]
-        assert csv_bytes.decode().splitlines()[0].startswith("scan,")
+        assert md[0] == "**Ticker**"
+        assert md[9] == "MEI"
         assert st.vega_lite_chart.call_count == 2  # Δ% + band gap bars
         assert st.download_button.call_count == 2
         st.error.assert_not_called()
@@ -461,6 +462,7 @@ class TestScanSectionRender:
         )
         self._render(st, tmp_path)
         assert session["dd_symbol"] == "NTNX"
+        assert session["dd_timeframe"] == "weekly"
         assert session[report_app._PDS_JUMP_FLAG] is True
         assert session["pds_bul_sel_ticker"] == "NTNX"
         # Detail card renders for the clicked ticker.
@@ -499,7 +501,21 @@ class TestScanSectionRender:
         )
         self._render(st, tmp_path)
         assert session["dd_symbol"] == "MEI"
+        assert session["dd_timeframe"] == "weekly"
         assert session[report_app._PDS_JUMP_FLAG] is True
+
+    def test_daily_button_passes_daily_timeframe(
+        self, tmp_path, monkeypatch
+    ):
+        _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
+        session = {}
+        st = _fake_st(
+            session_state=session,
+            overrides={"pds_bul_go_OIS": True},
+        )
+        self._render(st, tmp_path, gran="day")
+        assert session["dd_symbol"] == "OIS"
+        assert session["dd_timeframe"] == "daily"
 
     def test_no_selection_shows_caption(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df())
