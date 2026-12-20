@@ -2947,19 +2947,28 @@ def _inject_deep_dive_jump(st) -> None:
 
     ``st.tabs`` offers no server-side switch, so a zero-height
     ``components.html`` runs a tiny script in the parent document that
-    finds the tab header by its label and clicks it.  Fail-safe: if
-    the DOM shape ever changes the button is still shown in the detail
-    card and the user can click the tab manually.
+    finds the tab header by its label and clicks it.  The click is
+    retried for ~3 s: the iframe mounts while Streamlit is still
+    committing the rerun's render, during which the tab headers are
+    disabled — a one-shot click fired that early is silently
+    swallowed.  Repeated clicks on an already-active tab are harmless.
+    Fail-safe: the button in the detail card always lets the user
+    open the tab manually.
     """
     label = json.dumps(_DEEP_DIVE_TAB_LABEL)
     st.components.v1.html(
         "<script>(function(){"
+        f"var label = {label}, tries = 0;"
+        "var timer = setInterval(function(){"
+        "tries++;"
         'var tabs = window.parent.document.querySelectorAll('
         '\'button[data-baseweb="tab"]\');'
         "for (var i = 0; i < tabs.length; i++) {"
-        f"if (tabs[i].innerText.trim() === {label}) "
-        "{ tabs[i].click(); return; }"
-        "}})();</script>",
+        "if (tabs[i].innerText.trim() === label) { tabs[i].click(); }"
+        "}"
+        "if (tries >= 30) clearInterval(timer);"
+        "}, 100);"
+        "})();</script>",
         height=0,
     )
 
