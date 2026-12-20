@@ -560,13 +560,19 @@ class TestSelectedRowIndex:
 class TestTabWiring:
     def test_volume_tab_first_deep_dive_last_legacy_gone(self):
         src = inspect.getsource(report_app.main)
-        volume = src.index('"Volume Acceleration/Deceleration"')
+        volume = src.index('"Weekly Volume Acceleration/Deceleration"')
+        daily_volume = src.index(
+            '"Daily Volume Acceleration/Deceleration"'
+        )
         top25 = src.index('"Daily — Top 25 by Dollar Volume"')
         deep_dive = src.index('"Deep Dive"')
         correlation = src.index('"Correlation"')
-        assert volume < top25
+        assert volume < daily_volume < top25
         assert correlation < deep_dive  # Deep Dive still last
         assert src.index("_render_weekly_combined_enhanced_tab") > volume
+        assert (
+            src.index("_render_daily_combined_enhanced_tab") > daily_volume
+        )
         # The three legacy weekly tabs are deleted (EWC-T3).
         assert "Weekly — Combined Regimes" not in src
         assert "Weekly — Acceleration" not in src
@@ -592,15 +598,22 @@ class TestTabWiring:
     def test_about_section_moved_inside_tab(self):
         """The former top-level "About / How to read these reports"
         expander is no longer rendered in main() — it lives inside the
-        Volume tab combined with the interpretation guide."""
+        shared Volume tab renderer combined with the guide."""
         main_src = inspect.getsource(report_app.main)
         assert "About / How to read these reports" not in main_src
         render_src = inspect.getsource(
-            report_app._render_weekly_combined_enhanced_tab
+            report_app._render_volume_combined_tab
         )
         assert 'st.expander("About / How to read these reports")' in render_src
         assert render_src.index("BASIC_GUIDE") < render_src.index(
-            "WEEKLY_COMBINED_GUIDE"
+            'g["guide"]'
+        )
+        # Both granularity guides are wired through _VOLUME_GRANS.
+        assert report_app._VOLUME_GRANS["week"]["guide"] is (
+            report_app.WEEKLY_COMBINED_GUIDE
+        )
+        assert report_app._VOLUME_GRANS["day"]["guide"] is (
+            report_app.DAILY_COMBINED_GUIDE
         )
 
     def test_import_safety(self):
@@ -872,6 +885,9 @@ class TestRenderEndToEnd:
             "2026-12-11",
             "2026-12-04",
         ]
+        # Displayed as yyyy/mm/dd.
+        fmt = sb[0].kwargs["format_func"]
+        assert fmt(options[0]) == "2026/12/18"
         # Default (newest week) leaves the report SQL unbounded.
         main_sql = [c for c in calls if "week_rank" in c][0]
         assert "Date <=" not in main_sql

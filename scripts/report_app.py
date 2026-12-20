@@ -113,13 +113,14 @@ per ticker.  Note the weekly deceleration defaults differ from the
 daily ones: ``strong_decel=0.50`` / ``decel=0.70`` (the daily tabs use
 0.6 / 0.8).
 
-Guides: an "About / How to read these reports" expander inside the
+Guides: an "About / How to read these reports" expander inside each
 Volume Acceleration/Deceleration tab renders the generic sections of
 ``docs/report_idea/report_basic.md`` (``BASIC_GUIDE`` — verbatim
 except for 3 permanently-stale session-dated lines dropped per PM
 approval in F7-T27; the session-specific data tables / named
-candidates / "Key Insights" are excluded) followed by
-``WEEKLY_COMBINED_GUIDE``; other tabs render their source md's
+candidates / "Key Insights" are excluded) followed by the
+granularity's guide (``WEEKLY_COMBINED_GUIDE`` /
+``DAILY_COMBINED_GUIDE``); other tabs render their source md's
 interpretation guide verbatim in an "Interpretation
 guide" expander (``DAILY_*_GUIDE`` for the daily tabs, and
 ``fear_greed_dashboard.FEAR_GREED_GUIDE`` — adapted from
@@ -328,6 +329,8 @@ _TAB_B_SHEET = "Acceleration Candidates"
 _TAB_B_FILENAME = "acceleration_candidates.xlsx"
 _TAB_WC_SHEET = "Weekly Combined Regimes"
 _TAB_WC_FILENAME = "weekly_combined_regimes.xlsx"
+_TAB_DC_SHEET = "Daily Combined Regimes"
+_TAB_DC_FILENAME = "daily_combined_regimes.xlsx"
 
 
 # ------------------------------------------------------------------
@@ -642,6 +645,25 @@ WEEKLY_COMBINED_GUIDE = """\
 
 This single query gives you the complete weekly volume-regime picture among the most liquid stocks every weekend."""
 
+
+DAILY_COMBINED_GUIDE = """\
+### Quick Interpretation Guide (Daily Combined Report)
+
+| volume_regime          | Priority | What it usually means                          | Action Bias                     |
+|------------------------|----------|------------------------------------------------|---------------------------------|
+| **Strong Acceleration**| Highest  | Explosive single-day volume expansion          | Momentum / Breakout focus      |
+| **Acceleration**       | High     | Clearly elevated participation on the day      | Trend-following                |
+| **Deceleration**       | Medium   | Noticeably quieter than normal                 | Caution / Range / Wait         |
+| **Strong Deceleration**| High     | Daily volume has dried up significantly        | Exhaustion or quiet setup      |
+
+**Recommended reading order:**
+1. Strong Acceleration names first
+2. Then regular Acceleration
+3. Then Strong Deceleration
+4. Finally regular Deceleration
+
+This single query gives you the complete daily volume-regime picture among the most liquid stocks after every session."""
+
 # ------------------------------------------------------------------
 # Top-level + daily interpretation guides — verbatim text from the
 # source docs/report_idea/*.md files.  BASIC_GUIDE renders inside the
@@ -943,6 +965,188 @@ ORDER BY
   -- Priority follows the md's "Recommended reading order" guide
   -- (Strong Deceleration before Deceleration), deliberately
   -- deviating from the md's own SQL which had them swapped.
+  CASE volume_regime
+    WHEN 'Strong Acceleration' THEN 1
+    WHEN 'Acceleration' THEN 2
+    WHEN 'Strong Deceleration' THEN 3
+    WHEN 'Deceleration' THEN 4
+  END,
+  rvol DESC
+"""
+    )
+
+
+def _daily_cte_prefix(lookback: int, as_of: Optional[str] = None) -> str:
+    """Return the shared daily CTE prologue (through ``latest_day``).
+
+    Same shape as :func:`_weekly_cte_prefix` but the "bars" ARE the
+    ``daily_close`` rows — no ``DATE_TRUNC`` aggregation.  ``lookback``
+    bounds the trailing number of *sessions* averaged in
+    ``avg_metrics``; ``as_of`` (optional ``YYYY-MM-DD``) is applied at
+    ``daily_base`` so the day bars, lookback averages AND the "latest"
+    day all reflect only data on or before that date.
+    """
+    as_of_clause = ""
+    if as_of is not None:
+        if not isinstance(as_of, str) or not _ISO_DATE_RE.fullmatch(as_of):
+            raise ValueError(
+                f"as_of must be a 'YYYY-MM-DD' date string, got {as_of!r}"
+            )
+        as_of_clause = f"\n  WHERE Date <= '{as_of}'"
+    return f"""
+WITH daily_base AS (
+  SELECT
+    Ticker,
+    Date,
+    Open,
+    High,
+    Low,
+    "Close",
+    Volume,
+    ((Open + High + Low + "Close") / 4.0) * Volume AS trade_money
+  FROM daily_close{as_of_clause}
+),
+
+-- Each session IS a bar — alias into the same day_* shape the
+-- weekly prefix produces for its week_* bars
+daily_bars AS (
+  SELECT
+    Ticker,
+    Date AS day_start,
+    Open AS day_open,
+    High AS day_high,
+    Low AS day_low,
+    "Close" AS day_close,
+    Volume AS day_volume,
+    trade_money AS day_trade_money
+  FROM daily_base
+),
+
+-- Add daily % change
+daily_with_change AS (
+  SELECT
+    *,
+    ((day_close - LAG(day_close) OVER (PARTITION BY Ticker ORDER BY day_start))
+      / NULLIF(LAG(day_close) OVER (PARTITION BY Ticker ORDER BY day_start), 0)) * 100 AS day_pct_change
+  FROM daily_bars
+),
+
+-- Last N sessions per ticker
+last_n_days AS (
+  SELECT
+    Ticker,
+    day_start,
+    day_trade_money,
+    day_volume,
+    ROW_NUMBER() OVER (PARTITION BY Ticker ORDER BY day_start DESC) AS day_rank
+  FROM daily_with_change
+),
+
+-- Average metrics over the last N sessions
+avg_metrics AS (
+  SELECT
+    Ticker,
+    AVG(day_trade_money) AS avg_day_trade_money,
+    AVG(day_volume) AS avg_day_volume
+  FROM last_n_days
+  WHERE day_rank <= {lookback}
+  GROUP BY Ticker
+),
+
+-- Latest session
+latest_day AS (
+  SELECT
+    d.*,
+    ROW_NUMBER() OVER (PARTITION BY Ticker ORDER BY day_start DESC) AS rn
+  FROM daily_with_change d
+)
+"""
+
+
+def build_daily_combined_sql(
+    lookback: int = DEFAULT_LOOKBACK,
+    top_k: int = DEFAULT_TOP_K,
+    strong_accel: float = DEFAULT_STRONG_ACCEL,
+    accel: float = DEFAULT_ACCEL,
+    decel: float = DEFAULT_WEEKLY_DECEL,
+    strong_decel: float = DEFAULT_WEEKLY_STRONG_DECEL,
+    as_of: Optional[str] = None,
+) -> str:
+    """Daily combined report — all four non-Normal regimes among the
+    ``top_k`` most-liquid names, regime-priority ordering.
+
+    Same report shape as :func:`build_weekly_combined_sql` with the
+    period granularity switched from weeks to sessions: ``lookback``
+    trailing sessions feed the averages and the latest session is
+    classified.  Output columns carry honest ``day_*`` names
+    (``day_start``, ``latest_day``, ``avg_day_volume``) since they
+    surface in the Excel/CSV exports; the shared renderer maps them
+    onto the same display columns as the weekly report.
+    """
+    lookback = int(_require_number("lookback", lookback))
+    top_k = int(_require_number("top_k", top_k))
+    strong_accel = float(_require_number("strong_accel", strong_accel))
+    accel = float(_require_number("accel", accel))
+    decel = float(_require_number("decel", decel))
+    strong_decel = float(_require_number("strong_decel", strong_decel))
+
+    return (
+        _daily_cte_prefix(lookback, as_of)
+        + f""",
+combined AS (
+  SELECT
+    l.Ticker,
+    l.day_start,
+    l.day_start AS latest_day,
+    l.day_close AS latest_close,
+    ROUND(l.day_pct_change, 2) AS pct_change,
+    l.day_volume AS latest_volume,
+    a.avg_day_volume,
+    ROUND(l.day_volume * 1.0 / NULLIF(a.avg_day_volume, 0), 2) AS rvol,
+    l.day_trade_money AS latest_dollar_volume,
+    a.avg_day_trade_money,
+    ROUND(l.day_trade_money * 1.0 / NULLIF(a.avg_day_trade_money, 0), 2) AS relative_dollar_vol,
+    CASE
+      WHEN l.day_volume * 1.0 / NULLIF(a.avg_day_volume, 0) >= {strong_accel} THEN 'Strong Acceleration'
+      WHEN l.day_volume * 1.0 / NULLIF(a.avg_day_volume, 0) >= {accel} THEN 'Acceleration'
+      WHEN l.day_volume * 1.0 / NULLIF(a.avg_day_volume, 0) <= {strong_decel} THEN 'Strong Deceleration'
+      WHEN l.day_volume * 1.0 / NULLIF(a.avg_day_volume, 0) <= {decel} THEN 'Deceleration'
+      ELSE 'Normal'
+    END AS volume_regime
+  FROM latest_day l
+  JOIN avg_metrics a ON l.Ticker = a.Ticker
+  WHERE l.rn = 1
+),
+
+ranked AS (
+  SELECT
+    *,
+    ROW_NUMBER() OVER (ORDER BY latest_dollar_volume DESC) AS dollar_rank
+  FROM combined
+)
+
+SELECT
+  Ticker,
+  day_start,
+  latest_day,
+  latest_close,
+  pct_change,
+  latest_volume,
+  avg_day_volume,
+  rvol,
+  ROUND(latest_dollar_volume, 0) AS latest_dollar_volume,
+  ROUND(avg_day_trade_money, 0) AS avg_dollar_volume,
+  relative_dollar_vol,
+  volume_regime
+FROM ranked
+WHERE volume_regime IN (
+    'Strong Acceleration',
+    'Acceleration',
+    'Strong Deceleration',
+    'Deceleration'
+  )
+  AND dollar_rank <= {top_k}
+ORDER BY
   CASE volume_regime
     WHEN 'Strong Acceleration' THEN 1
     WHEN 'Acceleration' THEN 2
@@ -1755,8 +1959,24 @@ _WC2_DISPLAY_COLUMNS = {
     "avg_dollar_volume": "Avg $ Vol",
 }
 
+# Daily granularity swaps the period column for day_start -> "Date".
+_DC2_DISPLAY_COLUMNS = {
+    "Ticker": "Ticker",
+    "volume_regime": "Regime",
+    "day_start": "Date",
+    "latest_close": "Close",
+    "pct_change": "Δ %",
+    "rvol": "RVOL",
+    "relative_dollar_vol": "Rel $Vol",
+    "latest_volume": "Volume",
+    "latest_dollar_volume": "$ Volume",
+    "avg_dollar_volume": "Avg $ Vol",
+}
 
-def build_enhanced_display_df(df: pd.DataFrame) -> pd.DataFrame:
+
+def build_enhanced_display_df(
+    df: pd.DataFrame, columns: Optional[dict] = None
+) -> pd.DataFrame:
     """Trimmed, renamed, still-numeric frame for the master table.
 
     Values stay numeric so ``st.dataframe`` column sorting orders by
@@ -1767,9 +1987,12 @@ def build_enhanced_display_df(df: pd.DataFrame) -> pd.DataFrame:
     ``avg_week_volume`` are dropped: the former is constant per run and
     moves to the header caption, the latter is visualised by the
     grouped-volume chart instead.  Missing input columns are skipped.
+    ``columns`` overrides the rename map for the daily granularity
+    (``_DC2_DISPLAY_COLUMNS``).
     """
-    cols = [c for c in _WC2_DISPLAY_COLUMNS if c in df.columns]
-    out = df.loc[:, cols].rename(columns=_WC2_DISPLAY_COLUMNS).copy()
+    columns = _WC2_DISPLAY_COLUMNS if columns is None else columns
+    cols = [c for c in columns if c in df.columns]
+    out = df.loc[:, cols].rename(columns=columns).copy()
     if "Week" in out.columns:
         out["Week"] = pd.to_datetime(out["Week"], errors="coerce").dt.date
     return out
@@ -1819,6 +2042,7 @@ def _enhanced_table_styler(
 
     formats = {
         "Week": lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else "N/A",
+        "Date": lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else "N/A",
         "Close": _price_text,
         "Δ %": _signed_pct,
         "RVOL": _ratio_text,
@@ -1898,15 +2122,73 @@ def build_week_list_sql(limit: int = _WC2_AS_OF_WEEKS_LIMIT) -> str:
     )
 
 
-def _week_end_options(weeks_df) -> list:
+def build_daily_history_sql(
+    ticker: str,
+    days: int = _WC2_HISTORY_WEEKS,
+    as_of: Optional[str] = None,
+) -> str:
+    """Per-ticker daily OHLC + volume history for the detail-card
+    candlestick chart.
+
+    Daily analogue of :func:`build_weekly_history_sql` — the rows ARE
+    the ``daily_close`` bars, emitted under ``day_*`` names that the
+    shared candlestick spec consumes via its ``pfx`` parameter.
+    ``ticker`` must match the ``_WC2_TICKER_RE`` whitelist; ``as_of``
+    (optional ``YYYY-MM-DD``) bounds the history so the candles end at
+    the selected day.
+    """
+    if not isinstance(ticker, str) or not _WC2_TICKER_RE.fullmatch(ticker):
+        raise ValueError(f"invalid ticker for history query: {ticker!r}")
+    days = int(_require_number("days", days))
+    if days <= 0:
+        raise ValueError(f"days must be a positive int, got {days}")
+    where = f"WHERE Ticker = '{ticker}'"
+    if as_of is not None:
+        if not isinstance(as_of, str) or not _ISO_DATE_RE.fullmatch(as_of):
+            raise ValueError(
+                f"as_of must be a 'YYYY-MM-DD' date string, got {as_of!r}"
+            )
+        where += f" AND Date <= '{as_of}'"
+    return (
+        "SELECT Date AS day_start, "
+        "Open AS day_open, "
+        "High AS day_high, "
+        "Low AS day_low, "
+        '"Close" AS day_close, '
+        "Volume AS day_volume "
+        f"FROM daily_close {where} "
+        f"ORDER BY day_start DESC LIMIT {days}"
+    )
+
+
+def build_day_list_sql(limit: int = _WC2_AS_OF_WEEKS_LIMIT) -> str:
+    """Session dates present in ``daily_close`` for the daily tab's
+    as-of dropdown — newest first; ``limit`` caps how far back the
+    dropdown reaches (~1 trading year at the default)."""
+    limit = int(_require_number("limit", limit))
+    if limit <= 0:
+        raise ValueError(f"limit must be a positive int, got {limit}")
+    return (
+        "SELECT Date AS day "
+        "FROM daily_close "
+        f"ORDER BY day DESC LIMIT {limit}"
+    )
+
+
+def _period_end_options(df, column: str) -> list:
     """``date`` objects for the as-of dropdown, in SQL (DESC) order."""
-    if weeks_df is None or "week_end" not in getattr(weeks_df, "columns", []):
+    if df is None or column not in getattr(df, "columns", []):
         return []
     return (
-        pd.to_datetime(weeks_df["week_end"], errors="coerce")
+        pd.to_datetime(df[column], errors="coerce")
         .dropna()
         .dt.date.tolist()
     )
+
+
+def _week_end_options(weeks_df) -> list:
+    """``date`` objects for the as-of dropdown, in SQL (DESC) order."""
+    return _period_end_options(weeks_df, "week_end")
 
 
 # --- Vega-Lite chart specs (pure dicts; data passed separately). ----
@@ -2039,12 +2321,16 @@ def _enhanced_quadrant_spec(df: pd.DataFrame) -> dict:
     }
 
 
-def _enhanced_volume_grouped_spec(df: pd.DataFrame) -> dict:
-    """Latest vs average weekly volume grouped bars via a fold transform."""
+def _enhanced_volume_grouped_spec(
+    df: pd.DataFrame, avg_col: str = "avg_week_volume"
+) -> dict:
+    """Latest vs average period volume grouped bars via a fold
+    transform.  ``avg_col`` names the average column
+    (``avg_week_volume`` weekly / ``avg_day_volume`` daily)."""
     return {
         "transform": [
             {
-                "fold": ["latest_volume", "avg_week_volume"],
+                "fold": ["latest_volume", avg_col],
                 "as": ["Measure", "Shares"],
             }
         ],
@@ -2061,7 +2347,7 @@ def _enhanced_volume_grouped_spec(df: pd.DataFrame) -> dict:
                 "field": "Measure",
                 "type": "nominal",
                 "scale": {
-                    "domain": ["latest_volume", "avg_week_volume"],
+                    "domain": ["latest_volume", avg_col],
                     "range": ["#2a7fd4", "#b8c4cc"],
                 },
                 "legend": {"title": ""},
@@ -2070,7 +2356,7 @@ def _enhanced_volume_grouped_spec(df: pd.DataFrame) -> dict:
             "tooltip": [
                 {"field": "Ticker", "type": "nominal"},
                 {"field": "latest_volume", "type": "quantitative", "format": ",.0f", "title": "Latest"},
-                {"field": "avg_week_volume", "type": "quantitative", "format": ",.0f", "title": "Avg"},
+                {"field": avg_col, "type": "quantitative", "format": ",.0f", "title": "Avg"},
             ],
         },
         "height": 300,
@@ -2082,25 +2368,34 @@ _WC2_CANDLE_UP = "#26a69a"
 _WC2_CANDLE_DOWN = "#ef5350"
 
 
-def _enhanced_candlestick_spec(hist_df: pd.DataFrame) -> dict:
-    """Weekly OHLC candlesticks over a volume-bar sub-pane (vconcat).
+def _enhanced_candlestick_spec(
+    hist_df: pd.DataFrame,
+    *,
+    pfx: str = "week",
+    noun: str = "Week",
+    axis_title: str = "Weekly close",
+) -> dict:
+    """OHLC candlesticks over a volume-bar sub-pane (vconcat).
 
     Vega-Lite has no candlestick mark — the standard recipe layers a
     ``rule`` (low->high wick) under a ``bar`` (open->close body), both
     colored by an up/down condition; the lower panel repeats the same
-    coloring on ``week_volume`` bars.  ``weeks`` is fixed-width because
-    container sizing is unsupported inside ``vconcat``; the x scales
-    resolve shared so the panes stay aligned.
+    coloring on ``{pfx}_volume`` bars.  ``pfx`` selects the field-name
+    prefix (``week_*`` / ``day_*``) so both granularities share one
+    spec; ``noun``/``axis_title`` carry the period wording into the
+    tooltip/axis.  Width is fixed because container sizing is
+    unsupported inside ``vconcat``; the x scales resolve shared so the
+    panes stay aligned.
     """
     up_down = {
         "condition": {
-            "test": "datum.week_open < datum.week_close",
+            "test": f"datum.{pfx}_open < datum.{pfx}_close",
             "value": _WC2_CANDLE_UP,
         },
         "value": _WC2_CANDLE_DOWN,
     }
     x_week = {
-        "field": "week_start",
+        "field": f"{pfx}_start",
         "type": "temporal",
         "axis": {"title": None, "labelAngle": -45, "format": "%b %d"},
     }
@@ -2115,12 +2410,12 @@ def _enhanced_candlestick_spec(hist_df: pd.DataFrame) -> dict:
                         "encoding": {
                             "x": {**x_week, "axis": None},
                             "y": {
-                                "field": "week_low",
+                                "field": f"{pfx}_low",
                                 "type": "quantitative",
                                 "scale": {"zero": False},
-                                "axis": {"title": "Weekly close"},
+                                "axis": {"title": axis_title},
                             },
-                            "y2": {"field": "week_high"},
+                            "y2": {"field": f"{pfx}_high"},
                             "color": up_down,
                         },
                     },
@@ -2129,24 +2424,24 @@ def _enhanced_candlestick_spec(hist_df: pd.DataFrame) -> dict:
                         "encoding": {
                             "x": {**x_week, "axis": None},
                             "y": {
-                                "field": "week_open",
+                                "field": f"{pfx}_open",
                                 "type": "quantitative",
                                 "scale": {"zero": False},
                             },
-                            "y2": {"field": "week_close"},
+                            "y2": {"field": f"{pfx}_close"},
                             "color": up_down,
                             "tooltip": [
                                 {
-                                    "field": "week_start",
+                                    "field": f"{pfx}_start",
                                     "type": "temporal",
-                                    "title": "Week",
+                                    "title": noun,
                                     "format": "%b %d, %Y",
                                 },
-                                {"field": "week_open", "type": "quantitative", "format": ".2f"},
-                                {"field": "week_high", "type": "quantitative", "format": ".2f"},
-                                {"field": "week_low", "type": "quantitative", "format": ".2f"},
-                                {"field": "week_close", "type": "quantitative", "format": ".2f"},
-                                {"field": "week_volume", "type": "quantitative", "format": ",.0f"},
+                                {"field": f"{pfx}_open", "type": "quantitative", "format": ".2f"},
+                                {"field": f"{pfx}_high", "type": "quantitative", "format": ".2f"},
+                                {"field": f"{pfx}_low", "type": "quantitative", "format": ".2f"},
+                                {"field": f"{pfx}_close", "type": "quantitative", "format": ".2f"},
+                                {"field": f"{pfx}_volume", "type": "quantitative", "format": ",.0f"},
                             ],
                         },
                     },
@@ -2159,7 +2454,7 @@ def _enhanced_candlestick_spec(hist_df: pd.DataFrame) -> dict:
                 "encoding": {
                     "x": x_week,
                     "y": {
-                        "field": "week_volume",
+                        "field": f"{pfx}_volume",
                         "type": "quantitative",
                         "axis": {"title": "Vol"},
                     },
@@ -2191,9 +2486,69 @@ def _selected_row_index(selection, row_count: int) -> Optional[int]:
     return idx if 0 <= idx < row_count else None
 
 
-def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
+# Per-granularity wiring for the shared Volume Acceleration/
+# Deceleration renderer — the Weekly and Daily tabs differ only in
+# the SQL builders, period column names, labels and widget-key
+# prefix; every layout/KPI/chart/export behaviour is shared.
+_VOLUME_GRANS = {
+    "week": {
+        "key_pfx": "wc2_",
+        "combined_sql": build_weekly_combined_sql,
+        "history_sql": build_weekly_history_sql,
+        "list_sql": build_week_list_sql,
+        "list_col": "week_end",
+        "latest_col": "latest_week_end",
+        "avg_vol_col": "avg_week_volume",
+        "display_columns": _WC2_DISPLAY_COLUMNS,
+        "candle_pfx": "week",
+        "candle_noun": "Week",
+        "candle_axis": "Weekly close",
+        "lookback_label": "Lookback weeks",
+        "as_of_label": "As of week ending",
+        "as_of_key": "as_of_week",
+        "header_label": "Week Ending",
+        "lookback_unit": "W",
+        "noun": "week",
+        "report_noun": "weekly",
+        "sheet": _TAB_WC_SHEET,
+        "filename": _TAB_WC_FILENAME,
+        "csv_name": "weekly_combined_regimes.csv",
+        "guide": WEEKLY_COMBINED_GUIDE,
+        "history_limit": _WC2_HISTORY_WEEKS,
+    },
+    "day": {
+        "key_pfx": "dc2_",
+        "combined_sql": build_daily_combined_sql,
+        "history_sql": build_daily_history_sql,
+        "list_sql": build_day_list_sql,
+        "list_col": "day",
+        "latest_col": "latest_day",
+        "avg_vol_col": "avg_day_volume",
+        "display_columns": _DC2_DISPLAY_COLUMNS,
+        "candle_pfx": "day",
+        "candle_noun": "Day",
+        "candle_axis": "Daily close",
+        "lookback_label": "Lookback days",
+        "as_of_label": "As of day ending",
+        "as_of_key": "as_of_day",
+        "header_label": "Session ending",
+        "lookback_unit": "D",
+        "noun": "day",
+        "report_noun": "daily",
+        "sheet": _TAB_DC_SHEET,
+        "filename": _TAB_DC_FILENAME,
+        "csv_name": "daily_combined_regimes.csv",
+        "guide": DAILY_COMBINED_GUIDE,
+        "history_limit": _WC2_HISTORY_WEEKS,
+    },
+}
+
+
+def _render_volume_combined_tab(st, config: PipelineConfig, g: dict) -> None:
     """Volume Acceleration/Deceleration: executive/trader presentation
-    of the combined weekly-regimes report (same SQL, same defaults).
+    of the combined volume-regimes report (same SQL shape, same
+    defaults) at the granularity ``g`` selects — ``_VOLUME_GRANS``
+    entry for "week" or "day".
 
     Layout per ``docs/enhancements/report_app_first_tab_plan.md``:
     header + KPI strip render *above* the collapsed Parameters expander
@@ -2201,18 +2556,19 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     execute before the fetch but the expander belongs below the KPIs
     visually.  Candle history is only fetched on row selection.
     """
+    pfx = g["key_pfx"]
     top_slot = st.container()
 
     with st.expander("Parameters", expanded=False):
         col1, col2, col3 = st.columns(3)
         with col1:
             lookback = st.number_input(
-                "Lookback weeks",
+                g["lookback_label"],
                 min_value=2,
                 max_value=260,
                 value=DEFAULT_LOOKBACK,
                 step=1,
-                key="wc2_lookback",
+                key=f"{pfx}lookback",
             )
             top_k = st.number_input(
                 "Liquidity top-K",
@@ -2220,7 +2576,7 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
                 max_value=2000,
                 value=DEFAULT_TOP_K,
                 step=1,
-                key="wc2_top_k",
+                key=f"{pfx}top_k",
             )
         with col2:
             strong_accel = st.number_input(
@@ -2228,14 +2584,14 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
                 min_value=0.0,
                 value=DEFAULT_STRONG_ACCEL,
                 step=0.1,
-                key="wc2_strong_accel",
+                key=f"{pfx}strong_accel",
             )
             accel = st.number_input(
                 "Acceleration RVOL >=",
                 min_value=0.0,
                 value=DEFAULT_ACCEL,
                 step=0.1,
-                key="wc2_accel",
+                key=f"{pfx}accel",
             )
         with col3:
             decel = st.number_input(
@@ -2243,16 +2599,16 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
                 min_value=0.0,
                 value=DEFAULT_WEEKLY_DECEL,
                 step=0.1,
-                key="wc2_decel",
+                key=f"{pfx}decel",
             )
             strong_decel = st.number_input(
                 "Strong Deceleration RVOL <=",
                 min_value=0.0,
                 value=DEFAULT_WEEKLY_STRONG_DECEL,
                 step=0.1,
-                key="wc2_strong_decel",
+                key=f"{pfx}strong_decel",
             )
-        if st.button("Refresh data", key="wc2_refresh"):
+        if st.button("Refresh data", key=f"{pfx}refresh"):
             _get_cached_fetch(st).clear()
 
     # Non-blocking warnings — same inversion check as the legacy tab.
@@ -2267,11 +2623,11 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
         st.warning(msg)
 
     # Filters row — declared BEFORE the SQL build because the as-of
-    # week selectbox feeds the query itself.  The weeks dropdown is a
-    # separate cached fetch; when it fails the selectbox is skipped and
-    # the report behaves exactly as before (latest week).
-    weeks_df = cached_fetch_dataframe(st, build_week_list_sql(), config)
-    week_options = _week_end_options(weeks_df)
+    # period selectbox feeds the query itself.  The periods dropdown is
+    # a separate cached fetch; when it fails the selectbox is skipped
+    # and the report behaves exactly as before (latest period).
+    periods_df = cached_fetch_dataframe(st, g["list_sql"](), config)
+    period_options = _period_end_options(periods_df, g["list_col"])
 
     filter_left, filter_mid, filter_right = st.columns([2, 1, 1])
     with filter_left:
@@ -2279,29 +2635,29 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             "Regimes",
             list(_WC2_REGIMES),
             default=list(_WC2_REGIMES),
-            key="wc2_regime_filter",
+            key=f"{pfx}regime_filter",
         )
     with filter_mid:
         as_of = None
-        if week_options:
+        if period_options:
             chosen = st.selectbox(
-                "As of week ending",
-                week_options,
+                g["as_of_label"],
+                period_options,
                 index=0,
-                format_func=lambda d: d.strftime("%b %d, %Y"),
-                key="wc2_as_of_week",
+                format_func=lambda d: d.strftime("%Y/%m/%d"),
+                key=f"{pfx}{g['as_of_key']}",
             )
-            # Selecting the newest week is the unbounded default —
+            # Selecting the newest period is the unbounded default —
             # keeps the default SQL (and its cache entry) unchanged.
-            if chosen is not None and chosen != week_options[0]:
+            if chosen is not None and chosen != period_options[0]:
                 as_of = chosen.strftime("%Y-%m-%d")
     with filter_right:
         search = st.text_input(
-            "Ticker search", value="", key="wc2_search"
+            "Ticker search", value="", key=f"{pfx}search"
         )
 
     try:
-        sql = build_weekly_combined_sql(
+        sql = g["combined_sql"](
             lookback=lookback,
             top_k=top_k,
             strong_accel=strong_accel,
@@ -2325,8 +2681,8 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
         return
     if df.empty:
         st.info(
-            "No rows matched the current weekly combined report "
-            "parameters."
+            f"No rows matched the current {g['report_noun']} combined "
+            "report parameters."
         )
         return
 
@@ -2335,10 +2691,11 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     kpis = compute_combined_kpis(filtered)
     with top_slot:
         header = []
-        if "latest_week_end" in df.columns and df["latest_week_end"].notna().any():
-            week_end = pd.to_datetime(df["latest_week_end"].max())
-            header.append(f"Week Ending {week_end:%b %d, %Y}")
-        header.append(f"Lookback {lookback}W")
+        latest_col = g["latest_col"]
+        if latest_col in df.columns and df[latest_col].notna().any():
+            period_end = pd.to_datetime(df[latest_col].max())
+            header.append(f"{g['header_label']} {period_end:%b %d, %Y}")
+        header.append(f"Lookback {lookback}{g['lookback_unit']}")
         header.append(f"Liquidity Top {top_k}")
         st.caption(" · ".join(header))
         k1, k2, k3, k4, k5 = st.columns(5)
@@ -2378,13 +2735,15 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
                 f"**{row['Ticker']}** is in Strong Acceleration — "
                 f"RVOL {_ratio_text(row.get('rvol'))}, relative $ volume "
                 f"{_ratio_text(row['relative_dollar_vol'])}, "
-                f"{_signed_pct(row.get('pct_change'))} on the week."
+                f"{_signed_pct(row.get('pct_change'))} on the {g['noun']}."
             )
 
     # Master-detail: sortable table left, detail card right.
     table_col, detail_col = st.columns([2, 1])
     with table_col:
-        disp = build_enhanced_display_df(filtered)
+        disp = build_enhanced_display_df(
+            filtered, columns=g["display_columns"]
+        )
         selection = st.dataframe(
             _enhanced_table_styler(
                 disp,
@@ -2396,11 +2755,12 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             selection_mode="single-row",
             on_select="rerun",
             width="stretch",
-            key="wc2_table",
+            key=f"{pfx}table",
         )
         st.caption(
-            "RVOL: latest week vol ÷ avg week vol · Rel $Vol: dollar-volume "
-            "equivalent · Δ %: weekly close-to-close change."
+            f"RVOL: latest {g['noun']} vol ÷ avg {g['noun']} vol · "
+            "Rel $Vol: dollar-volume equivalent · Δ %: "
+            f"{g['report_noun']} close-to-close change."
         )
     with detail_col:
         idx = _selected_row_index(selection, len(filtered))
@@ -2413,7 +2773,7 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             st.markdown(f"### {ticker} — {regime}")
             st.markdown(
                 f"**Close** {_price_text(row.get('latest_close'))}  \n"
-                f"**Δ week** {_signed_pct(row.get('pct_change'))}  \n"
+                f"**Δ {g['noun']}** {_signed_pct(row.get('pct_change'))}  \n"
                 f"**RVOL** {_ratio_text(row.get('rvol'))}  \n"
                 f"**Rel $ vol** {_ratio_text(row.get('relative_dollar_vol'))}  \n"
                 f"**Latest $ volume** {_abbrev_dollar(row.get('latest_dollar_volume'))}"
@@ -2421,19 +2781,24 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             try:
                 hist = cached_fetch_dataframe(
                     st,
-                    build_weekly_history_sql(
-                        ticker, _WC2_HISTORY_WEEKS, as_of=as_of
+                    g["history_sql"](
+                        ticker, g["history_limit"], as_of=as_of
                     ),
                     config,
                 )
             except Exception:
                 hist = None
             if hist is None or hist.empty:
-                st.caption("No weekly history available.")
+                st.caption(f"No {g['report_noun']} history available.")
             else:
                 st.vega_lite_chart(
                     hist.iloc[::-1],
-                    _enhanced_candlestick_spec(hist),
+                    _enhanced_candlestick_spec(
+                        hist,
+                        pfx=g["candle_pfx"],
+                        noun=g["candle_noun"],
+                        axis_title=g["candle_axis"],
+                    ),
                     width="stretch",
                 )
 
@@ -2459,10 +2824,14 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             st.vega_lite_chart(
                 filtered, _enhanced_quadrant_spec(filtered), width="stretch"
             )
-    if {"Ticker", "latest_volume", "avg_week_volume"} <= set(filtered.columns):
+    if {"Ticker", "latest_volume", g["avg_vol_col"]} <= set(filtered.columns):
         with chart2_r:
             st.vega_lite_chart(
-                filtered, _enhanced_volume_grouped_spec(filtered), width="stretch"
+                filtered,
+                _enhanced_volume_grouped_spec(
+                    filtered, avg_col=g["avg_vol_col"]
+                ),
+                width="stretch",
             )
 
     # Exports stay on the RAW df (parity with the legacy tab + EWC-T2
@@ -2471,21 +2840,21 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     with dl_l:
         st.download_button(
             label="Download as Excel",
-            data=dataframe_to_xlsx_bytes(df, sheet_name=_TAB_WC_SHEET),
-            file_name=_TAB_WC_FILENAME,
+            data=dataframe_to_xlsx_bytes(df, sheet_name=g["sheet"]),
+            file_name=g["filename"],
             mime=(
                 "application/vnd.openxmlformats-officedocument."
                 "spreadsheetml.sheet"
             ),
-            key="wc2_download",
+            key=f"{pfx}download",
         )
     with dl_m:
         st.download_button(
             label="Download as CSV",
             data=df.to_csv(index=False).encode("utf-8"),
-            file_name="weekly_combined_regimes.csv",
+            file_name=g["csv_name"],
             mime="text/csv",
-            key="wc2_csv_download",
+            key=f"{pfx}csv_download",
         )
     with dl_r:
         if "Ticker" in filtered.columns:
@@ -2495,7 +2864,19 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     # longer renders on every tab.
     with st.expander("About / How to read these reports"):
         st.markdown(BASIC_GUIDE)
-        st.markdown(WEEKLY_COMBINED_GUIDE)
+        st.markdown(g["guide"])
+
+
+def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
+    """Weekly Volume Acceleration/Deceleration — weekly granularity of
+    :func:`_render_volume_combined_tab`."""
+    _render_volume_combined_tab(st, config, _VOLUME_GRANS["week"])
+
+
+def _render_daily_combined_enhanced_tab(st, config: PipelineConfig) -> None:
+    """Daily Volume Acceleration/Deceleration — daily granularity of
+    :func:`_render_volume_combined_tab`."""
+    _render_volume_combined_tab(st, config, _VOLUME_GRANS["day"])
 
 
 def _render_market_breadth_tab(st, config: PipelineConfig) -> None:
@@ -3955,6 +4336,7 @@ def main() -> None:
 
     (
         tab_volume_accel,
+        tab_daily_volume,
         tab_top25,
         tab_accel,
         tab_breadth,
@@ -3964,7 +4346,8 @@ def main() -> None:
         tab_deep_dive,
     ) = st.tabs(
         [
-            "Volume Acceleration/Deceleration",
+            "Weekly Volume Acceleration/Deceleration",
+            "Daily Volume Acceleration/Deceleration",
             "Daily — Top 25 by Dollar Volume",
             "Daily — Acceleration Candidates",
             "Market Breadth",
@@ -3976,6 +4359,8 @@ def main() -> None:
     )
     with tab_volume_accel:
         _render_weekly_combined_enhanced_tab(st, config)
+    with tab_daily_volume:
+        _render_daily_combined_enhanced_tab(st, config)
     with tab_top25:
         _render_top25_tab(st, config)
     with tab_accel:

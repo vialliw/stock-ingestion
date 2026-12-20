@@ -1851,9 +1851,10 @@ class TestCorrelationTab:
         assert src.index("_render_correlation_tab") > src.index(
             '"Correlation"'
         )
-        # All eight tab names registered in the st.tabs list.
+        # All nine tab names registered in the st.tabs list.
         for label in (
-            '"Volume Acceleration/Deceleration"',
+            '"Weekly Volume Acceleration/Deceleration"',
+            '"Daily Volume Acceleration/Deceleration"',
             '"Daily — Top 25 by Dollar Volume"',
             '"Daily — Acceleration Candidates"',
             '"Market Breadth"',
