@@ -260,6 +260,135 @@ Integration deviation judged legitimate mechanical compat. Awaiting
 Critic D review (AC3/AC5).** `poll_tasks --done` NOT run by C;
 TASKS.json untouched.
 
+## LC-T10 — Critic D FINAL ACCEPTANCE: PASS (2026-12-20)
+
+**CRITIC-D verdict: PASS.** Trusted nothing from B or C; re-ran every
+acceptance criterion myself via the formal verify wrapper, re-read the
+LC-T10 note/ACs + full `git show deeed7f`, and ran my own probe script
+(22 checks, temp dir outside repo, ALL PASS). No blocking findings.
+(HEAD `39d4e6e`; implementation commit
+`deeed7f5275b25611c0ed251247179fef8570eaa`; challenger commit
+`39d4e6e6edba887145323cac7e24c676b63523b2`.)
+
+- `python scripts/poll_tasks.py --verify LC-T10` (critic session) —
+  **ALL PASS 5/5, exit 0** (wrapper did not stall; no standalone
+  fallback needed):
+  - AC1 focused suites — **259 passed in 21.12s** (panel file
+    collects exactly 41 tests, confirmed by `--collect-only`).
+  - AC2 layout assert verbatim from TASKS.json — `layout contract ok`.
+  - AC3 nested `--verify LC-T9` — exit 0 (nested full suite tail:
+    2661 passed, 2 warnings, inside the nested JSON evidence).
+  - AC4 `python scripts/check_loops.py --src-dir src` — exit 0,
+    `No unjustified loops found. (18 files checked)`.
+  - AC5 full suite — **2661 passed, 2 warnings in 192.18s** (= LC-T9's
+    2658 + 3 new; warnings are the pre-existing numpy divide warnings
+    in test_correlation_dashboard.py).
+- Scope audit: `git show --stat deeed7f` = exactly the three declared
+  output_files (`scripts/report_app.py`,
+  `tests/test_deep_dive_fundamentals_panel.py`,
+  `tests/test_deep_dive_integration.py`). `git show --stat 39d4e6e` =
+  blackboard only (STATE.md + EVENTS.log). Tree clean before my edits.
+
+- **Position swap (own code read + probe):** `chart_slot =
+  st.container()` :3287 declared FIRST (LC-T3 chart-first), Deep Dive
+  controls expander :3289, `fundamentals_slot = st.container()`
+  :3369 immediately after the expander block (controls end :3364).
+  Chart renders inside `with chart_slot:` :3419 exactly as before;
+  all early returns unchanged (load ValueError :3428-3430,
+  fetch-failed :3432-3440, empty :3441-3447, indicator ValueError
+  :3458-3460 — each returns from the function, so the panel below is
+  unreachable on those paths). Panel call at :3473-3481 inside
+  `with fundamentals_slot:` :3474, guarded by the same
+  `show_fundamentals` toggle, passing the current selectbox `symbol`
+  :3477 (ticker-change semantics unchanged). My distinct-container
+  probe drives `_render_deep_dive_tab` with labeled containers:
+  chart render observed inside container 0 (first declared), panel
+  fetch (`["MSFT"]`) inside container 1 (second, after expander) —
+  closes A1 dynamically for the current code (see advisories).
+- **Tables (own code read + exact-cell tests):** Row 1 `st.columns(3)`
+  :3023-3027 — Factors col0 :3029-3041, Quality col1 :3043-3091,
+  Valuation col2 :3093-3130; Row 2 `st.columns([1, 2])` :3132 —
+  Risk col0 :3134-3173, Reasons col1 :3175-3197. Five `st.table(`
+  list-of-dicts call sites; header block (title, quality/
+  classification, As-of caption, why_good/why_bad) :2990-3018
+  unchanged and before any columns() call; screens + momentum
+  :3199-3212 unchanged full-width below the tables. Cell semantics
+  preserved from LC-T9: Factors null -> `N/A` never 0; Quality
+  INVALID sector Percentile **and** Rank `N/A`, Reliability
+  `INVALID` (:3063-3072), raw `87.3`/`#3 of 206` absent from cells;
+  LOW peer percentile + `LOW` cell + caution caption (:3086-3090);
+  Overall Rank/Reliability `N/A` (:3051-3052 — no overall
+  rank/reliability fields exist in the profile shape, uniform table
+  needs cells, honest not-provided marker); Valuation header
+  `Cheap % (higher=cheaper)` (:3126), INVALID cheap `N/A` with raw
+  value kept flagged (LC-T9 A1 behaviour, :3115-3129), Score/
+  Coverage/Status/Market cap/EV summary markdown inside the
+  Valuation column above its table (:3095-3103); Reasons Kind|Reason
+  in original order (:3180-3194), empty/missing -> single
+  `N/A`/`N/A` row (:3195-3196). Non-OK branch returns at :2978
+  before any columns() and the parametrized test asserts
+  `table_calls == []` and `column_groups == []` for all five
+  statuses (tests:749-750; my probe re-confirms all five).
+- **Never-raise (own probe, 22/22 PASS):** all table/column
+  construction inside the existing try :2980 / except -> single
+  info line :3213-3220; fetch raising -> BAD_DATA :2929-2934;
+  a raising `st.table` is swallowed to exactly one info line
+  (probe); malformed shapes (list factors, string/int flags,
+  mixed-type reasons, lowercase `invalid`/`low` gated correctly,
+  `10**400` value, bool percentile) render tables with no raise
+  and no spurious info line. Gates/cache/prefs/ticker-change
+  regressions absent: spot-checked test names exist and pass in
+  AC1 (and nested LC-T9 AC3) — `test_ticker_change_fetch_gets_new_symbol`,
+  `test_ok_result_fetched_once_and_keyed`,
+  `test_unavailable_result_fetched_twice_errors_not_cached`,
+  `test_toggle_off_never_fetches`, `test_config_disabled_never_fetches`
+  (panel + tab-level), `test_chart_still_renders_when_fundamentals_fail`,
+  `test_pref_keys_include_fundamentals_exclude_symbol`,
+  `test_save_load_round_trip_filters_symbol`,
+  `test_tab_render_persists_and_restores_fundamentals_toggle`.
+- **Integration deviation — LEGITIMATE, mechanical only.** The sole
+  hunk in `tests/test_deep_dive_integration.py` (:85-89) extends
+  `_fake_st`'s columns lambda to accept a ratio-list spec
+  (`len(spec)` when not int), required by production's
+  `st.columns([1, 2])`; int-spec behaviour identical, no behavioral
+  assertion touched (verified from the 6-line diff of `deeed7f`).
+
+- Advisory evaluations (Challenger C A1-A3; concur all non-blocking):
+  - A1 container-order test indistinguishability — CONCUR
+    non-blocking test-strength advisory. The committed test
+    (tests:602-621) records two `_Ctx` containers (`container()`
+    returns the same `_Ctx` type, `layout_calls` records
+    `("container", None)`), so it pins count + sequence but could
+    not by itself catch a hypothetical name-swap keeping positions.
+    Code-read + AC2 suffice to accept the **current** code
+    (chart_slot :3287 / fundamentals_slot :3369 / `with chart_slot`
+    :3419 / `with fundamentals_slot` :3474), and my labeled-container
+    probe dynamically confirms chart in container 0 / panel fetch
+    in container 1. Distinguishing containers in the committed fake
+    would strengthen future regression protection only.
+  - A2 valuation summary placement text-only assertion — CONCUR
+    non-blocking test-strength advisory. The committed tests assert
+    text presence via root `st.text()` (fake markdown delegates to
+    root without column attribution, tests:72-73), so placement
+    inside/outside columns is not pinned by those assertions. Code
+    read confirms summary inside `with col_valuation` :3093
+    (:3095-3103) and header full-width before columns() :2990-3018;
+    my probe's markdown attribution independently confirms header
+    with no active column and Score/Market-cap markdown in
+    (row1, col2). Strength gap only.
+  - A3 all-invalid reasons single N/A row — CONCUR non-blocking,
+    defensible semantics. Code :3179-3196 collects dict reasons and
+    falls back to one `N/A`/`N/A` row when none remain, so a
+    non-empty list with no dict entries (my probe: `["x", 42, None,
+    ["nested"]]`) renders the single N/A row where LC-T9 rendered
+    the Reasons header with no rows. This extends the prescribed
+    empty/missing -> single-N/A-row semantics to the semantically
+    empty case; does not contradict the contract (original order
+    preserved for valid entries). Note for PM only.
+
+Status: **LC-T10 FINAL ACCEPTANCE PASS.** `poll_tasks --done` NOT run
+by D (orchestrator closes). TASKS.json untouched.
+
 ## LC-T9 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
 **CRITIC-D verdict: PASS.** Trusted nothing from B or C; re-ran every
