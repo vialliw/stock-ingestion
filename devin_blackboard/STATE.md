@@ -22,7 +22,9 @@ direct implementation (token saving — no B/C/D subagents this cycle).
   pct/rvol coloring — Streamlit renders Styler text/color but not
   data bars), master-detail card with 30W sparkline
   (`build_weekly_history_sql`, DATE_TRUNC('week') consistent with the
-  report's own bucketing, bounds-checked selection), 4 Vega-Lite
+  report's own bucketing, bounds-checked selection — chart changed to
+  weekly candlesticks + volume bars per user request, follow-up
+  `b7a35c2`), 4 Vega-Lite
   charts (rvol bar w/ param-driven threshold rules, regime donut,
   quadrant scatter w/ guides, grouped latest-vs-avg volume), Excel/CSV
   exports on raw df + copy-tickers, interpretation guide reuse.
