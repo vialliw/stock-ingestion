@@ -1,9 +1,10 @@
-"""Interactive Streamlit report app with ten tabs — the three weekly
-reports first, then the two daily ones, then Market Breadth, then
-Relative Rotation (RRG), then Fear & Greed, then Correlation, then
-Deep Dive:
+"""Interactive Streamlit report app with eight tabs — the weekly
+Volume Acceleration/Deceleration dashboard first, then the two daily
+ones, then Market Breadth, then Relative Rotation (RRG), then
+Fear & Greed, then Correlation, then Deep Dive:
 
-* **"Weekly — Combined Regimes"**: the combined weekly report from
+* **"Volume Acceleration/Deceleration"**: executive/trader dashboard
+  over the combined weekly report from
   ``docs/report_idea/report_weekly_trends.md`` — all four non-Normal
   volume regimes among the top-K most-liquid names, ordered by regime
   priority (Strong Acceleration, Acceleration, Strong Deceleration,
@@ -11,13 +12,12 @@ Deep Dive:
   inconsistent — its SQL ranks Deceleration above Strong Deceleration
   while its own interpretation guide's recommended reading order puts
   Strong Deceleration third; the guide wins (PM-approved deviation).
-* **"Weekly — Acceleration"**: the weekly acceleration candidates from
-  ``docs/report_idea/report_weekly_trend_accelerating.md`` — only the
-  two acceleration regimes, ordered by ``rvol`` descending.
-* **"Weekly — Deceleration"**: the weekly deceleration candidates from
-  ``docs/report_idea/report_weekly_trend_decelerating.md`` — only the
-  two deceleration regimes, ordered by ``rvol`` ascending (quietest
-  names first).
+  On top of the report: a KPI strip, collapsed-parameters expander,
+  regime/search filters, a Strong-Acceleration callout, a sortable
+  styled master table with a master-detail candlestick+volume card,
+  and four Vega-Lite charts (EWC-T1; replaced the three legacy weekly
+  tabs — "Weekly — Combined Regimes", "Weekly — Acceleration" and
+  "Weekly — Deceleration" — after the EWC-T2 verification gate).
 * **"Daily — Top 25 by Dollar Volume"**: the top-N tickers ranked by
   latest (most recent trading day) dollar volume, enriched with the
   RVOL / regime edge metrics (latest dollar volume, relative volume,
@@ -105,7 +105,7 @@ Deep Dive:
   read-only DuckDB fallback) — no writable connection; empty/failed
   data renders ``st.info``/``st.error``, never an exception.
 
-The weekly tabs aggregate ``daily_close`` into weekly bars
+The Volume tab aggregates ``daily_close`` into weekly bars
 (``DATE_TRUNC('week', Date)``, first-Open/last-Close via
 ``ARRAY_AGG``, ``SUM(Volume)``, ``SUM(trade_money)``, and a
 ``LAG``-based weekly pct change) and average over the last N *weeks*
@@ -113,15 +113,15 @@ per ticker.  Note the weekly deceleration defaults differ from the
 daily ones: ``strong_decel=0.50`` / ``decel=0.70`` (the daily tabs use
 0.6 / 0.8).
 
-Guides: a top-level "About / How to read these reports" expander under
-the app title renders the generic sections of
+Guides: an "About / How to read these reports" expander inside the
+Volume Acceleration/Deceleration tab renders the generic sections of
 ``docs/report_idea/report_basic.md`` (``BASIC_GUIDE`` — verbatim
 except for 3 permanently-stale session-dated lines dropped per PM
 approval in F7-T27; the session-specific data tables / named
-candidates / "Key Insights" are excluded), and every tab renders its
-source md's interpretation guide verbatim in an "Interpretation
-guide" expander (``WEEKLY_*_GUIDE`` for the weekly tabs,
-``DAILY_*_GUIDE`` for the daily ones, and
+candidates / "Key Insights" are excluded) followed by
+``WEEKLY_COMBINED_GUIDE``; other tabs render their source md's
+interpretation guide verbatim in an "Interpretation
+guide" expander (``DAILY_*_GUIDE`` for the daily tabs, and
 ``fear_greed_dashboard.FEAR_GREED_GUIDE`` — adapted from
 ``docs/enhancements/20260920b.md`` — for the Fear & Greed tab; the
 Correlation tab instead renders a tab-level "About these
@@ -164,13 +164,13 @@ Two hardening behaviours on top of that:
   *strong* RVOL bounds first, so thresholds only behave as labelled
   when ``strong_accel >= accel`` and ``strong_decel <= decel``.
   ``find_threshold_inversions`` reports each misordering and the UI
-  surfaces it as a non-blocking ``st.warning`` on both tabs (the tab
-  still renders — warn, don't refuse).
+  surfaces it as a non-blocking ``st.warning`` on the tabs that expose
+  the threshold widgets (the tab still renders — warn, don't refuse).
 
 The module is importable and unit-testable *without* the Streamlit
 runtime: the SQL builder functions (:func:`build_top25_sql`,
 :func:`build_accel_sql`, :func:`build_weekly_combined_sql`,
-:func:`build_weekly_accel_sql`, :func:`build_weekly_decel_sql`), the
+:func:`build_weekly_history_sql`), the
 threshold helper
 (:func:`find_threshold_inversions`), the data fetch
 (:func:`fetch_dataframe`), the xlsx serializer
@@ -328,10 +328,6 @@ _TAB_B_SHEET = "Acceleration Candidates"
 _TAB_B_FILENAME = "acceleration_candidates.xlsx"
 _TAB_WC_SHEET = "Weekly Combined Regimes"
 _TAB_WC_FILENAME = "weekly_combined_regimes.xlsx"
-_TAB_WA_SHEET = "Weekly Acceleration"
-_TAB_WA_FILENAME = "weekly_acceleration_candidates.xlsx"
-_TAB_WD_SHEET = "Weekly Deceleration"
-_TAB_WD_FILENAME = "weekly_deceleration_candidates.xlsx"
 
 
 # ------------------------------------------------------------------
@@ -641,65 +637,14 @@ WEEKLY_COMBINED_GUIDE = """\
 
 This single query gives you the complete weekly volume-regime picture among the most liquid stocks every weekend."""
 
-# docs/report_idea/report_weekly_trend_accelerating.md —
-# "Interpretation Guide – Weekly Acceleration Candidates".
-WEEKLY_ACCEL_GUIDE = """\
-### Interpretation Guide – Weekly Acceleration Candidates
-
-| Signal | Meaning | Typical Trading Implication |
-|--------|---------|-----------------------------|
-| **Strong Acceleration** (RVOL ≥ 2.5) | Volume expanded dramatically vs the previous 30 weeks | Highest conviction. Often marks the start or acceleration of a multi-week trend (accumulation or distribution). Highest priority. |
-| **Acceleration** (RVOL 1.8 – 2.49) | Clearly elevated weekly volume | Solid confirmation of institutional interest. Good for swing trades in the direction of the weekly price change. |
-| **High RVOL + Rising Price** | Volume supporting the uptrend | Bullish continuation / breakout candidate. |
-| **High RVOL + Falling Price** | Heavy selling on expanding volume | Distribution or breakdown. Caution / potential short candidate. |
-| **High RVOL + Flat Price** | Quiet accumulation or absorption | Watch for upcoming directional move. |
-| **Top of the list (highest RVOL among top 50 $ volume)** | Liquidity + extreme expansion | Best risk/reward setups – avoid thin names automatically. |
-
-#### How to use the weekly report
-1. Run it every weekend (after Friday close).
-2. Focus first on **Strong Acceleration** names inside the top 50.
-3. Cross-check with the daily version for timing (weekly tells you *what* is trending, daily helps with *when* to enter).
-4. Best timeframes: 1–4 week swing trades.
-5. Combine with price structure (weekly breakout, pullback to moving average, etc.) for higher probability.
-
-#### Suggested thresholds you can tweak
-- More selective → change `1.8` to `2.0` or `2.2`
-- More signals → lower to `1.6`
-- Longer lookback → change `30` to `40` or `52` weeks"""
-
-# docs/report_idea/report_weekly_trend_decelerating.md —
-# "Interpretation Guide – Weekly Deceleration Candidates".
-WEEKLY_DECEL_GUIDE = """\
-### Interpretation Guide – Weekly Deceleration Candidates
-
-| Signal | Meaning | Typical Trading Implication |
-|--------|---------|-----------------------------|
-| **Strong Deceleration** (RVOL ≤ 0.50) | Volume dried up dramatically vs the previous 30 weeks | Highest conviction quietness. Can signal exhaustion of a prior trend, lack of interest, or quiet accumulation/distribution. |
-| **Deceleration** (RVOL 0.51 – 0.70) | Clearly below-average weekly volume | Reduced participation. Trend may be losing steam or the stock is consolidating. |
-| **Low RVOL + Rising Price** | Price rising on declining volume | Often a warning of weakening upside momentum (potential topping process). |
-| **Low RVOL + Falling Price** | Price falling on low volume | Can be a healthy pullback or lack of selling pressure (less bearish than high-volume decline). |
-| **Low RVOL + Flat Price** | Very quiet consolidation | Watch for the eventual breakout – low volume ranges often precede expansion. |
-| **Lowest RVOL among top 50 $ volume** | Liquid name that has gone unusually quiet | Highest quality “sleeping giant” or exhaustion candidates. |
-
-#### How to use the weekly Deceleration report
-1. Run together with the Acceleration report every weekend.
-2. Strong Deceleration in a previously strong name can mark the end of a multi-week move.
-3. Low volume + price holding up is often more constructive than low volume + price breaking down.
-4. Best used for mean-reversion ideas, range trades, or waiting for volume to return before entering.
-5. Pair with the daily version to see if volume is starting to pick up again inside the quiet weekly regime.
-
-#### Suggested threshold tweaks
-- Stricter → change `0.70` to `0.60` and `0.50` to `0.40`
-- More signals → raise to `0.80` / `0.60`"""
-
-
 # ------------------------------------------------------------------
 # Top-level + daily interpretation guides — verbatim text from the
-# source docs/report_idea/*.md files.  BASIC_GUIDE renders in a
-# top-level "About / How to read these reports" expander under the
-# app title; the DAILY_*_GUIDE constants render inside their tabs via
+# source docs/report_idea/*.md files.  BASIC_GUIDE renders inside the
+# Volume Acceleration/Deceleration tab's "About / How to read these
+# reports" expander (combined with WEEKLY_COMBINED_GUIDE above); the
+# DAILY_*_GUIDE constants render inside their tabs via
 # st.expander("Interpretation guide") + st.markdown, exactly like the
-# weekly guides above.
+# weekly guide above.
 # ------------------------------------------------------------------
 
 # docs/report_idea/report_basic.md — the GENERIC sections only:
@@ -797,11 +742,12 @@ You can tighten the threshold easily (e.g. change `1.8` to `2.0` or `2.5` if you
 
 
 # ------------------------------------------------------------------
-# Weekly SQL builders — the three docs/report_idea/report_weekly*.md
-# queries.  All share the same weekly-bar prologue (daily_base ->
-# weekly_bars -> weekly_with_change -> last_n_weeks -> avg_metrics ->
-# latest_week); each builder then adds its own combined CASE, the
-# dollar_rank liquidity filter, and its own ordering.
+# Weekly SQL builder — the docs/report_idea/report_weekly_trends.md
+# combined query (the accel/decel variants were removed with the
+# legacy weekly tabs).  The prologue is shared weekly-bar plumbing
+# (daily_base -> weekly_bars -> weekly_with_change -> last_n_weeks ->
+# avg_metrics -> latest_week); the builder then adds its combined CASE,
+# the dollar_rank liquidity filter, and its own ordering.
 # ------------------------------------------------------------------
 
 
@@ -983,151 +929,6 @@ ORDER BY
     WHEN 'Deceleration' THEN 4
   END,
   rvol DESC
-"""
-    )
-
-
-def build_weekly_accel_sql(
-    lookback: int = DEFAULT_LOOKBACK,
-    accel: float = DEFAULT_ACCEL,
-    strong_accel: float = DEFAULT_STRONG_ACCEL,
-    top_k: int = DEFAULT_TOP_K,
-) -> str:
-    """Weekly acceleration candidates — the two acceleration regimes
-    among the ``top_k`` most-liquid names, ``rvol`` descending.
-
-    Adapted from
-    ``docs/report_idea/report_weekly_trend_accelerating.md``.
-    """
-    lookback = int(_require_number("lookback", lookback))
-    accel = float(_require_number("accel", accel))
-    strong_accel = float(_require_number("strong_accel", strong_accel))
-    top_k = int(_require_number("top_k", top_k))
-
-    return (
-        _weekly_cte_prefix(lookback)
-        + f""",
-combined AS (
-  SELECT
-    l.Ticker,
-    l.week_start,
-    l.week_end_date AS latest_week_end,
-    l.week_close AS latest_close,
-    ROUND(l.week_pct_change, 2) AS pct_change,
-    l.week_volume AS latest_volume,
-    a.avg_week_volume,
-    ROUND(l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0), 2) AS rvol,
-    l.week_trade_money AS latest_dollar_volume,
-    a.avg_week_trade_money,
-    ROUND(l.week_trade_money * 1.0 / NULLIF(a.avg_week_trade_money, 0), 2) AS relative_dollar_vol,
-    CASE
-      WHEN l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0) >= {strong_accel} THEN 'Strong Acceleration'
-      WHEN l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0) >= {accel} THEN 'Acceleration'
-      ELSE 'Other'
-    END AS volume_regime
-  FROM latest_week l
-  JOIN avg_metrics a ON l.Ticker = a.Ticker
-  WHERE l.rn = 1
-),
-
-ranked AS (
-  SELECT
-    *,
-    ROW_NUMBER() OVER (ORDER BY latest_dollar_volume DESC) AS dollar_rank
-  FROM combined
-)
-
-SELECT
-  Ticker,
-  week_start,
-  latest_week_end,
-  latest_close,
-  pct_change,
-  latest_volume,
-  avg_week_volume,
-  rvol,
-  ROUND(latest_dollar_volume, 0) AS latest_dollar_volume,
-  ROUND(avg_week_trade_money, 0) AS avg_dollar_volume,
-  relative_dollar_vol,
-  volume_regime
-FROM ranked
-WHERE volume_regime IN ('Acceleration', 'Strong Acceleration')
-  AND dollar_rank <= {top_k}
-ORDER BY rvol DESC, latest_dollar_volume DESC
-"""
-    )
-
-
-def build_weekly_decel_sql(
-    lookback: int = DEFAULT_LOOKBACK,
-    decel: float = DEFAULT_WEEKLY_DECEL,
-    strong_decel: float = DEFAULT_WEEKLY_STRONG_DECEL,
-    top_k: int = DEFAULT_TOP_K,
-) -> str:
-    """Weekly deceleration candidates — the two deceleration regimes
-    among the ``top_k`` most-liquid names, ``rvol`` ascending
-    (quietest names first).
-
-    Adapted from
-    ``docs/report_idea/report_weekly_trend_decelerating.md``.  Note the
-    weekly decel defaults (``strong_decel=0.50``, ``decel=0.70``) are
-    tighter than the daily ones.
-    """
-    lookback = int(_require_number("lookback", lookback))
-    decel = float(_require_number("decel", decel))
-    strong_decel = float(_require_number("strong_decel", strong_decel))
-    top_k = int(_require_number("top_k", top_k))
-
-    return (
-        _weekly_cte_prefix(lookback)
-        + f""",
-combined AS (
-  SELECT
-    l.Ticker,
-    l.week_start,
-    l.week_end_date AS latest_week_end,
-    l.week_close AS latest_close,
-    ROUND(l.week_pct_change, 2) AS pct_change,
-    l.week_volume AS latest_volume,
-    a.avg_week_volume,
-    ROUND(l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0), 2) AS rvol,
-    l.week_trade_money AS latest_dollar_volume,
-    a.avg_week_trade_money,
-    ROUND(l.week_trade_money * 1.0 / NULLIF(a.avg_week_trade_money, 0), 2) AS relative_dollar_vol,
-    CASE
-      WHEN l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0) <= {strong_decel} THEN 'Strong Deceleration'
-      WHEN l.week_volume * 1.0 / NULLIF(a.avg_week_volume, 0) <= {decel} THEN 'Deceleration'
-      ELSE 'Other'
-    END AS volume_regime
-  FROM latest_week l
-  JOIN avg_metrics a ON l.Ticker = a.Ticker
-  WHERE l.rn = 1
-),
-
-ranked AS (
-  SELECT
-    *,
-    ROW_NUMBER() OVER (ORDER BY latest_dollar_volume DESC) AS dollar_rank
-  FROM combined
-)
-
-SELECT
-  Ticker,
-  week_start,
-  latest_week_end,
-  latest_close,
-  pct_change,
-  latest_volume,
-  avg_week_volume,
-  rvol,
-  ROUND(latest_dollar_volume, 0) AS latest_dollar_volume,
-  ROUND(avg_week_trade_money, 0) AS avg_dollar_volume,
-  relative_dollar_vol,
-  volume_regime
-FROM ranked
-WHERE volume_regime IN ('Deceleration', 'Strong Deceleration')
-  AND dollar_rank <= {top_k}
-ORDER BY rvol ASC, latest_dollar_volume DESC
 """
     )
 
@@ -1748,125 +1549,15 @@ def _render_accel_tab(st, config: PipelineConfig) -> None:
         st.markdown(DAILY_ACCEL_GUIDE)
 
 
-def _render_weekly_combined_tab(st, config: PipelineConfig) -> None:
-    """Weekly — Combined Regimes: all four non-Normal weekly volume
-    regimes among the top-K most-liquid names, regime-priority
-    ordering (Strong Acceleration first, Deceleration last)."""
-    with st.expander("Parameters", expanded=True):
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            lookback = st.number_input(
-                "Lookback weeks",
-                min_value=2,
-                max_value=260,
-                value=DEFAULT_LOOKBACK,
-                step=1,
-                key="wc_lookback",
-            )
-            top_k = st.number_input(
-                "Liquidity top-K",
-                min_value=1,
-                max_value=2000,
-                value=DEFAULT_TOP_K,
-                step=1,
-                key="wc_top_k",
-            )
-        with col2:
-            strong_accel = st.number_input(
-                "Strong Acceleration RVOL >=",
-                min_value=0.0,
-                value=DEFAULT_STRONG_ACCEL,
-                step=0.1,
-                key="wc_strong_accel",
-            )
-            accel = st.number_input(
-                "Acceleration RVOL >=",
-                min_value=0.0,
-                value=DEFAULT_ACCEL,
-                step=0.1,
-                key="wc_accel",
-            )
-        with col3:
-            decel = st.number_input(
-                "Deceleration RVOL <=",
-                min_value=0.0,
-                value=DEFAULT_WEEKLY_DECEL,
-                step=0.1,
-                key="wc_decel",
-            )
-            strong_decel = st.number_input(
-                "Strong Deceleration RVOL <=",
-                min_value=0.0,
-                value=DEFAULT_WEEKLY_STRONG_DECEL,
-                step=0.1,
-                key="wc_strong_decel",
-            )
-        if st.button("Refresh data", key="wc_refresh"):
-            _get_cached_fetch(st).clear()
-
-    # Non-blocking warning: an inverted pair silently mislabels rows
-    # (the CASE checks the strong bound first), so surface it but still
-    # render the tab.
-    # justified: at most two warning strings — one per inverted
-    # threshold pair; a fixed tiny set, not data iteration.
-    for msg in find_threshold_inversions(
-        accel=accel,
-        strong_accel=strong_accel,
-        decel=decel,
-        strong_decel=strong_decel,
-    ):
-        st.warning(msg)
-
-    try:
-        sql = build_weekly_combined_sql(
-            lookback=lookback,
-            top_k=top_k,
-            strong_accel=strong_accel,
-            accel=accel,
-            decel=decel,
-            strong_decel=strong_decel,
-        )
-    except (TypeError, ValueError) as exc:
-        st.error(f"Invalid parameters: {exc}")
-        return
-
-    df = cached_fetch_dataframe(st, sql, config)
-    if df is None:
-        st.error(
-            "Could not fetch report data — the Flight server is "
-            "unreachable and the direct read-only DuckDB fallback "
-            "failed (the database write lock is probably held by "
-            "another process, or the database file is unavailable)."
-        )
-        return
-
-    st.caption(f"{len(df)} row(s)")
-    st.dataframe(df, width="stretch")
-    if not df.empty and "rvol" in df.columns:
-        _render_ordered_bar_chart(st, df, "rvol")
-    st.download_button(
-        label="Download as Excel",
-        data=dataframe_to_xlsx_bytes(df, sheet_name=_TAB_WC_SHEET),
-        file_name=_TAB_WC_FILENAME,
-        mime=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        ),
-        key="wc_download",
-    )
-    with st.expander("Interpretation guide"):
-        st.markdown(WEEKLY_COMBINED_GUIDE)
-
-
 # ------------------------------------------------------------------
-# Weekly — Combined (Enhanced) tab (EWC-T1).
+# Volume Acceleration/Deceleration tab (EWC-T1; renamed from
+# "Weekly — Combined (Enhanced)" when the three legacy weekly tabs
+# were deleted after the EWC-T2 verification gate).
 #
-# Executive/trader presentation of the SAME ``build_weekly_combined_sql``
-# report as the legacy tab (which stays untouched until the EWC-T3
-# deletion gate).  Pure builders live at module level so they are
-# import-safe and unit-testable without streamlit; the renderer keeps
-# every widget key under the ``wc2_`` prefix because all tab blocks
-# execute on every rerun (``wc_*`` keys belong to the legacy tab).
+# Executive/trader presentation of ``build_weekly_combined_sql``.
+# Pure builders live at module level so they are import-safe and
+# unit-testable without streamlit; every widget key uses the ``wc2_``
+# prefix.
 # ------------------------------------------------------------------
 
 _WC2_REGIMES = (
@@ -2438,8 +2129,8 @@ def _selected_row_index(selection, row_count: int) -> Optional[int]:
 
 
 def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
-    """Weekly — Combined (Enhanced): executive/trader presentation of
-    the legacy combined-regimes report (same SQL, same defaults).
+    """Volume Acceleration/Deceleration: executive/trader presentation
+    of the combined weekly-regimes report (same SQL, same defaults).
 
     Layout per ``docs/enhancements/report_app_first_tab_plan.md``:
     header + KPI strip render *above* the collapsed Parameters expander
@@ -2710,190 +2401,12 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     with dl_r:
         if "Ticker" in filtered.columns:
             st.code(",".join(filtered["Ticker"].astype(str)))
-    with st.expander("Interpretation guide"):
+    # The former top-level "About" section lives inside this tab
+    # (combined with the report's interpretation guide) so it no
+    # longer renders on every tab.
+    with st.expander("About / How to read these reports"):
+        st.markdown(BASIC_GUIDE)
         st.markdown(WEEKLY_COMBINED_GUIDE)
-
-
-def _render_weekly_accel_tab(st, config: PipelineConfig) -> None:
-    """Weekly — Acceleration: weekly acceleration candidates among the
-    top-K most-liquid names, ordered by rvol descending."""
-    with st.expander("Parameters", expanded=True):
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            lookback = st.number_input(
-                "Lookback weeks",
-                min_value=2,
-                max_value=260,
-                value=DEFAULT_LOOKBACK,
-                step=1,
-                key="wa_lookback",
-            )
-            top_k = st.number_input(
-                "Liquidity top-K",
-                min_value=1,
-                max_value=2000,
-                value=DEFAULT_TOP_K,
-                step=1,
-                key="wa_top_k",
-            )
-        with col2:
-            accel = st.number_input(
-                "Acceleration RVOL >=",
-                min_value=0.0,
-                value=DEFAULT_ACCEL,
-                step=0.1,
-                key="wa_accel",
-            )
-        with col3:
-            strong_accel = st.number_input(
-                "Strong Acceleration RVOL >=",
-                min_value=0.0,
-                value=DEFAULT_STRONG_ACCEL,
-                step=0.1,
-                key="wa_strong_accel",
-            )
-        if st.button("Refresh data", key="wa_refresh"):
-            _get_cached_fetch(st).clear()
-
-    # Non-blocking warning: with strong_accel < accel the regime-label
-    # filter silently becomes rvol >= strong_accel — surface it but
-    # still render the tab.
-    # justified: at most one warning string for this tab's pair; a
-    # fixed tiny set, not data iteration.
-    for msg in find_threshold_inversions(
-        accel=accel, strong_accel=strong_accel
-    ):
-        st.warning(msg)
-
-    try:
-        sql = build_weekly_accel_sql(
-            lookback=lookback,
-            accel=accel,
-            strong_accel=strong_accel,
-            top_k=top_k,
-        )
-    except (TypeError, ValueError) as exc:
-        st.error(f"Invalid parameters: {exc}")
-        return
-
-    df = cached_fetch_dataframe(st, sql, config)
-    if df is None:
-        st.error(
-            "Could not fetch report data — the Flight server is "
-            "unreachable and the direct read-only DuckDB fallback "
-            "failed (the database write lock is probably held by "
-            "another process, or the database file is unavailable)."
-        )
-        return
-
-    st.caption(f"{len(df)} row(s)")
-    st.dataframe(df, width="stretch")
-    if not df.empty and "rvol" in df.columns:
-        _render_ordered_bar_chart(st, df, "rvol")
-    st.download_button(
-        label="Download as Excel",
-        data=dataframe_to_xlsx_bytes(df, sheet_name=_TAB_WA_SHEET),
-        file_name=_TAB_WA_FILENAME,
-        mime=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        ),
-        key="wa_download",
-    )
-    with st.expander("Interpretation guide"):
-        st.markdown(WEEKLY_ACCEL_GUIDE)
-
-
-def _render_weekly_decel_tab(st, config: PipelineConfig) -> None:
-    """Weekly — Deceleration: weekly deceleration candidates among the
-    top-K most-liquid names, ordered by rvol ascending (quietest
-    names first).  Weekly decel defaults are 0.50 / 0.70 — tighter
-    than the daily 0.6 / 0.8."""
-    with st.expander("Parameters", expanded=True):
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            lookback = st.number_input(
-                "Lookback weeks",
-                min_value=2,
-                max_value=260,
-                value=DEFAULT_LOOKBACK,
-                step=1,
-                key="wd_lookback",
-            )
-            top_k = st.number_input(
-                "Liquidity top-K",
-                min_value=1,
-                max_value=2000,
-                value=DEFAULT_TOP_K,
-                step=1,
-                key="wd_top_k",
-            )
-        with col2:
-            decel = st.number_input(
-                "Deceleration RVOL <=",
-                min_value=0.0,
-                value=DEFAULT_WEEKLY_DECEL,
-                step=0.1,
-                key="wd_decel",
-            )
-        with col3:
-            strong_decel = st.number_input(
-                "Strong Deceleration RVOL <=",
-                min_value=0.0,
-                value=DEFAULT_WEEKLY_STRONG_DECEL,
-                step=0.1,
-                key="wd_strong_decel",
-            )
-        if st.button("Refresh data", key="wd_refresh"):
-            _get_cached_fetch(st).clear()
-
-    # Non-blocking warning: with strong_decel > decel the regime-label
-    # filter silently becomes rvol <= strong_decel — surface it but
-    # still render the tab.
-    # justified: at most one warning string for this tab's pair; a
-    # fixed tiny set, not data iteration.
-    for msg in find_threshold_inversions(
-        decel=decel, strong_decel=strong_decel
-    ):
-        st.warning(msg)
-
-    try:
-        sql = build_weekly_decel_sql(
-            lookback=lookback,
-            decel=decel,
-            strong_decel=strong_decel,
-            top_k=top_k,
-        )
-    except (TypeError, ValueError) as exc:
-        st.error(f"Invalid parameters: {exc}")
-        return
-
-    df = cached_fetch_dataframe(st, sql, config)
-    if df is None:
-        st.error(
-            "Could not fetch report data — the Flight server is "
-            "unreachable and the direct read-only DuckDB fallback "
-            "failed (the database write lock is probably held by "
-            "another process, or the database file is unavailable)."
-        )
-        return
-
-    st.caption(f"{len(df)} row(s)")
-    st.dataframe(df, width="stretch")
-    if not df.empty and "rvol" in df.columns:
-        _render_ordered_bar_chart(st, df, "rvol")
-    st.download_button(
-        label="Download as Excel",
-        data=dataframe_to_xlsx_bytes(df, sheet_name=_TAB_WD_SHEET),
-        file_name=_TAB_WD_FILENAME,
-        mime=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        ),
-        key="wd_download",
-    )
-    with st.expander("Interpretation guide"):
-        st.markdown(WEEKLY_DECEL_GUIDE)
 
 
 def _render_market_breadth_tab(st, config: PipelineConfig) -> None:
@@ -4344,8 +3857,6 @@ def main() -> None:
 
     st.set_page_config(page_title="Stock Reports", layout="wide")
     st.title("Stock Reports")
-    with st.expander("About / How to read these reports"):
-        st.markdown(BASIC_GUIDE)
 
     try:
         config = PipelineConfig.from_yaml(_CONFIG_PATH)
@@ -4354,10 +3865,7 @@ def main() -> None:
         return
 
     (
-        tab_weekly_combined_enhanced,
-        tab_weekly_combined,
-        tab_weekly_accel,
-        tab_weekly_decel,
+        tab_volume_accel,
         tab_top25,
         tab_accel,
         tab_breadth,
@@ -4367,10 +3875,7 @@ def main() -> None:
         tab_deep_dive,
     ) = st.tabs(
         [
-            "Weekly — Combined (Enhanced)",
-            "Weekly — Combined Regimes",
-            "Weekly — Acceleration",
-            "Weekly — Deceleration",
+            "Volume Acceleration/Deceleration",
             "Daily — Top 25 by Dollar Volume",
             "Daily — Acceleration Candidates",
             "Market Breadth",
@@ -4380,14 +3885,8 @@ def main() -> None:
             "Deep Dive",
         ]
     )
-    with tab_weekly_combined_enhanced:
+    with tab_volume_accel:
         _render_weekly_combined_enhanced_tab(st, config)
-    with tab_weekly_combined:
-        _render_weekly_combined_tab(st, config)
-    with tab_weekly_accel:
-        _render_weekly_accel_tab(st, config)
-    with tab_weekly_decel:
-        _render_weekly_decel_tab(st, config)
     with tab_top25:
         _render_top25_tab(st, config)
     with tab_accel:

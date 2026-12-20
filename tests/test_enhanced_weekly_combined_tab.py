@@ -1,10 +1,11 @@
-"""Tests for the "Weekly — Combined (Enhanced)" tab in
-``scripts/report_app.py`` (EWC-T1).
+"""Tests for the "Volume Acceleration/Deceleration" tab in
+``scripts/report_app.py`` (EWC-T1, renamed from "Weekly — Combined
+(Enhanced)" when the three legacy weekly tabs were deleted after the
+EWC-T2 verification gate).
 
-The enhanced tab is an additive, executive-style presentation of the
-same ``build_weekly_combined_sql`` report as the legacy
-"Weekly — Combined Regimes" tab (which stays untouched until the
-EWC-T3 deletion gate).  These tests cover:
+The tab is an executive-style presentation of
+``build_weekly_combined_sql`` — the same report the deleted legacy
+"Weekly — Combined Regimes" tab rendered.  These tests cover:
 
 * the pure module-level builders (KPIs, filter, display frame,
   formatters, Styler, Vega-Lite specs, history SQL) — no Streamlit;
@@ -490,18 +491,50 @@ class TestSelectedRowIndex:
 
 
 class TestTabWiring:
-    def test_enhanced_tab_first_legacy_second_deep_dive_last(self):
+    def test_volume_tab_first_deep_dive_last_legacy_gone(self):
         src = inspect.getsource(report_app.main)
-        enhanced = src.index('"Weekly — Combined (Enhanced)"')
-        legacy = src.index('"Weekly — Combined Regimes"')
+        volume = src.index('"Volume Acceleration/Deceleration"')
+        top25 = src.index('"Daily — Top 25 by Dollar Volume"')
         deep_dive = src.index('"Deep Dive"')
         correlation = src.index('"Correlation"')
-        assert enhanced < legacy
+        assert volume < top25
         assert correlation < deep_dive  # Deep Dive still last
-        assert src.index("_render_weekly_combined_enhanced_tab") > enhanced
-        assert src.index("_render_weekly_combined_tab") > legacy
+        assert src.index("_render_weekly_combined_enhanced_tab") > volume
+        # The three legacy weekly tabs are deleted (EWC-T3).
+        assert "Weekly — Combined Regimes" not in src
+        assert "Weekly — Acceleration" not in src
+        assert "Weekly — Deceleration" not in src
         # Single st.tabs call — no multipage restructure.
         assert src.count("st.tabs(") == 1
+
+    def test_legacy_weekly_symbols_removed(self):
+        """git-grep-style pins: no legacy weekly symbols remain in the
+        module (EWC-T3 deletion)."""
+        src = inspect.getsource(report_app)
+        for gone in (
+            "_render_weekly_combined_tab",
+            "_render_weekly_accel_tab",
+            "_render_weekly_decel_tab",
+            "build_weekly_accel_sql",
+            "build_weekly_decel_sql",
+            "WEEKLY_ACCEL_GUIDE",
+            "WEEKLY_DECEL_GUIDE",
+        ):
+            assert gone not in src
+
+    def test_about_section_moved_inside_tab(self):
+        """The former top-level "About / How to read these reports"
+        expander is no longer rendered in main() — it lives inside the
+        Volume tab combined with the interpretation guide."""
+        main_src = inspect.getsource(report_app.main)
+        assert "About / How to read these reports" not in main_src
+        render_src = inspect.getsource(
+            report_app._render_weekly_combined_enhanced_tab
+        )
+        assert 'st.expander("About / How to read these reports")' in render_src
+        assert render_src.index("BASIC_GUIDE") < render_src.index(
+            "WEEKLY_COMBINED_GUIDE"
+        )
 
     def test_import_safety(self):
         """``import report_app`` must not pull in streamlit."""
@@ -574,6 +607,17 @@ class TestRenderEndToEnd:
 
         # 4 charts rendered (rvol bar, donut, quadrant, grouped volume).
         assert st.vega_lite_chart.call_count == 4
+
+        # "About / How to read these reports" expander renders
+        # BASIC_GUIDE then WEEKLY_COMBINED_GUIDE.
+        exp_labels = [c.args[0] for c in st.expander.call_args_list]
+        assert "About / How to read these reports" in exp_labels
+        md = [c.args[0] for c in st.markdown.call_args_list]
+        assert report_app.BASIC_GUIDE in md
+        assert report_app.WEEKLY_COMBINED_GUIDE in md
+        assert md.index(report_app.BASIC_GUIDE) < md.index(
+            report_app.WEEKLY_COMBINED_GUIDE
+        )
 
     def test_strong_acceleration_callout_present(
         self, tmp_path, monkeypatch

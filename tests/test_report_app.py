@@ -388,112 +388,6 @@ class TestBuildWeeklyCombinedSql:
             assert col in df.columns
 
 
-class TestBuildWeeklyAccelSql:
-    """Weekly accel builder — accel regimes only, rvol DESC."""
-
-    def test_defaults_injected(self):
-        sql = report_app.build_weekly_accel_sql()
-        assert "FROM daily_close" in sql
-        assert "DATE_TRUNC('week', Date)" in sql
-        assert "week_rank <= 30" in sql
-        assert "dollar_rank <= 50" in sql
-        assert ">= 2.5 THEN 'Strong Acceleration'" in sql
-        assert ">= 1.8 THEN 'Acceleration'" in sql
-        assert "ELSE 'Other'" in sql
-        assert (
-            "volume_regime IN ('Acceleration', 'Strong Acceleration')"
-            in sql
-        )
-        # Decel bounds must not appear in the accel-only CASE.
-        assert "'Deceleration'" not in sql
-        assert "'Strong Deceleration'" not in sql
-        assert "ORDER BY rvol DESC, latest_dollar_volume DESC" in sql
-
-    def test_params_injected(self):
-        sql = report_app.build_weekly_accel_sql(
-            lookback=15, accel=2.0, strong_accel=3.0, top_k=10
-        )
-        assert "week_rank <= 15" in sql
-        assert "dollar_rank <= 10" in sql
-        assert ">= 3.0 THEN 'Strong Acceleration'" in sql
-        assert ">= 2.0 THEN 'Acceleration'" in sql
-
-    def test_non_numeric_params_rejected(self):
-        with pytest.raises(TypeError):
-            report_app.build_weekly_accel_sql(lookback="30")
-        with pytest.raises(TypeError):
-            report_app.build_weekly_accel_sql(top_k="50")
-        with pytest.raises(TypeError):
-            report_app.build_weekly_accel_sql(accel=None)
-
-    def test_generated_sql_executes_on_duckdb(self, tmp_path):
-        """Only acceleration names survive, ordered rvol DESC."""
-        db_path = str(tmp_path / "test.duckdb")
-        _seed_weekly_db(db_path)
-
-        df = _run_sql(db_path, report_app.build_weekly_accel_sql())
-
-        assert list(df["Ticker"]) == ["SPIKE", "BUMP"]
-        assert list(df["volume_regime"]) == [
-            "Strong Acceleration",
-            "Acceleration",
-        ]
-        assert list(df["rvol"]) == sorted(df["rvol"], reverse=True)
-
-
-class TestBuildWeeklyDecelSql:
-    """Weekly decel builder — decel regimes only, rvol ASC, weekly
-    defaults 0.50 / 0.70 (not the daily 0.6 / 0.8)."""
-
-    def test_defaults_injected(self):
-        sql = report_app.build_weekly_decel_sql()
-        assert "FROM daily_close" in sql
-        assert "DATE_TRUNC('week', Date)" in sql
-        assert "week_rank <= 30" in sql
-        assert "dollar_rank <= 50" in sql
-        assert "<= 0.5 THEN 'Strong Deceleration'" in sql
-        assert "<= 0.7 THEN 'Deceleration'" in sql
-        assert "ELSE 'Other'" in sql
-        assert (
-            "volume_regime IN ('Deceleration', 'Strong Deceleration')"
-            in sql
-        )
-        # Quietest names first — the mirror of the accel tab.
-        assert "ORDER BY rvol ASC, latest_dollar_volume DESC" in sql
-
-    def test_params_injected(self):
-        sql = report_app.build_weekly_decel_sql(
-            lookback=15, decel=0.6, strong_decel=0.4, top_k=10
-        )
-        assert "week_rank <= 15" in sql
-        assert "dollar_rank <= 10" in sql
-        assert "<= 0.4 THEN 'Strong Deceleration'" in sql
-        assert "<= 0.6 THEN 'Deceleration'" in sql
-
-    def test_non_numeric_params_rejected(self):
-        with pytest.raises(TypeError):
-            report_app.build_weekly_decel_sql(lookback="30")
-        with pytest.raises(TypeError):
-            report_app.build_weekly_decel_sql(top_k="50")
-        with pytest.raises(TypeError):
-            report_app.build_weekly_decel_sql(strong_decel=None)
-
-    def test_generated_sql_executes_on_duckdb(self, tmp_path):
-        """Only deceleration names survive, ordered rvol ASC
-        (quietest first)."""
-        db_path = str(tmp_path / "test.duckdb")
-        _seed_weekly_db(db_path)
-
-        df = _run_sql(db_path, report_app.build_weekly_decel_sql())
-
-        assert list(df["Ticker"]) == ["DRY", "MID"]
-        assert list(df["volume_regime"]) == [
-            "Strong Deceleration",
-            "Deceleration",
-        ]
-        assert list(df["rvol"]) == sorted(df["rvol"])
-
-
 class TestWeeklyInterpretationGuides:
     """The interpretation-guide module constants are non-empty and
     reproduce the guide sections of the source md files verbatim."""
@@ -511,23 +405,13 @@ class TestWeeklyInterpretationGuides:
         return text[text.index("### "):].strip()
 
     def test_constants_non_empty(self):
-        for guide in (
-            report_app.WEEKLY_COMBINED_GUIDE,
-            report_app.WEEKLY_ACCEL_GUIDE,
-            report_app.WEEKLY_DECEL_GUIDE,
-        ):
-            assert isinstance(guide, str)
-            assert len(guide) > 100
+        guide = report_app.WEEKLY_COMBINED_GUIDE
+        assert isinstance(guide, str)
+        assert len(guide) > 100
 
     def test_guides_match_source_md_verbatim(self):
         assert report_app.WEEKLY_COMBINED_GUIDE.strip() == (
             self._guide_from_md("report_weekly_trends.md")
-        )
-        assert report_app.WEEKLY_ACCEL_GUIDE.strip() == (
-            self._guide_from_md("report_weekly_trend_accelerating.md")
-        )
-        assert report_app.WEEKLY_DECEL_GUIDE.strip() == (
-            self._guide_from_md("report_weekly_trend_decelerating.md")
         )
 
 
@@ -1967,11 +1851,9 @@ class TestCorrelationTab:
         assert src.index("_render_correlation_tab") > src.index(
             '"Correlation"'
         )
-        # All nine tab names registered in the st.tabs list.
+        # All eight tab names registered in the st.tabs list.
         for label in (
-            '"Weekly — Combined Regimes"',
-            '"Weekly — Acceleration"',
-            '"Weekly — Deceleration"',
+            '"Volume Acceleration/Deceleration"',
             '"Daily — Top 25 by Dollar Volume"',
             '"Daily — Acceleration Candidates"',
             '"Market Breadth"',
