@@ -6566,5 +6566,63 @@
     "evidence": null,
     "lock_file": null,
     "note": "User-approved design (chat): best-effort fundamentals panel BELOW the chart inside the Deep Dive tab; ticker-change fetch (panel follows the dd_symbol selectbox value every rerun; fetch_fn injected like deep_dive.load_ohlcv so tests can fake it; cache keyed by ticker so switching back within TTL does not refetch, errors NOT cached); latest snapshot only (no date picker in v1); chart is primary — panel NEVER raises, never st.stop(), and never blocks chart rendering in any failure state. Changes to scripts/report_app.py ONLY (plus NEW tests/test_deep_dive_fundamentals_panel.py): (1) NEW module-level _render_deep_dive_fundamentals(st, symbol, config, fetch_fn, metadata_fn=None) renderer, lazy-importing deep_dive_fundamentals inside the function (keep import report_app streamlit-free and light). fetch_fn(ticker)->FetchResult (LC-T8 dataclass). metadata_fn(ticker)->dict|None company_metadata fallback row. Behavior: config.fundamentals.enabled False -> render nothing, fetch_fn never called. (2) Toggle: 'Fundamentals' checkbox (key dd_show_fundamentals, default True) in the Deep Dive controls expander; add 'dd_show_fundamentals' to _DEEP_DIVE_PREFS_KEYS (:268-282) and to the _save_deep_dive_prefs dict (:2881-2901); existing restore loop bool validation covers it; dd_symbol stays excluded from prefs. Toggle off -> no fetch, no panel. (3) Production fetch_fn: cache-wrapped client call keyed (base_url, ticker, timeout_seconds) via the lazy st.cache_data wrapper pattern (_get_cached_fetch precedent :1273-1319); non-OK results must NOT be cached (raise-and-convert inside the wrapper or equivalent) so a 503 retries next rerun — pin with a counting fake. (4) Call site: inside _render_deep_dive_tab AFTER lightweight_deep_dive.render_deep_dive_chart(payload,...) (:2962-2966), still within the successful-chart path; existing failed-fetch/empty early returns unchanged (panel not rendered then). Ticker used = the current selectbox `symbol` (test: two tickers in sequence -> fetch_fn called with each in turn). (5) Panel content on OK: header markdown (company_name, classification sector/industry/peer_group, quality_status), caption 'As of {analysis_date} · {methodology_version}'; explanation why_good/why_bad lines (skip when blank/'(none)'); six factors (label + score, null->N/A); quality cohorts overall/sector/industry percentiles + rank/n SECURITY-gated by classification *_benchmark_reliability: INVALID -> display 'N/A' with cohort note (never show the raw percentile as meaningful), LOW -> percentile shown with a reliability caution caption; valuation: score/coverage, market_cap/EV via format_money, six metrics with value + cheap_percentile labelled as cheapness (higher=cheaper — wording must say so), per-metric reliability INVALID -> 'N/A'; risk: risk_status + data_quality_score + positive/red flag labels; reasons list in order with kind worded (positive/negative/neutral); screens matches line; momentum trend/quadrant caption (INSUFFICIENT_HISTORY rendered neutrally). All section accesses defensive (.get chains): missing/None sections render 'N/A' lines, never KeyError. (6) Non-OK states render ONE info/warning line each: NOT_FOUND 'No fundamental ranking for {ticker}'; UNAVAILABLE 'fundamentals snapshot rebuild in progress'; UNREACHABLE 'fundamentals service unreachable at {base_url}'; UNSUPPORTED 'fundamentals API does not cover {ticker}'; BAD_DATA 'fundamentals data unavailable (inconsistent snapshot)'. When metadata_fn returns a row (company_name/sector/industry/quote_type), show it as a small caption line above the non-OK message (labelled local metadata). metadata_fn production closure: cached_fetch_dataframe SQL SELECT company_name, sector, industry, quote_type FROM company_metadata WHERE ticker='<validated>' — validate symbol with ^[A-Z0-9.\\-]{1,20}$ before formatting; any exception/non-row -> None (swallowed, panel unaffected). (7) Tests (NEW tests/test_deep_dive_fundamentals_panel.py): fake-st harness (extend the LC-T3 key-dispatch pattern) capturing markdown/metric/table/write calls; fake fetch_fn/metadata_fn (NO real HTTP, NO real DuckDB). Cover: OK render contains company, why_good text, a factor label+score, quality percentile, valuation metric + 'cheaper' wording, INVALID-cohort percentile NOT shown as a number, null factor -> N/A not 0; each non-OK status renders its message and does NOT raise; metadata fallback line appears on 404 with a fake row and is absent with None; ticker change -> fetch_fn receives the new symbol; toggle off / config disabled -> fetch_fn never called; cache wrapper: OK result fetched once across two calls, 503 fetched twice (errors not cached — adapt fake cache_data passthrough as needed); chart still renders when fundamentals fail (drive _render_deep_dive_tab with fake st end-to-end, fetch_state failed chart path unchanged); prefs: _DEEP_DIVE_PREFS_KEYS contains dd_show_fundamentals and save/restore round-trips it. Keep all existing tests green; do not modify tests/test_deep_dive_integration.py unless a pinned string/behavior legitimately changes (then keep non-vacuous)."
+  },
+  {
+    "id": "LC-T10",
+    "title": "Deep Dive fundamentals layout: swap panel below Deep Dive controls + side-by-side section tables (left-to-right)",
+    "role": "executor",
+    "status": "in_progress",
+    "depends_on": [
+      "LC-T9"
+    ],
+    "input_files": [
+      "scripts/report_app.py",
+      "scripts/deep_dive_fundamentals.py",
+      "tests/test_deep_dive_fundamentals_panel.py",
+      "tests/test_deep_dive_integration.py"
+    ],
+    "output_files": [
+      "scripts/report_app.py",
+      "tests/test_deep_dive_fundamentals_panel.py",
+      "tests/test_deep_dive_integration.py"
+    ],
+    "acceptance_criteria": [
+      {
+        "id": "LC-T10-AC1",
+        "check": "Panel layout + integration + report_app focused suites pass",
+        "command": "python -m pytest tests/test_deep_dive_fundamentals_panel.py tests/test_deep_dive_integration.py tests/test_deep_dive_fundamentals.py tests/test_report_app.py -q",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T10-AC2",
+        "check": "Layout contract: fundamentals container declared after Deep Dive controls expander; section tables rendered via st.table in left-to-right columns; chart-first slot declaration unchanged",
+        "command": "python -c \"from pathlib import Path; s=Path('scripts/report_app.py').read_text(encoding='utf-8'); ic=s.index('Deep Dive controls'); ip=s.index('_render_deep_dive_fundamentals(', s.index('def _render_deep_dive_tab')); assert ip>ic, ('fundamentals call site must be declared after the controls expander', ic, ip); assert s.count('st.table(')>=4, s.count('st.table('); assert 'fundamentals_slot' in s; print('layout contract ok')\"",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T10-AC3",
+        "check": "LC-T9 regression remains green",
+        "command": "python scripts/poll_tasks.py --verify LC-T9",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T10-AC4",
+        "check": "Loop hygiene gate",
+        "command": "python scripts/check_loops.py --src-dir src",
+        "expected_exit": 0
+      },
+      {
+        "id": "LC-T10-AC5",
+        "check": "Full test suite",
+        "command": "python -m pytest tests/ -q",
+        "expected_exit": 0
+      }
+    ],
+    "assigned_to": "B",
+    "blocked_reason": null,
+    "claimed_by": null,
+    "evidence": null,
+    "lock_file": null,
+    "note": "User request (follow-up to LC-T9): (1) SWAP the positions of the Fundamentals section and the 'Deep Dive controls' section; (2) convert the panel subsections (Factors, Quality cohorts, Valuation, Risk, Reasons) into their OWN tables shown LEFT-TO-RIGHT across the screen width instead of the current stacked markdown bullet lists (report_app.py ~3020-3146). POSITION SWAP — visual order after change: chart (chart_slot, still declared FIRST per LC-T3 chart-first contract, report_app.py:3221) -> 'Deep Dive controls' expander -> Fundamentals panel. Implementation: declare `chart_slot = st.container()` as today, then the controls expander as today, then declare `fundamentals_slot = st.container()` AFTER the expander block; render the chart inside `with chart_slot:` exactly as today, then render `_render_deep_dive_fundamentals(...)` inside `with fundamentals_slot:` (currently it is called inside chart_slot after the chart, ~3401-3408). Fetch behavior, ticker-change semantics, early-return paths (chart fetch failed/empty -> panel not rendered), toggle/config gates, prefs, and failure wording are UNCHANGED — only container placement moves. TABLES — keep the full-width header block (title, quality/classification line, As-of caption, why_good/why_bad) unchanged, then render section tables in Streamlit columns left-to-right: Row 1 = st.columns(3): Factors table (rows: Factor | Score; null -> 'N/A', never 0) | Quality cohorts table (Cohort | Percentile | Rank | Reliability; INVALID cohort percentile cell = 'N/A' with reliability cell 'INVALID' — raw percentile number must NOT appear; LOW shows percentile + 'LOW' reliability cell) | Valuation table (Metric | Value | Cheap percentile | Reliability; column header wording must keep the higher=cheaper meaning, e.g. 'Cheap % (higher=cheaper)'; INVALID cheap cell = 'N/A'; Score/Coverage/Status/Market cap/Enterprise value summary lines stay as markdown inside the Valuation column above its table). Row 2 = st.columns([1, 2]): Risk table (Item | Value rows: Risk status, Data quality score, Positive flags, Red flags) | Reasons table (Kind | Reason rows in original order; empty/missing -> single 'N/A' row preserves current '- Reasons: N/A' semantics). Screens matches + Momentum lines remain full-width markdown/caption BELOW the table rows (unchanged text). Build each table as a list of dicts -> st.table(...) (pandas DataFrame acceptable if already imported in report_app; list-of-dicts is fine for st.table). Renderer keeps never-raise semantics: table construction inside the existing try/except so malformed sections degrade to the single info line, and non-OK statuses still render exactly one info/warning line + optional metadata caption (no tables). TESTS: update tests/test_deep_dive_fundamentals_panel.py fake-st harness to support st.columns (tuple of context-manager column fakes recording per-column st.table payloads) and st.table capture; rewrite content assertions from markdown-bullet matching to TABLE-cell matching WITHOUT weakening them: same coverage (each factor label/score or N/A; INVALID percentile absent from cohort table cells; LOW flagged; valuation 'cheaper' header + INVALID cheap N/A; risk rows; reasons kind+text rows in order; why_good/header/caption still full-width markdown). Add explicit order tests: (a) container declaration order in _render_deep_dive_tab — chart_slot declared before expander, fundamentals_slot declared after expander (drive with recording fake st or inspect call sequence); (b) tables rendered left-to-right: Factors table captured in column 0, Quality cohorts column 1, Valuation column 2 of row 1; Risk in row2 col0, Reasons row2 col1. tests/test_deep_dive_integration.py is a declared output here ONLY for mechanical fake-st/container compatibility fixes if the new container changes break its recording fakes — keep every behavioral assertion non-vacuous and flag any edit in your report (LC-T9 precedent). Keep LC-T9 behaviors pinned: never-raise, ticker-change fetch, cache semantics, toggle/config gates, prefs. No changes to scripts/deep_dive_fundamentals.py, src.deep_dive, the JS component, or config."
   }
 ]
