@@ -4333,8 +4333,8 @@ def main() -> None:
     """Streamlit entrypoint — run via ``streamlit run scripts/report_app.py``."""
     import streamlit as st
 
-    st.set_page_config(page_title="Stock Reports", layout="wide")
-    st.title("Stock Reports")
+    st.set_page_config(page_title="Market Dashboard", layout="wide")
+    st.title("Market Dashboard")
 
     try:
         config = PipelineConfig.from_yaml(_CONFIG_PATH)
