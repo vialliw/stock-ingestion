@@ -6633,7 +6633,8 @@
     "depends_on": [],
     "input_files": [
       "scripts/report_app.py",
-      "docs/enhancements/report_app_first_tab.txt",
+      "docs/enhancements/report_app_first_tab_requirements.md",
+      "docs/enhancements/report_app_first_tab_plan.md",
       "tests/test_report_app.py",
       "tests/test_deep_dive_integration.py"
     ],
@@ -6653,7 +6654,7 @@
       {
         "id": "EWC-T1-AC2",
         "check": "Enhanced tab contract: new tab first with (Enhanced) label, legacy tab + renderer still present, wc2 widget keys present, no streamlit import side effects",
-        "command": "python -c \"import sys; sys.path.insert(0,'scripts'); s=open('scripts/report_app.py',encoding='utf-8').read(); assert 'Weekly \\u2014 Combined (Enhanced)' in s; assert '\"Weekly \\u2014 Combined Regimes\"' in s; assert 'def _render_weekly_combined_tab' in s; assert 'def _render_weekly_combined_enhanced_tab' in s; assert 'wc2_lookback' in s; import report_app; assert 'streamlit' not in sys.modules; print('enhanced tab contract ok')\"",
+        "command": "python -c \"import sys; sys.path.insert(0,'scripts'); s=open('scripts/report_app.py',encoding='utf-8').read(); E=chr(8212); assert f'Weekly {E} Combined (Enhanced)' in s; assert f'Weekly {E} Combined Regimes' in s; assert 'def _render_weekly_combined_tab' in s; assert 'def _render_weekly_combined_enhanced_tab' in s; assert 'wc2_lookback' in s; import report_app; assert 'streamlit' not in sys.modules; print('enhanced tab contract ok')\"",
         "expected_exit": 0
       },
       {
