@@ -6629,7 +6629,7 @@
     "id": "EWC-T1",
     "title": "Enhanced Weekly Combined tab: executive dashboard presentation (additive tab; legacy tab untouched until verification gate)",
     "role": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [],
     "input_files": [
       "scripts/report_app.py",

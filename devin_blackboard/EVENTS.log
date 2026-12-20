@@ -9060,3 +9060,43 @@ Evidence map:
 
 [2026-12-20T17:30:16.293550+00:00] [SYSTEM] auto-recovered stale lock for EWC-T1 (was claimed by B since 2026-12-20T16:06:14.075541+00:00). Task reset to todo.
 [2026-12-20T17:30:23.676655+00:00] [EXECUTOR] claimed EWC-T1
+[2026-12-20T17:55:51.600988+00:00] [EXECUTOR] completed EWC-T1 -> 4/4 ACs PASS (verify rerun): focused 165 passed (48 new), contract ok, loop gate 0, full suite 2710 passed in 224s. Single-agent implementation per user override 'orchestrator may code'. Code 68dd835, spec/doc fdbbd07.
+Evidence map:
+[
+  {
+    "id": "EWC-T1-AC1",
+    "check": "Enhanced tab + report_app + integration focused suites pass",
+    "command": "python -m pytest tests/test_enhanced_weekly_combined_tab.py tests/test_report_app.py tests/test_deep_dive_integration.py -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "........................................................................ [ 43%]\n........................................................................ [ 87%]\n.....................                                                    [100%]\n165 passed in 23.41s\n"
+  },
+  {
+    "id": "EWC-T1-AC2",
+    "check": "Enhanced tab contract: new tab first with (Enhanced) label, legacy tab + renderer still present, wc2 widget keys present, no streamlit import side effects",
+    "command": "python -c \"import sys; sys.path.insert(0,'scripts'); s=open('scripts/report_app.py',encoding='utf-8').read(); E=chr(8212); assert f'Weekly {E} Combined (Enhanced)' in s; assert f'Weekly {E} Combined Regimes' in s; assert 'def _render_weekly_combined_tab' in s; assert 'def _render_weekly_combined_enhanced_tab' in s; assert 'wc2_lookback' in s; import report_app; assert 'streamlit' not in sys.modules; print('enhanced tab contract ok')\"",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "enhanced tab contract ok\n"
+  },
+  {
+    "id": "EWC-T1-AC3",
+    "check": "Loop hygiene gate",
+    "command": "python scripts/check_loops.py --src-dir src",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "No unjustified loops found. (18 files checked)\n"
+  },
+  {
+    "id": "EWC-T1-AC4",
+    "check": "Full test suite",
+    "command": "python -m pytest tests/ -q",
+    "expected_exit": 0,
+    "actual_exit": 0,
+    "passed": true,
+    "output": "na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3036: RuntimeWarning:\n  \n  invalid value encountered in divide\n\ntests/test_correlation_dashboard.py::TestBuildScatterFigure::test_nan_corr_renders_na_in_title\n  C:\\Intel\\python\\3.12\\Lib\\site-packages\\numpy\\lib\\_function_base_impl.py:3037: RuntimeWarning:\n  \n  invalid value encountered in divide\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2710 passed, 2 warnings in 210.85s (0:03:30)\n"
+  }
+]
