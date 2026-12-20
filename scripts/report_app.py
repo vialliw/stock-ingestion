@@ -194,6 +194,7 @@ import json
 import logging
 import math
 import os
+import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Sequence
@@ -1857,6 +1858,783 @@ def _render_weekly_combined_tab(st, config: PipelineConfig) -> None:
         st.markdown(WEEKLY_COMBINED_GUIDE)
 
 
+# ------------------------------------------------------------------
+# Weekly — Combined (Enhanced) tab (EWC-T1).
+#
+# Executive/trader presentation of the SAME ``build_weekly_combined_sql``
+# report as the legacy tab (which stays untouched until the EWC-T3
+# deletion gate).  Pure builders live at module level so they are
+# import-safe and unit-testable without streamlit; the renderer keeps
+# every widget key under the ``wc2_`` prefix because all tab blocks
+# execute on every rerun (``wc_*`` keys belong to the legacy tab).
+# ------------------------------------------------------------------
+
+_WC2_REGIMES = (
+    "Strong Acceleration",
+    "Acceleration",
+    "Strong Deceleration",
+    "Deceleration",
+)
+
+_WC2_REGIME_ABBREV = {
+    "Strong Acceleration": "StrAcc",
+    "Acceleration": "Acc",
+    "Strong Deceleration": "StrDec",
+    "Deceleration": "Dec",
+}
+
+_WC2_REGIME_COLORS = {
+    "Strong Acceleration": "#137a3f",
+    "Acceleration": "#3d9d50",
+    "Strong Deceleration": "#b02318",
+    "Deceleration": "#d9534f",
+}
+
+# Vega-Lite color scale keyed off the same regime labels.
+_WC2_REGIME_SCALE = {
+    "domain": list(_WC2_REGIMES),
+    "range": ["#1a9850", "#66bd63", "#d73027", "#f46d43"],
+}
+
+# Sparkline depth for the master-detail card.
+_WC2_HISTORY_WEEKS = 30
+
+# Ticker validation for the history query — the symbol is formatted
+# into SQL text, so anything outside the whitelist never reaches SQL.
+_WC2_TICKER_RE = re.compile(r"^[A-Z0-9.\-]{1,20}$")
+
+
+def _finite_number(value) -> Optional[float]:
+    """Coerce ``value`` to a finite float, else ``None``.
+
+    ``bool``, ``NaN``/``inf`` and non-numerics collapse to ``None`` so
+    every display helper below degrades to "N/A" instead of raising.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _abbrev_volume(value) -> str:
+    """Human-compact share volume: ``1.16B`` / ``115.7M`` / ``950K``.
+
+    Anything non-finite (None, NaN, inf, bool, str) -> ``"N/A"``.
+    """
+    number = _finite_number(value)
+    if number is None:
+        return "N/A"
+    sign = "-" if number < 0 else ""
+    magnitude = abs(number)
+    if magnitude >= 1e9:
+        return f"{sign}{magnitude / 1e9:.2f}B"
+    if magnitude >= 1e6:
+        return f"{sign}{magnitude / 1e6:.1f}M"
+    if magnitude >= 1e3:
+        return f"{sign}{magnitude / 1e3:.0f}K"
+    return f"{sign}{magnitude:.0f}"
+
+
+def _abbrev_dollar(value) -> str:
+    """``_abbrev_volume`` with a ``$`` prefix for dollar amounts."""
+    text = _abbrev_volume(value)
+    return text if text == "N/A" else f"${text}"
+
+
+def _signed_pct(value) -> str:
+    """``+12.34%`` / ``-1.05%``, ``N/A`` for non-finite input."""
+    number = _finite_number(value)
+    return "N/A" if number is None else f"{number:+.2f}%"
+
+
+def _ratio_text(value) -> str:
+    """``2.50x`` style ratio text, ``N/A`` for non-finite input."""
+    number = _finite_number(value)
+    return "N/A" if number is None else f"{number:.2f}x"
+
+
+def _price_text(value) -> str:
+    """``1,234.50`` price text, ``N/A`` for non-finite input."""
+    number = _finite_number(value)
+    return "N/A" if number is None else f"{number:,.2f}"
+
+
+def compute_combined_kpis(df: pd.DataFrame) -> dict:
+    """Summary KPIs for the enhanced Weekly Combined tab.
+
+    Pure and null-safe: an empty/None frame (or missing columns) yields
+    ``None`` fields the renderer formats as ``N/A``.  ``regime_split``
+    maps each *present* regime label to its row count, keyed in the
+    canonical ``_WC2_REGIMES`` priority order.
+    """
+    kpis = {
+        "rows": 0 if df is None else len(df),
+        "regime_split": {},
+        "avg_pct_change": None,
+        "total_dollar_volume": None,
+        "top_ticker": None,
+        "top_pct_change": None,
+    }
+    if df is None or df.empty:
+        return kpis
+    if "volume_regime" in df.columns:
+        counts = df["volume_regime"].value_counts()
+        kpis["regime_split"] = {
+            r: int(counts[r]) for r in _WC2_REGIMES if counts.get(r, 0)
+        }
+    if "pct_change" in df.columns:
+        series = df["pct_change"].dropna()
+        kpis["avg_pct_change"] = _finite_number(df["pct_change"].mean())
+        if not series.empty:
+            idx = series.idxmax()
+            kpis["top_pct_change"] = _finite_number(df.at[idx, "pct_change"])
+            if "Ticker" in df.columns:
+                kpis["top_ticker"] = df.at[idx, "Ticker"]
+    if "latest_dollar_volume" in df.columns:
+        kpis["total_dollar_volume"] = _finite_number(
+            df["latest_dollar_volume"].sum()
+        )
+    return kpis
+
+
+def filter_combined_df(
+    df: pd.DataFrame,
+    regimes: Optional[Sequence[str]],
+    search: Optional[str],
+) -> pd.DataFrame:
+    """Row-order-preserved filtered copy of the combined report frame.
+
+    ``regimes`` filters ``volume_regime`` by membership (empty/None ->
+    no filter); ``search`` is a case-insensitive literal substring match
+    on ``Ticker`` (empty/None -> no filter).
+    """
+    out = df.copy()
+    if regimes and "volume_regime" in out.columns:
+        out = out[out["volume_regime"].isin(list(regimes))]
+    if search and "Ticker" in out.columns:
+        out = out[
+            out["Ticker"]
+            .astype(str)
+            .str.contains(search, case=False, na=False, regex=False)
+        ]
+    return out
+
+
+def _regime_split_text(split: dict) -> str:
+    """``6 Acc · 1 Dec`` compact regime-split text for the KPI strip."""
+    parts = [
+        f"{split[r]} {_WC2_REGIME_ABBREV[r]}"
+        for r in _WC2_REGIMES
+        if split.get(r)
+    ]
+    return " · ".join(parts) if parts else "N/A"
+
+
+_WC2_DISPLAY_COLUMNS = {
+    "Ticker": "Ticker",
+    "volume_regime": "Regime",
+    "week_start": "Week",
+    "latest_close": "Close",
+    "pct_change": "Δ %",
+    "rvol": "RVOL",
+    "relative_dollar_vol": "Rel $Vol",
+    "latest_volume": "Volume",
+    "latest_dollar_volume": "$ Volume",
+    "avg_dollar_volume": "Avg $ Vol",
+}
+
+
+def build_enhanced_display_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Trimmed, renamed, still-numeric frame for the master table.
+
+    Values stay numeric so ``st.dataframe`` column sorting orders by
+    magnitude — display formatting and colors are layered on by
+    :func:`_enhanced_table_styler` (Streamlit renders Styler text
+    formatting/colors but not data bars, so conditional formatting is
+    color + weight rather than in-cell bars).  ``latest_week_end`` and
+    ``avg_week_volume`` are dropped: the former is constant per run and
+    moves to the header caption, the latter is visualised by the
+    grouped-volume chart instead.  Missing input columns are skipped.
+    """
+    cols = [c for c in _WC2_DISPLAY_COLUMNS if c in df.columns]
+    out = df.loc[:, cols].rename(columns=_WC2_DISPLAY_COLUMNS).copy()
+    if "Week" in out.columns:
+        out["Week"] = pd.to_datetime(out["Week"], errors="coerce").dt.date
+    return out
+
+
+def _enhanced_table_styler(
+    disp: pd.DataFrame,
+    *,
+    accel: float,
+    strong_accel: float,
+    decel: float,
+    strong_decel: float,
+):
+    """``disp.style`` with compact formats + regime/pct/rvol coloring.
+
+    RVOL cells are colored against the *current* widget thresholds so
+    the table always agrees with the SQL's own CASE bounds.
+    """
+
+    def _regime_style(value):
+        color = _WC2_REGIME_COLORS.get(value)
+        return f"color: {color}; font-weight: 600" if color else ""
+
+    def _pct_style(value):
+        number = _finite_number(value)
+        if number is None:
+            return ""
+        if number > 0:
+            return "color: #1a9850"
+        if number < 0:
+            return "color: #d73027"
+        return ""
+
+    def _rvol_style(value):
+        number = _finite_number(value)
+        if number is None:
+            return ""
+        if number >= strong_accel:
+            return "color: #137a3f; font-weight: 700"
+        if number >= accel:
+            return "color: #3d9d50; font-weight: 600"
+        if number <= strong_decel:
+            return "color: #b02318; font-weight: 700"
+        if number <= decel:
+            return "color: #d9534f; font-weight: 600"
+        return ""
+
+    formats = {
+        "Week": lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else "N/A",
+        "Close": _price_text,
+        "Δ %": _signed_pct,
+        "RVOL": _ratio_text,
+        "Rel $Vol": _ratio_text,
+        "Volume": _abbrev_volume,
+        "$ Volume": _abbrev_dollar,
+        "Avg $ Vol": _abbrev_dollar,
+    }
+    styler = disp.style.format(
+        {k: f for k, f in formats.items() if k in disp.columns}
+    )
+    if "Regime" in disp.columns:
+        styler = styler.map(_regime_style, subset=["Regime"])
+    if "Δ %" in disp.columns:
+        styler = styler.map(_pct_style, subset=["Δ %"])
+    if "RVOL" in disp.columns:
+        styler = styler.map(_rvol_style, subset=["RVOL"])
+    return styler
+
+
+def build_weekly_history_sql(ticker: str, weeks: int = _WC2_HISTORY_WEEKS) -> str:
+    """Per-ticker weekly close/volume history for the detail sparkline.
+
+    Uses the same ``DATE_TRUNC('week')`` Monday-start bucketing as
+    ``_weekly_cte_prefix`` so sparkline weeks line up with the report's
+    own weekly bars.  Returns the newest ``weeks`` weeks DESC — the
+    renderer reverses to ASC for display.  ``ticker`` must match the
+    ``_WC2_TICKER_RE`` whitelist; anything else raises ``ValueError``
+    before it can reach SQL text.
+    """
+    if not isinstance(ticker, str) or not _WC2_TICKER_RE.fullmatch(ticker):
+        raise ValueError(f"invalid ticker for history query: {ticker!r}")
+    weeks = int(_require_number("weeks", weeks))
+    if weeks <= 0:
+        raise ValueError(f"weeks must be a positive int, got {weeks}")
+    return (
+        "SELECT DATE_TRUNC('week', Date) AS week_start, "
+        'arg_max("Close", Date) AS week_close, '
+        "SUM(Volume) AS week_volume "
+        f"FROM daily_close WHERE Ticker = '{ticker}' "
+        f"GROUP BY 1 ORDER BY 1 DESC LIMIT {weeks}"
+    )
+
+
+# --- Vega-Lite chart specs (pure dicts; data passed separately). ----
+
+
+def _enhanced_rvol_bar_spec(df: pd.DataFrame, accel: float, strong_accel: float) -> dict:
+    """RVOL-per-ticker bars colored by regime, with dashed rule layers
+    at the *current* Acceleration and Strong-Acceleration thresholds."""
+    return {
+        "layer": [
+            {
+                "mark": {"type": "bar"},
+                "encoding": {
+                    "x": {
+                        "field": "Ticker",
+                        "type": "nominal",
+                        "sort": None,
+                        "axis": {"title": "Ticker", "labelAngle": -45},
+                    },
+                    "y": {
+                        "field": "rvol",
+                        "type": "quantitative",
+                        "axis": {"title": "RVOL (week vol / avg week vol)"},
+                    },
+                    "color": {
+                        "field": "volume_regime",
+                        "type": "nominal",
+                        "scale": _WC2_REGIME_SCALE,
+                        "legend": {"title": "Regime"},
+                    },
+                    "tooltip": [
+                        {"field": "Ticker", "type": "nominal"},
+                        {"field": "rvol", "type": "quantitative", "format": ".2f"},
+                        {"field": "volume_regime", "type": "nominal"},
+                    ],
+                },
+            },
+            {
+                "mark": {
+                    "type": "rule",
+                    "color": "#3d9d50",
+                    "strokeDash": [4, 4],
+                    "size": 2,
+                },
+                "encoding": {"y": {"datum": accel}},
+            },
+            {
+                "mark": {
+                    "type": "rule",
+                    "color": "#137a3f",
+                    "strokeDash": [4, 4],
+                    "size": 2,
+                },
+                "encoding": {"y": {"datum": strong_accel}},
+            },
+        ],
+        "height": 280,
+    }
+
+
+def _enhanced_regime_donut_spec(df: pd.DataFrame) -> dict:
+    """Regime-share donut over the filtered rows."""
+    return {
+        "mark": {"type": "arc", "innerRadius": 45, "outerRadius": 100},
+        "encoding": {
+            "theta": {"aggregate": "count", "type": "quantitative"},
+            "color": {
+                "field": "volume_regime",
+                "type": "nominal",
+                "scale": _WC2_REGIME_SCALE,
+                "legend": {"title": "Regime"},
+            },
+            "tooltip": [
+                {"field": "volume_regime", "type": "nominal"},
+                {"aggregate": "count", "type": "quantitative", "title": "Rows"},
+            ],
+        },
+        "height": 280,
+    }
+
+
+def _enhanced_quadrant_spec(df: pd.DataFrame) -> dict:
+    """pct_change × relative_dollar_vol quadrant scatter, bubbles sized
+    by latest_dollar_volume, with dashed guides at x=0 and y=1 so true
+    breakouts separate from low-liquidity traps."""
+    return {
+        "layer": [
+            {
+                "mark": {"type": "rule", "color": "#999", "strokeDash": [2, 2]},
+                "encoding": {"x": {"datum": 0}},
+            },
+            {
+                "mark": {"type": "rule", "color": "#999", "strokeDash": [2, 2]},
+                "encoding": {"y": {"datum": 1}},
+            },
+            {
+                "mark": {"type": "circle", "opacity": 0.75},
+                "encoding": {
+                    "x": {
+                        "field": "pct_change",
+                        "type": "quantitative",
+                        "axis": {"title": "Weekly % change"},
+                    },
+                    "y": {
+                        "field": "relative_dollar_vol",
+                        "type": "quantitative",
+                        "axis": {"title": "Relative $ volume"},
+                    },
+                    "size": {
+                        "field": "latest_dollar_volume",
+                        "type": "quantitative",
+                        "legend": {"title": "Latest $ vol"},
+                    },
+                    "color": {
+                        "field": "volume_regime",
+                        "type": "nominal",
+                        "scale": _WC2_REGIME_SCALE,
+                        "legend": {"title": "Regime"},
+                    },
+                    "tooltip": [
+                        {"field": "Ticker", "type": "nominal"},
+                        {"field": "pct_change", "type": "quantitative", "format": ".2f"},
+                        {"field": "relative_dollar_vol", "type": "quantitative", "format": ".2f"},
+                        {"field": "latest_dollar_volume", "type": "quantitative", "format": ",.0f"},
+                    ],
+                },
+            },
+        ],
+        "height": 300,
+    }
+
+
+def _enhanced_volume_grouped_spec(df: pd.DataFrame) -> dict:
+    """Latest vs average weekly volume grouped bars via a fold transform."""
+    return {
+        "transform": [
+            {
+                "fold": ["latest_volume", "avg_week_volume"],
+                "as": ["Measure", "Shares"],
+            }
+        ],
+        "mark": {"type": "bar"},
+        "encoding": {
+            "x": {
+                "field": "Ticker",
+                "type": "nominal",
+                "sort": None,
+                "axis": {"title": "Ticker", "labelAngle": -45},
+            },
+            "y": {"field": "Shares", "type": "quantitative", "axis": {"title": "Shares"}},
+            "color": {
+                "field": "Measure",
+                "type": "nominal",
+                "scale": {
+                    "domain": ["latest_volume", "avg_week_volume"],
+                    "range": ["#2a7fd4", "#b8c4cc"],
+                },
+                "legend": {"title": ""},
+            },
+            "xOffset": {"field": "Measure", "type": "nominal"},
+            "tooltip": [
+                {"field": "Ticker", "type": "nominal"},
+                {"field": "latest_volume", "type": "quantitative", "format": ",.0f", "title": "Latest"},
+                {"field": "avg_week_volume", "type": "quantitative", "format": ",.0f", "title": "Avg"},
+            ],
+        },
+        "height": 300,
+    }
+
+
+def _enhanced_sparkline_spec(hist_df: pd.DataFrame) -> dict:
+    """Compact weekly-close sparkline for the detail card."""
+    return {
+        "mark": {"type": "line", "point": True},
+        "encoding": {
+            "x": {
+                "field": "week_start",
+                "type": "temporal",
+                "axis": {"title": None, "labelAngle": -45, "format": "%b %d"},
+            },
+            "y": {
+                "field": "week_close",
+                "type": "quantitative",
+                "axis": {"title": "Weekly close"},
+            },
+        },
+        "height": 140,
+    }
+
+
+def _selected_row_index(selection, row_count: int) -> Optional[int]:
+    """Selected row index from an ``st.dataframe`` selection result.
+
+    Defensive: accepts the ``.selection.rows`` object Streamlit returns,
+    and any other shape (plain df/None from test fakes) collapses to
+    ``None``.  The index is bounds-checked against the filtered frame so
+    a selection left over from before a filter change falls back to the
+    empty state instead of retargeting another ticker.
+    """
+    rows = getattr(getattr(selection, "selection", None), "rows", None)
+    if not rows or not isinstance(rows, (list, tuple)):
+        return None
+    try:
+        idx = int(rows[0])
+    except (TypeError, ValueError, IndexError):
+        return None
+    return idx if 0 <= idx < row_count else None
+
+
+def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
+    """Weekly — Combined (Enhanced): executive/trader presentation of
+    the legacy combined-regimes report (same SQL, same defaults).
+
+    Layout per ``docs/enhancements/report_app_first_tab_plan.md``:
+    header + KPI strip render *above* the collapsed Parameters expander
+    via a pre-declared ``top_slot`` container — the param widgets must
+    execute before the fetch but the expander belongs below the KPIs
+    visually.  Sparkline history is only fetched on row selection.
+    """
+    top_slot = st.container()
+
+    with st.expander("Parameters", expanded=False):
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            lookback = st.number_input(
+                "Lookback weeks",
+                min_value=2,
+                max_value=260,
+                value=DEFAULT_LOOKBACK,
+                step=1,
+                key="wc2_lookback",
+            )
+            top_k = st.number_input(
+                "Liquidity top-K",
+                min_value=1,
+                max_value=2000,
+                value=DEFAULT_TOP_K,
+                step=1,
+                key="wc2_top_k",
+            )
+        with col2:
+            strong_accel = st.number_input(
+                "Strong Acceleration RVOL >=",
+                min_value=0.0,
+                value=DEFAULT_STRONG_ACCEL,
+                step=0.1,
+                key="wc2_strong_accel",
+            )
+            accel = st.number_input(
+                "Acceleration RVOL >=",
+                min_value=0.0,
+                value=DEFAULT_ACCEL,
+                step=0.1,
+                key="wc2_accel",
+            )
+        with col3:
+            decel = st.number_input(
+                "Deceleration RVOL <=",
+                min_value=0.0,
+                value=DEFAULT_WEEKLY_DECEL,
+                step=0.1,
+                key="wc2_decel",
+            )
+            strong_decel = st.number_input(
+                "Strong Deceleration RVOL <=",
+                min_value=0.0,
+                value=DEFAULT_WEEKLY_STRONG_DECEL,
+                step=0.1,
+                key="wc2_strong_decel",
+            )
+        if st.button("Refresh data", key="wc2_refresh"):
+            _get_cached_fetch(st).clear()
+
+    # Non-blocking warnings — same inversion check as the legacy tab.
+    # justified: at most two warning strings — one per inverted
+    # threshold pair; a fixed tiny set, not data iteration.
+    for msg in find_threshold_inversions(
+        accel=accel,
+        strong_accel=strong_accel,
+        decel=decel,
+        strong_decel=strong_decel,
+    ):
+        st.warning(msg)
+
+    try:
+        sql = build_weekly_combined_sql(
+            lookback=lookback,
+            top_k=top_k,
+            strong_accel=strong_accel,
+            accel=accel,
+            decel=decel,
+            strong_decel=strong_decel,
+        )
+    except (TypeError, ValueError) as exc:
+        st.error(f"Invalid parameters: {exc}")
+        return
+
+    df = cached_fetch_dataframe(st, sql, config)
+    if df is None:
+        st.error(
+            "Could not fetch report data — the Flight server is "
+            "unreachable and the direct read-only DuckDB fallback "
+            "failed (the database write lock is probably held by "
+            "another process, or the database file is unavailable)."
+        )
+        return
+    if df.empty:
+        st.info(
+            "No rows matched the current weekly combined report "
+            "parameters."
+        )
+        return
+
+    # Filters row — KPIs/table/charts/callout all follow these.
+    filter_left, filter_right = st.columns(2)
+    with filter_left:
+        regimes = st.multiselect(
+            "Regimes",
+            list(_WC2_REGIMES),
+            default=list(_WC2_REGIMES),
+            key="wc2_regime_filter",
+        )
+    with filter_right:
+        search = st.text_input(
+            "Ticker search", value="", key="wc2_search"
+        )
+    filtered = filter_combined_df(df, regimes, search)
+
+    kpis = compute_combined_kpis(filtered)
+    with top_slot:
+        header = []
+        if "latest_week_end" in df.columns and df["latest_week_end"].notna().any():
+            week_end = pd.to_datetime(df["latest_week_end"].max())
+            header.append(f"Week Ending {week_end:%b %d, %Y}")
+        header.append(f"Lookback {lookback}W")
+        header.append(f"Liquidity Top {top_k}")
+        st.caption(" · ".join(header))
+        k1, k2, k3, k4, k5 = st.columns(5)
+        with k1:
+            # Total Screened counts the unfiltered universe — the other
+            # four KPIs follow the active filters.
+            st.metric("Total Screened", len(df))
+        with k2:
+            st.metric("Regime Split", _regime_split_text(kpis["regime_split"]))
+        with k3:
+            st.metric("Avg Pct Change", _signed_pct(kpis["avg_pct_change"]))
+        with k4:
+            st.metric(
+                "Total $ Volume", _abbrev_dollar(kpis["total_dollar_volume"])
+            )
+        with k5:
+            top = (
+                f"{kpis['top_ticker']} ({_signed_pct(kpis['top_pct_change'])})"
+                if kpis["top_ticker"] is not None
+                else "N/A"
+            )
+            st.metric("Top Performer", top)
+
+    if filtered.empty:
+        st.info("No tickers match the current filters.")
+        return
+
+    # Strong-Acceleration callout — top filtered row by relative $ vol.
+    if "volume_regime" in filtered.columns and "relative_dollar_vol" in filtered.columns:
+        strong = filtered[
+            (filtered["volume_regime"] == "Strong Acceleration")
+            & filtered["relative_dollar_vol"].notna()
+        ]
+        if not strong.empty:
+            row = strong.loc[strong["relative_dollar_vol"].idxmax()]
+            st.success(
+                f"**{row['Ticker']}** is in Strong Acceleration — "
+                f"RVOL {_ratio_text(row.get('rvol'))}, relative $ volume "
+                f"{_ratio_text(row['relative_dollar_vol'])}, "
+                f"{_signed_pct(row.get('pct_change'))} on the week."
+            )
+
+    # Master-detail: sortable table left, detail card right.
+    table_col, detail_col = st.columns([2, 1])
+    with table_col:
+        disp = build_enhanced_display_df(filtered)
+        selection = st.dataframe(
+            _enhanced_table_styler(
+                disp,
+                accel=accel,
+                strong_accel=strong_accel,
+                decel=decel,
+                strong_decel=strong_decel,
+            ),
+            selection_mode="single-row",
+            on_select="rerun",
+            width="stretch",
+            key="wc2_table",
+        )
+        st.caption(
+            "RVOL: latest week vol ÷ avg week vol · Rel $Vol: dollar-volume "
+            "equivalent · Δ %: weekly close-to-close change."
+        )
+    with detail_col:
+        idx = _selected_row_index(selection, len(filtered))
+        if idx is None:
+            st.caption("Select a row to see detail.")
+        else:
+            row = filtered.iloc[idx]
+            ticker = str(row["Ticker"])
+            regime = row.get("volume_regime", "")
+            st.markdown(f"### {ticker} — {regime}")
+            st.markdown(
+                f"**Close** {_price_text(row.get('latest_close'))}  \n"
+                f"**Δ week** {_signed_pct(row.get('pct_change'))}  \n"
+                f"**RVOL** {_ratio_text(row.get('rvol'))}  \n"
+                f"**Rel $ vol** {_ratio_text(row.get('relative_dollar_vol'))}  \n"
+                f"**Latest $ volume** {_abbrev_dollar(row.get('latest_dollar_volume'))}"
+            )
+            try:
+                hist = cached_fetch_dataframe(
+                    st, build_weekly_history_sql(ticker, _WC2_HISTORY_WEEKS), config
+                )
+            except Exception:
+                hist = None
+            if hist is None or hist.empty:
+                st.caption("No weekly history available.")
+            else:
+                st.vega_lite_chart(
+                    hist.iloc[::-1],
+                    _enhanced_sparkline_spec(hist),
+                    width="stretch",
+                )
+
+    # Charts: RVOL bar + regime donut, then quadrant + grouped volume.
+    chart_l, chart_r = st.columns([2, 1])
+    if {"Ticker", "rvol", "volume_regime"} <= set(filtered.columns):
+        with chart_l:
+            st.vega_lite_chart(
+                filtered,
+                _enhanced_rvol_bar_spec(filtered, accel, strong_accel),
+                width="stretch",
+            )
+    if "volume_regime" in filtered.columns:
+        with chart_r:
+            st.vega_lite_chart(
+                filtered, _enhanced_regime_donut_spec(filtered), width="stretch"
+            )
+    chart2_l, chart2_r = st.columns(2)
+    if {"Ticker", "pct_change", "relative_dollar_vol", "latest_dollar_volume", "volume_regime"} <= set(
+        filtered.columns
+    ):
+        with chart2_l:
+            st.vega_lite_chart(
+                filtered, _enhanced_quadrant_spec(filtered), width="stretch"
+            )
+    if {"Ticker", "latest_volume", "avg_week_volume"} <= set(filtered.columns):
+        with chart2_r:
+            st.vega_lite_chart(
+                filtered, _enhanced_volume_grouped_spec(filtered), width="stretch"
+            )
+
+    # Exports stay on the RAW df (parity with the legacy tab + EWC-T2
+    # gate); the copy-list follows the filtered rows.
+    dl_l, dl_m, dl_r = st.columns([1, 1, 2])
+    with dl_l:
+        st.download_button(
+            label="Download as Excel",
+            data=dataframe_to_xlsx_bytes(df, sheet_name=_TAB_WC_SHEET),
+            file_name=_TAB_WC_FILENAME,
+            mime=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+            key="wc2_download",
+        )
+    with dl_m:
+        st.download_button(
+            label="Download as CSV",
+            data=df.to_csv(index=False).encode("utf-8"),
+            file_name="weekly_combined_regimes.csv",
+            mime="text/csv",
+            key="wc2_csv_download",
+        )
+    with dl_r:
+        if "Ticker" in filtered.columns:
+            st.code(",".join(filtered["Ticker"].astype(str)))
+    with st.expander("Interpretation guide"):
+        st.markdown(WEEKLY_COMBINED_GUIDE)
+
+
 def _render_weekly_accel_tab(st, config: PipelineConfig) -> None:
     """Weekly — Acceleration: weekly acceleration candidates among the
     top-K most-liquid names, ordered by rvol descending."""
@@ -3497,6 +4275,7 @@ def main() -> None:
         return
 
     (
+        tab_weekly_combined_enhanced,
         tab_weekly_combined,
         tab_weekly_accel,
         tab_weekly_decel,
@@ -3509,6 +4288,7 @@ def main() -> None:
         tab_deep_dive,
     ) = st.tabs(
         [
+            "Weekly — Combined (Enhanced)",
             "Weekly — Combined Regimes",
             "Weekly — Acceleration",
             "Weekly — Deceleration",
@@ -3521,6 +4301,8 @@ def main() -> None:
             "Deep Dive",
         ]
     )
+    with tab_weekly_combined_enhanced:
+        _render_weekly_combined_enhanced_tab(st, config)
     with tab_weekly_combined:
         _render_weekly_combined_tab(st, config)
     with tab_weekly_accel:
