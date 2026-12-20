@@ -1,6 +1,40 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-19 (Orchestrator: LC-T7 cycle CLOSED — all gates pass)
+Last Updated: 2026-12-20 (OpenCode orchestrator: LC-T8/LC-T9 fundamentals cycle CLOSED; LC-T10 claimed, Executor B spawning)
 Current Branch: main
+
+## OPENCODE handoff (2026-12-20)
+
+Session: OpenCode acted as orchestrator and spawned local subagents in the
+B -> C -> D multi-agent workflow to enrich the Deep Dive tab with fundamentals
+from the fundamental_stock_ranking Ticker Fundamentals API
+(`B:\projects\fundamental_stock_ranking\docs\ticker_api.md`).
+
+- Done: LC-T8 fundamentals client + config — B `6b59143`, C APPROVED
+  `f1868e4`, D PASS `3c31319`, closed `be80f0d` (2,620-test suite).
+  Deliverables: `scripts/deep_dive_fundamentals.py`,
+  `FundamentalsConfig` (`src/config.py`/`src/config.yaml`),
+  `tests/test_deep_dive_fundamentals.py`.
+- Done: LC-T9 panel UI below the Deep Dive chart — B `06e6d77`, C APPROVED
+  `3ea9c146`, D PASS `b05fbb0`/`0ed7ea3`, closed `d51804f` (2,658-test
+  suite). Panel follows the `dd_symbol` selectbox ticker per rerun,
+  errors uncached, reliability-gated, never blocks the chart.
+  Deviation (audited legitimate by C and D): 3 pinned spots in
+  `tests/test_deep_dive_integration.py`. Non-blocking advisories A1-A3
+  for LC-T9 and A1-A4 for LC-T8 are recorded in their STATE sections.
+- In flight: LC-T10 (claimed `3ddf05e`) — swap Deep Dive controls above
+  the fundamentals panel; convert Factors / Quality cohorts / Valuation /
+  Risk / Reasons to side-by-side `st.table` columns. Executor B spawning
+  next; then Challenger C, Critic D, `--done`, handoff update, toast.
+- Remaining after LC-T10: none for this request. Follow-ups NOT started:
+  fundamentals snapshot date-picker via `/dates`; starting/registering the
+  fundamentals `serve-api` service (other repo; currently NOT running —
+  panel degrades to one info line, verified by tests with fakes only;
+  no live-service smoke was performed).
+- Deviations from protocol this session: committed unrelated RRG weekly
+  pipeline output (`5bc582f`, explicit adds) before the LC-T10 claim so
+  `poll_tasks.py`'s `git add -A` could not sweep it into the claim commit.
+  Subagents B/C/D were real spawned sessions, not self-review passes.
+  No services were restarted and the live Flight server was not touched.
 
 ## LC-T9 — Critic D FINAL ACCEPTANCE: PASS (2026-12-19)
 
