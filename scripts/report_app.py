@@ -3017,118 +3017,184 @@ def _render_deep_dive_fundamentals(st, symbol, config, fetch_fn, metadata_fn=Non
             ):
                 st.markdown(f"{words} {text.strip()}")
 
-        st.markdown("**Factors**")
-        for factor_key, factor_label in _FUNDAMENTAL_FACTOR_LABELS:
-            st.markdown(
-                f"- {factor_label}: {_fund.format_percentile(factors.get(factor_key))}"
+        # LC-T10: section tables side-by-side in left-to-right columns
+        # instead of stacked markdown bullets.  Row 1: Factors |
+        # Quality cohorts | Valuation.  Row 2: Risk | Reasons.
+        (
+            col_factors,
+            col_quality,
+            col_valuation,
+        ) = st.columns(3)
+
+        with col_factors:
+            st.markdown("**Factors**")
+            st.table(
+                [
+                    {
+                        "Factor": factor_label,
+                        "Score": _fund.format_percentile(
+                            factors.get(factor_key)
+                        ),
+                    }
+                    for factor_key, factor_label in _FUNDAMENTAL_FACTOR_LABELS
+                ]
             )
 
-        st.markdown("**Quality cohorts**")
-        st.markdown(
-            f"- Overall percentile: {_fund.format_percentile(quality.get('overall_percentile'))}"
-        )
-        for label, prefix in (
-            ("Sector", "sector"),
-            ("Industry", "industry"),
-            ("Peer group", "peer"),
-        ):
-            reliability = _fundamentals_reliability(
-                classification.get(f"{prefix}_benchmark_reliability")
-            )
-            if reliability == "INVALID":
-                st.markdown(
-                    f"- {label}: N/A (benchmark reliability INVALID "
-                    "— percentile suppressed)"
+        with col_quality:
+            st.markdown("**Quality cohorts**")
+            quality_rows = [
+                {
+                    "Cohort": "Overall",
+                    "Percentile": _fund.format_percentile(
+                        quality.get("overall_percentile")
+                    ),
+                    "Rank": "N/A",
+                    "Reliability": "N/A",
+                }
+            ]
+            for label, prefix in (
+                ("Sector", "sector"),
+                ("Industry", "industry"),
+                ("Peer group", "peer"),
+            ):
+                reliability = _fundamentals_reliability(
+                    classification.get(f"{prefix}_benchmark_reliability")
                 )
-                continue
-            rank_text = _fund.format_rank(
-                quality.get(f"{prefix}_rank"), quality.get(f"{prefix}_rank_n")
-            )
-            rank_suffix = f" ({rank_text})" if rank_text != "N/A" else ""
-            line = (
-                f"- {label} percentile: "
-                f"{_fund.format_percentile(quality.get(f'{prefix}_percentile'))}"
-                f"{rank_suffix}"
-            )
-            if reliability == "LOW":
-                line += " — low reliability, treat with caution"
-                st.caption(
-                    f"{label} cohort reliability is LOW — treat the "
-                    f"{label.lower()} percentile with caution."
-                )
-            st.markdown(line)
-
-        st.markdown("**Valuation** (cheap percentile: higher = cheaper)")
-        st.markdown(
-            f"- Score: {_fund.format_percentile(valuation.get('score'))}"
-            f" · Coverage: {_fundamentals_coverage(valuation.get('coverage'))}"
-            f" · Status: {_fundamentals_text(valuation.get('status'))}"
-        )
-        st.markdown(
-            f"- Market cap: {_fund.format_money(valuation.get('market_cap'))}"
-            f" · Enterprise value: {_fund.format_money(valuation.get('enterprise_value'))}"
-        )
-        metrics = valuation.get("metrics")
-        if not isinstance(metrics, dict):
-            metrics = {}
-        for metric_key, metric_label in _FUNDAMENTAL_METRIC_LABELS:
-            entry = metrics.get(metric_key)
-            if not isinstance(entry, dict):
-                entry = {}
-            reliability = _fundamentals_reliability(entry.get("reliability"))
-            cheap = (
-                "N/A"
-                if reliability == "INVALID"
-                else _fund.format_percentile(entry.get("cheap_percentile"))
-            )
-            line = (
-                f"- {metric_label}: value "
-                f"{_fundamentals_number(entry.get('value'))}"
-                f" · cheap percentile {cheap} (higher = cheaper)"
-            )
-            if reliability == "INVALID":
-                line += " (reliability INVALID)"
-            elif reliability == "LOW":
-                line += " (low reliability)"
-            st.markdown(line)
-
-        st.markdown("**Risk**")
-        st.markdown(
-            f"- Risk status: {_fundamentals_text(risk.get('risk_status'))}"
-            f" · Data quality score: {_fund.format_percentile(risk.get('data_quality_score'))}"
-        )
-        for flag_key, flag_label_text in (
-            ("positive_flags", "Positive flags"),
-            ("red_flags", "Red flags"),
-        ):
-            flags = risk.get(flag_key)
-            if isinstance(flags, list):
-                flags_text = (
-                    ", ".join(_fund.flag_label(flag) for flag in flags)
-                    or "none"
-                )
-            else:
-                flags_text = "N/A"
-            st.markdown(f"- {flag_label_text}: {flags_text}")
-
-        st.markdown("**Reasons**")
-        reasons = profile.get("reasons")
-        if isinstance(reasons, list) and reasons:
-            for reason in reasons:
-                if not isinstance(reason, dict):
+                if reliability == "INVALID":
+                    quality_rows.append(
+                        {
+                            "Cohort": label,
+                            "Percentile": "N/A",
+                            "Rank": "N/A",
+                            "Reliability": "INVALID",
+                        }
+                    )
                     continue
-                kind = reason.get("kind")
-                kind_text = (
-                    kind.strip().lower()
-                    if isinstance(kind, str) and kind.strip()
-                    else "neutral"
+                quality_rows.append(
+                    {
+                        "Cohort": label,
+                        "Percentile": _fund.format_percentile(
+                            quality.get(f"{prefix}_percentile")
+                        ),
+                        "Rank": _fund.format_rank(
+                            quality.get(f"{prefix}_rank"),
+                            quality.get(f"{prefix}_rank_n"),
+                        ),
+                        "Reliability": reliability or "N/A",
+                    }
                 )
-                text = reason.get("text")
-                if not (isinstance(text, str) and text.strip()):
-                    text = _fund.flag_label(reason.get("code"))
-                st.markdown(f"- ({kind_text}) {text.strip()}")
-        else:
-            st.markdown("- Reasons: N/A")
+                if reliability == "LOW":
+                    st.caption(
+                        f"{label} cohort reliability is LOW — treat the "
+                        f"{label.lower()} percentile with caution."
+                    )
+            st.table(quality_rows)
+
+        with col_valuation:
+            st.markdown("**Valuation** (cheap percentile: higher = cheaper)")
+            st.markdown(
+                f"- Score: {_fund.format_percentile(valuation.get('score'))}"
+                f" · Coverage: {_fundamentals_coverage(valuation.get('coverage'))}"
+                f" · Status: {_fundamentals_text(valuation.get('status'))}"
+            )
+            st.markdown(
+                f"- Market cap: {_fund.format_money(valuation.get('market_cap'))}"
+                f" · Enterprise value: {_fund.format_money(valuation.get('enterprise_value'))}"
+            )
+            metrics = valuation.get("metrics")
+            if not isinstance(metrics, dict):
+                metrics = {}
+            valuation_rows = []
+            for metric_key, metric_label in _FUNDAMENTAL_METRIC_LABELS:
+                entry = metrics.get(metric_key)
+                if not isinstance(entry, dict):
+                    entry = {}
+                reliability = _fundamentals_reliability(
+                    entry.get("reliability")
+                )
+                cheap = (
+                    "N/A"
+                    if reliability == "INVALID"
+                    else _fund.format_percentile(
+                        entry.get("cheap_percentile")
+                    )
+                )
+                valuation_rows.append(
+                    {
+                        "Metric": metric_label,
+                        "Value": _fundamentals_number(entry.get("value")),
+                        "Cheap % (higher=cheaper)": cheap,
+                        "Reliability": reliability or "N/A",
+                    }
+                )
+            st.table(valuation_rows)
+
+        col_risk, col_reasons = st.columns([1, 2])
+
+        with col_risk:
+            st.markdown("**Risk**")
+            flag_values = {}
+            for flag_key, flag_label_text in (
+                ("positive_flags", "Positive flags"),
+                ("red_flags", "Red flags"),
+            ):
+                flags = risk.get(flag_key)
+                if isinstance(flags, list):
+                    flags_text = (
+                        ", ".join(_fund.flag_label(flag) for flag in flags)
+                        or "none"
+                    )
+                else:
+                    flags_text = "N/A"
+                flag_values[flag_label_text] = flags_text
+            st.table(
+                [
+                    {
+                        "Item": "Risk status",
+                        "Value": _fundamentals_text(
+                            risk.get("risk_status")
+                        ),
+                    },
+                    {
+                        "Item": "Data quality score",
+                        "Value": _fund.format_percentile(
+                            risk.get("data_quality_score")
+                        ),
+                    },
+                    {
+                        "Item": "Positive flags",
+                        "Value": flag_values["Positive flags"],
+                    },
+                    {
+                        "Item": "Red flags",
+                        "Value": flag_values["Red flags"],
+                    },
+                ]
+            )
+
+        with col_reasons:
+            st.markdown("**Reasons**")
+            reasons = profile.get("reasons")
+            reason_rows = []
+            if isinstance(reasons, list):
+                for reason in reasons:
+                    if not isinstance(reason, dict):
+                        continue
+                    kind = reason.get("kind")
+                    kind_text = (
+                        kind.strip().lower()
+                        if isinstance(kind, str) and kind.strip()
+                        else "neutral"
+                    )
+                    text = reason.get("text")
+                    if not (isinstance(text, str) and text.strip()):
+                        text = _fund.flag_label(reason.get("code"))
+                    reason_rows.append(
+                        {"Kind": kind_text, "Reason": text.strip()}
+                    )
+            if not reason_rows:
+                reason_rows = [{"Kind": "N/A", "Reason": "N/A"}]
+            st.table(reason_rows)
 
         matches = screens.get("matches")
         if isinstance(matches, list):
@@ -3297,6 +3363,11 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
         if st.button("Refresh data", key="dd_refresh"):
             _get_cached_fetch(st).clear()
 
+    # Fundamentals slot declared AFTER the controls expander so the
+    # visual order is chart -> Deep Dive controls -> Fundamentals
+    # (LC-T10 position swap; chart_slot above stays declared first).
+    fundamentals_slot = st.container()
+
     toggles = {
         "wma_fast": bool(show_wma_fast),
         "wma_slow": bool(show_wma_slow),
@@ -3398,7 +3469,9 @@ def _render_deep_dive_tab(st, config: PipelineConfig) -> None:
             height=_DEEP_DIVE_CHART_HEIGHT,
             key="dd_chart",
         )
-        if show_fundamentals:
+
+    if show_fundamentals:
+        with fundamentals_slot:
             _render_deep_dive_fundamentals(
                 st,
                 symbol,

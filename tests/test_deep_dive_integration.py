@@ -82,7 +82,11 @@ def _fake_st(
     session = session_state if session_state is not None else {}
     st = MagicMock()
     st.session_state = session
-    st.columns.side_effect = lambda n: tuple(MagicMock() for _ in range(n))
+    # LC-T10 mechanical compat: columns may take a ratio list ([1, 2]).
+    st.columns.side_effect = lambda spec: tuple(
+        MagicMock()
+        for _ in range(spec if isinstance(spec, int) else len(spec))
+    )
     st.selectbox.side_effect = lambda label, **kw: session.get(
         kw["key"],
         {

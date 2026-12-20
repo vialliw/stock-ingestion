@@ -41,6 +41,56 @@ class _Ctx:
         return False
 
 
+class _FakeColumn:
+    """Per-column fake from ``st.columns`` (LC-T10).
+
+    Usable as a context manager (``with col: st.table(...)`` — the
+    root fake attributes table calls made while the column is entered
+    to this column) and directly (``col.table(...)`` / ``col.markdown``
+    delegate to the root fake).  ``table_calls`` records this column's
+    own ``st.table`` payloads in call order.
+    """
+
+    def __init__(self, root, group_index, index):
+        self._root = root
+        self.group_index = group_index
+        self.index = index
+        self.table_calls = []
+
+    def __enter__(self):
+        self._root._column_stack.append(self)
+        return self
+
+    def __exit__(self, *exc):
+        stack = self._root._column_stack
+        if stack and stack[-1] is self:
+            stack.pop()
+        elif self in stack:
+            stack.remove(self)
+        return False
+
+    def markdown(self, text, **kw):
+        self._root.markdown(text, **kw)
+
+    def caption(self, text, **kw):
+        self._root.caption(text, **kw)
+
+    def info(self, text, **kw):
+        self._root.info(text, **kw)
+
+    def warning(self, text, **kw):
+        self._root.warning(text, **kw)
+
+    def error(self, text, **kw):
+        self._root.error(text, **kw)
+
+    def table(self, data, **kw):
+        self._root._capture_table(data, column=self)
+
+    def write(self, *args, **kw):
+        self._root.write(*args, **kw)
+
+
 class _FakeSt:
     """Recording stand-in for the parts of ``st`` the panel/tab use."""
 
@@ -58,6 +108,12 @@ class _FakeSt:
         self.checkbox_calls = []  # (label, kwargs)
         self._cache_store = {}
         self.cache_decorator_kwargs = []
+        # LC-T10 layout/table capture.
+        self.table_calls = []  # {"group", "column", "data"} in call order
+        self.column_groups = []  # tuple[_FakeColumn, ...] per columns() call
+        self.columns_calls = []  # spec (int or list) per columns() call
+        self.layout_calls = []  # ("container"|"expander"|"columns", detail)
+        self._column_stack = []
 
     def _record(self, kind, text):
         text = str(text)
@@ -86,8 +142,22 @@ class _FakeSt:
     def write(self, *args, **kw):
         self._record("markdown", " ".join(str(a) for a in args))
 
-    def table(self, data, **kw):
+    def _capture_table(self, data, column=None, **kw):
+        if column is None and self._column_stack:
+            column = self._column_stack[-1]
+        payload = copy.deepcopy(data)
+        if column is not None:
+            column.table_calls.append(payload)
+            group, col_index = column.group_index, column.index
+        else:
+            group, col_index = None, None
+        self.table_calls.append(
+            {"group": group, "column": col_index, "data": payload}
+        )
         self._record("markdown", str(data))
+
+    def table(self, data, **kw):
+        self._capture_table(data, **kw)
 
     def metric(self, label, value=None, **kw):
         self.metric_calls.append((label, value))
@@ -95,13 +165,28 @@ class _FakeSt:
 
     # -- layout / widgets ----------------------------------------------
     def container(self, **kw):
+        self.layout_calls.append(("container", None))
         return _Ctx()
 
     def expander(self, *args, **kw):
+        label = args[0] if args else kw.get("label")
+        self.layout_calls.append(("expander", label))
         return _Ctx()
 
-    def columns(self, n):
-        return tuple(_Ctx() for _ in range(n))
+    def columns(self, spec, **kw):
+        count = (
+            spec
+            if isinstance(spec, int) and not isinstance(spec, bool)
+            else len(spec)
+        )
+        group_index = len(self.column_groups)
+        cols = tuple(
+            _FakeColumn(self, group_index, i) for i in range(count)
+        )
+        self.column_groups.append(cols)
+        self.columns_calls.append(spec)
+        self.layout_calls.append(("columns", spec))
+        return cols
 
     def selectbox(self, label, **kw):
         key = kw["key"]
@@ -322,6 +407,25 @@ def _render_panel(st, symbol="AAPL", fetch=None, metadata_fn=None, config=None):
     )
 
 
+def _panel_tables(st):
+    """Section table payloads from a panel-direct render (LC-T10).
+
+    Returns ``(factors, quality, valuation, risk, reasons)`` — the
+    single ``st.table`` payload captured in row1 col0/col1/col2 and
+    row2 col0/col1.  Indexes directly into the recorded column_groups,
+    so a wrong column placement raises IndexError / fails equality.
+    """
+    row1 = st.column_groups[0]
+    row2 = st.column_groups[1]
+    return (
+        row1[0].table_calls[0],
+        row1[1].table_calls[0],
+        row1[2].table_calls[0],
+        row2[0].table_calls[0],
+        row2[1].table_calls[0],
+    )
+
+
 # ------------------------------------------------------------------
 # OK rendering.
 # ------------------------------------------------------------------
@@ -352,56 +456,194 @@ class TestOkPanel:
     def test_factors_null_renders_na_never_zero(self):
         st = _FakeSt()
         _render_panel(st)
-        text = st.text()
-        assert "- Growth: 61.0" in text
-        assert "- Profitability: 93.5" in text
-        assert "- Cash Generation: N/A" in text
-        assert "Cash Generation: 0" not in text
+        factors, _, _, _, _ = _panel_tables(st)
+        # Exact table cells, in the original factor order.
+        assert factors == [
+            {"Factor": "Growth", "Score": "61.0"},
+            {"Factor": "Profitability", "Score": "93.5"},
+            {"Factor": "Cash Generation", "Score": "N/A"},
+            {"Factor": "Balance Sheet", "Score": "47.6"},
+            {"Factor": "Shareholder Quality", "Score": "89.6"},
+            {"Factor": "Stability", "Score": "93.9"},
+        ]
+        cash = next(r for r in factors if r["Factor"] == "Cash Generation")
+        assert cash["Score"] == "N/A" and cash["Score"] != "0"
 
     def test_quality_cohorts_reliability_gated(self):
         st = _FakeSt()
         _render_panel(st)
-        text = st.text()
-        # Overall + STRONG industry shown with rank.
-        assert "Overall percentile: 99.7" in text
-        assert "100.0" in text and "#1 of 49" in text
-        # INVALID sector: raw percentile/rank never shown as meaningful.
-        assert "87.3" not in text
-        assert "Sector: N/A" in text and "INVALID" in text
+        _, quality, _, _, _ = _panel_tables(st)
+        # Exact table cells: Overall + STRONG industry shown with rank;
+        # INVALID sector percentile/rank suppressed; LOW peer shown.
+        assert quality == [
+            {
+                "Cohort": "Overall",
+                "Percentile": "99.7",
+                "Rank": "N/A",
+                "Reliability": "N/A",
+            },
+            {
+                "Cohort": "Sector",
+                "Percentile": "N/A",
+                "Rank": "N/A",
+                "Reliability": "INVALID",
+            },
+            {
+                "Cohort": "Industry",
+                "Percentile": "100.0",
+                "Rank": "#1 of 49",
+                "Reliability": "STRONG",
+            },
+            {
+                "Cohort": "Peer group",
+                "Percentile": "66.6",
+                "Rank": "#7 of 49",
+                "Reliability": "LOW",
+            },
+        ]
+        # Raw INVALID-sector numbers must not appear in any table cell.
+        cells = str(quality)
+        assert "87.3" not in cells and "87.31" not in cells
+        assert "#3 of 206" not in cells
         # LOW peer: percentile shown WITH a caution caption.
-        assert "66.6" in text
         assert any("LOW" in c and "caution" in c for c in st.caption_calls)
 
     def test_valuation_money_cheaper_wording_and_invalid_metric(self):
         st = _FakeSt()
         _render_panel(st)
+        _, _, valuation, _, _ = _panel_tables(st)
         text = st.text()
+        # Summary markdown stays in the Valuation column above the table.
         assert "Score: 82.0" in text
         assert "Coverage: 100.0%" in text
         assert "$80.5B" in text and "$1.2M" in text
         assert "higher = cheaper" in text and "cheaper" in text
-        assert "P/E (TTM)" in text and "11.13" in text and "91.2" in text
-        for label in ("EV/EBITDA", "EV/Sales", "P/FCF", "FCF yield", "PEG"):
-            assert label in text
+        # Exact table cells; header keeps the higher=cheaper wording.
+        assert valuation == [
+            {
+                "Metric": "P/E (TTM)",
+                "Value": "11.13",
+                "Cheap % (higher=cheaper)": "91.2",
+                "Reliability": "STRONG",
+            },
+            {
+                "Metric": "EV/EBITDA",
+                "Value": "9.5",
+                "Cheap % (higher=cheaper)": "N/A",
+                "Reliability": "INVALID",
+            },
+            {
+                "Metric": "EV/Sales",
+                "Value": "2.25",
+                "Cheap % (higher=cheaper)": "55.5",
+                "Reliability": "STRONG",
+            },
+            {
+                "Metric": "P/FCF",
+                "Value": "18",
+                "Cheap % (higher=cheaper)": "44.4",
+                "Reliability": "STRONG",
+            },
+            {
+                "Metric": "FCF yield",
+                "Value": "0.045",
+                "Cheap % (higher=cheaper)": "33.3",
+                "Reliability": "STRONG",
+            },
+            {
+                "Metric": "PEG",
+                "Value": "1.4",
+                "Cheap % (higher=cheaper)": "22.2",
+                "Reliability": "STRONG",
+            },
+        ]
+        cheap_headers = [k for k in valuation[0] if "cheaper" in k.lower()]
+        assert cheap_headers == ["Cheap % (higher=cheaper)"]
+        assert "higher" in cheap_headers[0]
         # INVALID-reliability metric: cheap percentile suppressed.
-        assert "77.8" not in text
+        assert "77.8" not in str(valuation)
 
     def test_risk_reasons_screens_momentum(self):
         st = _FakeSt()
         _render_panel(st)
+        _, _, _, risk, reasons = _panel_tables(st)
         text = st.text()
-        assert "NORMAL" in text and "90.0" in text
-        assert "High Profitability" in text and "Buyback" in text
-        assert "High Leverage" in text
-        # Reasons keep order and carry their kind wording.
-        pos = text.index("sentinel-reason-pos")
-        neg = text.index("sentinel-reason-neg")
-        neu = text.index("sentinel-reason-neutral")
+        # Exact Risk table cells.
+        assert risk == [
+            {"Item": "Risk status", "Value": "NORMAL"},
+            {"Item": "Data quality score", "Value": "90.0"},
+            {
+                "Item": "Positive flags",
+                "Value": "High Profitability, Buyback",
+            },
+            {"Item": "Red flags", "Value": "High Leverage"},
+        ]
+        # Reasons table rows keep order and carry their kind wording.
+        assert reasons == [
+            {"Kind": "positive", "Reason": "sentinel-reason-pos"},
+            {"Kind": "negative", "Reason": "sentinel-reason-neg"},
+            {"Kind": "neutral", "Reason": "sentinel-reason-neutral"},
+        ]
+        pos = [r["Reason"] for r in reasons].index("sentinel-reason-pos")
+        neg = [r["Reason"] for r in reasons].index("sentinel-reason-neg")
+        neu = [r["Reason"] for r in reasons].index("sentinel-reason-neutral")
         assert pos < neg < neu
-        assert "(positive)" in text and "(negative)" in text and "(neutral)" in text
         assert "BEST_IN_CLASS" in text
         # INSUFFICIENT_HISTORY momentum rendered neutrally in a caption.
         assert any("INSUFFICIENT_HISTORY" in c for c in st.caption_calls)
+
+
+# ------------------------------------------------------------------
+# LC-T10 layout order: container declaration + left-to-right tables.
+# ------------------------------------------------------------------
+
+
+class TestLayoutOrder:
+    def test_container_declaration_order_chart_expander_fundamentals(
+        self, tmp_path, monkeypatch
+    ):
+        st = _FakeSt(symbol="AAPL")
+        _render_tab(
+            tmp_path, monkeypatch, st, fetch_result=_ok_result()
+        )
+        layout = st.layout_calls
+        container_idx = [
+            i for i, (kind, _) in enumerate(layout) if kind == "container"
+        ]
+        expander_idx = [
+            i
+            for i, (kind, detail) in enumerate(layout)
+            if kind == "expander" and "Deep Dive controls" in str(detail)
+        ]
+        assert len(container_idx) == 2
+        assert len(expander_idx) == 1
+        # chart_slot declared FIRST, fundamentals_slot AFTER expander.
+        assert container_idx[0] < expander_idx[0] < container_idx[1]
+
+    def test_tables_rendered_left_to_right(self):
+        st = _FakeSt()
+        _render_panel(st)
+        # Row specs: st.columns(3) then st.columns([1, 2]).
+        assert st.columns_calls == [3, [1, 2]]
+        assert len(st.column_groups) == 2
+        row1, row2 = st.column_groups
+        assert len(row1) == 3 and len(row2) == 2
+        # Row 1: Factors col0 | Quality col1 | Valuation col2.
+        assert len(row1[0].table_calls) == 1
+        assert len(row1[1].table_calls) == 1
+        assert len(row1[2].table_calls) == 1
+        assert row1[0].table_calls[0][0]["Factor"] == "Growth"
+        assert row1[1].table_calls[0][0]["Cohort"] == "Overall"
+        assert row1[2].table_calls[0][0]["Metric"] == "P/E (TTM)"
+        # Row 2: Risk col0 | Reasons col1.
+        assert len(row2[0].table_calls) == 1
+        assert len(row2[1].table_calls) == 1
+        assert row2[0].table_calls[0][0]["Item"] == "Risk status"
+        assert row2[1].table_calls[0][0]["Kind"] == "positive"
+        # Root capture agrees with per-column capture, in call order.
+        assert [
+            (t["group"], t["column"]) for t in st.table_calls
+        ] == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)]
 
 
 # ------------------------------------------------------------------
@@ -446,7 +688,23 @@ class TestDefensiveAndGates:
         )
         text = st.text()
         assert "N/A" in text
-        assert "- Growth: N/A" in text
+        factors, quality, valuation, risk, reasons = _panel_tables(st)
+        assert factors[0] == {"Factor": "Growth", "Score": "N/A"}
+        assert all(row["Score"] == "N/A" for row in factors)
+        assert quality[0]["Percentile"] == "N/A"
+        assert all(row["Value"] == "N/A" for row in risk)
+        assert reasons == [{"Kind": "N/A", "Reason": "N/A"}]
+        assert all(
+            row["Cheap % (higher=cheaper)"] == "N/A" for row in valuation
+        )
+
+    def test_empty_reasons_render_single_na_row(self):
+        profile = _ok_profile()
+        profile["reasons"] = []
+        st = _FakeSt()
+        _render_panel(st, fetch=CountingFetch(_ok_result(profile)))
+        _, _, _, _, reasons = _panel_tables(st)
+        assert reasons == [{"Kind": "N/A", "Reason": "N/A"}]
 
     def test_fetch_fn_raising_never_raises_panel(self):
         def boom(ticker):
@@ -487,6 +745,9 @@ def test_non_ok_status_renders_one_line_and_never_raises(status, needle):
     assert fetch.calls == ["AAPL"]
     assert len(st.info_calls) + len(st.warning_calls) == 1
     assert needle in st.text()
+    # LC-T10: non-OK statuses render no section tables.
+    assert st.table_calls == []
+    assert st.column_groups == []
 
 
 def test_metadata_fallback_caption_precedes_non_ok_message():
