@@ -1,6 +1,38 @@
 # Project State — Canonical Source
-Last Updated: 2026-12-20 (Devin orchestrator: Daily Volume Acceleration/Deceleration tab shipped — single-agent under explicit user override "orchestrator may code")
+Last Updated: 2026-12-20 (Devin orchestrator: Predefined Scan tab shipped — single-agent under explicit user override "orchestrator may code")
 Current Branch: main
+
+## Predefined Scan tab shipped (2026-12-20, Devin orchestrator single-agent)
+
+User directed: build a "Predefined Scan" tab at third position using
+`scripts/query_stock_ingestion_bullish_crossover_bollinger.py` as the
+bullish Bollinger crossover scan, add the bearish mirror, click a
+ticker to open it in Deep Dive, plus user-selected "as of" and
+weekly/daily fields (defaults: last Friday / weekly; yyyy/mm/dd).
+Explicit override "orchestrator may code" — no B/C/D subagents.
+
+- Code commit `1c4b540`. `build_bollinger_scan_sql(direction,
+  granularity, length, width, as_of)` — validated pure builder;
+  bullish = script's weekly lower-band reversal, bearish = upper-band
+  mirror, weekly `date_trunc` bars or daily session bars; verified
+  live: 25/11 bullish week/day rows, 10/7 bearish.
+- `_render_predefined_scan_tab`: shared filters row
+  (`pds_gran` radio, `pds_as_of` selectbox fed by
+  `build_week_list_sql`/`build_day_list_sql`, `pds_search`) +
+  Parameters expander (`pds_len`/`pds_width`/refresh); nested
+  `st.tabs` per scan (Streamlit 1.58 supports one nesting level).
+- `_render_bollinger_scan_section`: KPI strip, styled sortable table
+  (`build_scan_display_df`/`_scan_table_styler`), detail card with
+  `_enhanced_candlestick_spec` history + "Open in Deep Dive" button,
+  Δ%/band-gap bar charts, Excel/CSV exports, PREDEFINED_SCAN_GUIDE.
+- Deep Dive hand-off: `_pds_queue_deep_dive` sets `dd_symbol` +
+  `_pds_jump_pending`; `_inject_deep_dive_jump` emits zero-height
+  `components.html` clicking the tab header (no server-side tab
+  switch); Deep Dive selectbox appends pushed out-of-universe symbols.
+- Verification: new `tests/test_predefined_scan_tab.py` 44 tests;
+  full suite **2,784 passed**; `check_loops` exit 0; AppTest
+  end-to-end 0 exceptions, pushed-symbol hand-off verified.
+- App now has 10 tabs.
 
 ## EWC-T1 complete (2026-12-20, Devin orchestrator single-agent)
 
