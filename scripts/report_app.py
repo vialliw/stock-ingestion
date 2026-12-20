@@ -26,10 +26,10 @@ legacy daily reports, then Market Breadth, then Relative Rotation
   sub-tabs under a shared Weekly/Daily granularity radio, an
   as-of-date selectbox (``yyyy/mm/dd``, latest session = last
   Friday's data by default) and a ticker-search field.  Each scan
-  shows a KPI strip, a sortable styled master table and a
-  master-detail card with candle history; clicking a row pushes the
-  ticker into the Deep Dive ``dd_symbol`` widget and clicks the Deep
-  Dive tab header client-side (Streamlit has no server-side tab
+  shows a KPI strip, a signal grid whose last column is a per-row
+  "→" button and a detail card with candle history; the button pushes
+  the ticker into the Deep Dive ``dd_symbol`` widget and clicks the
+  Deep Dive tab header client-side (Streamlit has no server-side tab
   switch).
 * **"Daily — Top 25 by Dollar Volume"**: the top-N tickers ranked by
   latest (most recent trading day) dollar volume, enriched with the
@@ -2945,9 +2945,10 @@ def _pds_queue_deep_dive(st, ticker: str) -> None:
 def _inject_deep_dive_jump(st) -> None:
     """Click the "Deep Dive" tab header from the client side.
 
-    ``st.tabs`` offers no server-side switch, so a zero-height
-    ``components.html`` runs a tiny script in the parent document that
-    finds the tab header by its label and clicks it.  The click is
+    ``st.tabs`` offers no server-side switch, so a tiny script is
+    inlined via ``st.html(unsafe_allow_javascript=True)`` (not
+    iframed — ``window.parent`` is the app document) to find the tab
+    header by its label and click it.  The click is
     retried for ~3 s: the iframe mounts while Streamlit is still
     committing the rerun's render, during which the tab headers are
     disabled — a one-shot click fired that early is silently
@@ -2956,7 +2957,7 @@ def _inject_deep_dive_jump(st) -> None:
     open the tab manually.
     """
     label = json.dumps(_DEEP_DIVE_TAB_LABEL)
-    st.components.v1.html(
+    st.html(
         "<script>(function(){"
         f"var label = {label}, tries = 0;"
         "var timer = setInterval(function(){"
@@ -2969,7 +2970,7 @@ def _inject_deep_dive_jump(st) -> None:
         "if (tries >= 30) clearInterval(timer);"
         "}, 100);"
         "})();</script>",
-        height=0,
+        unsafe_allow_javascript=True,
     )
 
 
@@ -3203,6 +3204,14 @@ _PDS_DISPLAY_COLUMNS = {
     "upper_band": "Upper",
 }
 
+# Cap on rendered signal rows — each row is a live widget grid (one
+# "→" button per row), so pathological signal counts stay snappy.
+_PDS_MAX_ROWS = 200
+
+# Column proportions for the signal grid — the last narrow column
+# holds the "→" Deep-Dive button.
+_PDS_ROW_WIDTHS = (1.0, 1.0, 0.9, 0.8, 0.9, 0.9, 0.9, 0.9, 0.55)
+
 
 def build_scan_display_df(df: pd.DataFrame, bar_label: str = "Week") -> pd.DataFrame:
     """Trimmed, renamed, still-numeric frame for the scan table.
@@ -3281,6 +3290,38 @@ def compute_scan_kpis(df: pd.DataFrame, direction: str = "bullish") -> dict:
     return kpis
 
 
+def _sort_scan_df(
+    df: pd.DataFrame, sort_label: str, direction: str
+) -> pd.DataFrame:
+    """Apply the section's sort control to the signal frame.
+
+    ``Signal strength`` keeps the query's significance order (Δ % best
+    first — descending for bullish, ascending for bearish); the other
+    options are explicit user picks.  Vectorized — returns a sorted
+    copy-like view without touching ``df``.
+    """
+    if sort_label == "Band gap %" and "band_gap_pct" in df.columns:
+        return df.sort_values(
+            "band_gap_pct", ascending=False, na_position="last"
+        )
+    if sort_label == "Ticker A–Z" and "ticker" in df.columns:
+        return df.sort_values("ticker", na_position="last")
+    if "bar_pct_change" in df.columns:
+        return df.sort_values(
+            "bar_pct_change",
+            ascending=(direction == "bearish"),
+            na_position="last",
+        )
+    return df
+
+
+def _scan_date_text(value) -> str:
+    """``YYYY-MM-DD`` text for a signal row's period cell."""
+    return (
+        value.strftime("%Y-%m-%d") if hasattr(value, "strftime") else str(value)
+    )
+
+
 def _scan_bar_spec(df: pd.DataFrame, y_col: str, y_title: str, color: str) -> dict:
     """Ordered bar spec (query ``ORDER BY`` row order) for a scan
     metric, single directional color."""
@@ -3331,8 +3372,9 @@ Monday-start weeks (slower, less noise — the original scan);
 the newest option is the latest loaded session (last Friday when the
 data is current), so the default always reflects the freshest bar.
 
-**Using it.**  Click a row to open that ticker in the **Deep Dive**
-tab (chart, indicators, fundamentals).  Crossovers work best in
+**Using it.**  Click the **→** button at the end of a row to open
+that ticker in the **Deep Dive** tab (chart, indicators,
+fundamentals).  Crossovers work best in
 ranging markets — confirm against trend, volume and nearby support/
 resistance before acting; a crossover late in a strong trend often
 marks continuation rather than reversal.
@@ -3350,10 +3392,10 @@ def _render_bollinger_scan_section(
     as_of: Optional[str],
     search: Optional[str],
 ) -> None:
-    """One Bollinger-crossover scan panel (KPIs, table, detail card,
-    charts, exports) for ``direction`` at granularity ``gran_key``
-    (``_PDS_GRANS`` key).  Row selection hands the ticker to the
-    Deep Dive tab."""
+    """One Bollinger-crossover scan panel (KPIs, signal grid, detail
+    card, charts, exports) for ``direction`` at granularity
+    ``gran_key`` (``_PDS_GRANS`` key).  A row's "→" button hands the
+    ticker to the Deep Dive tab."""
     scan = _PDS_SCANS[direction]
     gran = _PDS_GRANS[gran_key]
     pfx = scan["key_pfx"]
@@ -3421,39 +3463,86 @@ def _render_bollinger_scan_section(
         st.info("No tickers match the current filters.")
         return
 
-    # Master-detail: sortable table left, detail card right.
-    table_col, detail_col = st.columns([2, 1])
+    # Master-detail: signal grid left (each row ends in a "→" button
+    # that opens the ticker in Deep Dive — st.dataframe's own selection
+    # checkbox can't be moved to the last column or restyled), detail
+    # card right.
+    sel_key = f"{pfx}sel_ticker"
+    table_col, detail_col = st.columns([3, 1])
     bar_label = gran["bar_label"]
     with table_col:
-        disp = build_scan_display_df(filtered, bar_label)
-        selection = st.dataframe(
-            _scan_table_styler(disp, date_col=bar_label),
-            selection_mode="single-row",
-            on_select="rerun",
-            width="stretch",
-            key=f"{pfx}table",
+        sort_label = st.selectbox(
+            "Sort by",
+            ("Signal strength", "Band gap %", "Ticker A–Z"),
+            index=0,
+            key=f"{pfx}sort",
         )
+        shown = _sort_scan_df(filtered, sort_label, direction).head(
+            _PDS_MAX_ROWS
+        )
+        headers = (
+            "Ticker",
+            bar_label,
+            "Close",
+            "Δ %",
+            "Band gap %",
+            "Lower",
+            "Mid",
+            "Upper",
+            "",
+        )
+        hdr = st.columns(_PDS_ROW_WIDTHS)
+        # justified: nine fixed header cells — one markdown per column,
+        # not data iteration.
+        for cell, label in zip(hdr, headers):
+            cell.markdown(f"**{label}**" if label else "")
+        # justified: one widget row per signal — st.dataframe cannot
+        # host a per-row button, so the grid must be materialized row
+        # by row (capped at _PDS_MAX_ROWS).
+        for _, row in shown.iterrows():
+            ticker = str(row["ticker"])
+            cells = st.columns(_PDS_ROW_WIDTHS)
+            values = (
+                ticker,
+                _scan_date_text(row.get("bar_start")),
+                _price_text(row.get("bar_close")),
+                _signed_pct(row.get("bar_pct_change")),
+                _signed_pct(row.get("band_gap_pct")),
+                _price_text(row.get("lower_band")),
+                _price_text(row.get("mid_band")),
+                _price_text(row.get("upper_band")),
+            )
+            for cell, val in zip(cells[:-1], values):
+                cell.markdown(val)
+            if cells[-1].button(
+                "→",
+                key=f"{pfx}go_{ticker}",
+                help=f"Open {ticker} in Deep Dive",
+                width="content",
+            ):
+                _pds_queue_deep_dive(st, ticker)
+                st.session_state[sel_key] = ticker
+        if len(filtered) > len(shown):
+            st.caption(
+                f"Showing first {len(shown)} of {len(filtered)} signals."
+            )
         st.caption(
-            "Click a row to open that ticker in the **Deep Dive** tab. "
+            "→ opens the ticker in the **Deep Dive** tab. "
             "Band gap %: close beyond the crossed band · Δ %: "
             "signal bar open→close."
         )
 
     with detail_col:
-        sel_key = f"{pfx}sel_ticker"
-        idx = _selected_row_index(selection, len(filtered))
-        if idx is None:
-            st.session_state[sel_key] = None
-            st.caption("Select a row — the ticker opens in Deep Dive.")
+        selected = st.session_state.get(sel_key)
+        if (
+            selected is None
+            or "ticker" not in filtered.columns
+            or not (filtered["ticker"].astype(str) == selected).any()
+        ):
+            st.caption("Click → on a row — the ticker opens in Deep Dive.")
         else:
-            row = filtered.iloc[idx]
+            row = filtered[filtered["ticker"].astype(str) == selected].iloc[0]
             ticker = str(row["ticker"])
-            # A NEW row click hands the ticker to Deep Dive and arms
-            # the tab jump; a repeat visit with the same selection
-            # just shows the card (return trip from Deep Dive).
-            if st.session_state.get(sel_key) != ticker:
-                _pds_queue_deep_dive(st, ticker)
-            st.session_state[sel_key] = ticker
             st.markdown(f"### {ticker} — {scan['title']}")
             st.markdown(
                 f"**Close** {_price_text(row.get('bar_close'))}  \n"

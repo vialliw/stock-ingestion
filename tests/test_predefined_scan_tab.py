@@ -8,17 +8,21 @@ sub-tabs under a shared Weekly/Daily granularity radio, an as-of
 selectbox (yyyy/mm/dd labels, newest = latest loaded session) and a
 ticker-search field.
 
+Each scan section renders a signal grid whose last column is a
+per-row "→" button (``st.dataframe``'s selection checkbox cannot be
+moved to the last column or restyled); clicking it pushes the ticker
+into Deep Dive's ``dd_symbol`` and arms the client-side tab jump.
+
 Covers:
 
 * ``build_bollinger_scan_sql`` — direction/granularity/parameter
   validation, bullish vs bearish WHERE clauses, weekly vs daily bar
   CTEs, as-of bounding — pure, no Streamlit;
 * ``build_scan_display_df`` / ``compute_scan_kpis`` /
-  ``_scan_table_styler`` / ``_scan_bar_spec``;
+  ``_scan_table_styler`` / ``_scan_bar_spec`` / ``_sort_scan_df``;
 * the Deep Dive hand-off — ``_pds_queue_deep_dive`` sets
   ``dd_symbol`` + arms the jump flag, ``_inject_deep_dive_jump``
-  emits the client-side tab click, a NEW row selection queues the
-  jump while a repeat selection does not;
+  emits the (retried) client-side tab click;
 * the renderers end to end through a key-dispatching MagicMock ``st``
   (same harness pattern as ``tests/test_daily_combined_tab.py``) with
   ``cached_fetch_dataframe`` monkeypatched to fixture frames;
@@ -33,7 +37,6 @@ import inspect
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -112,7 +115,8 @@ def _history_df() -> pd.DataFrame:
 
 # ------------------------------------------------------------------
 # Fake st harness — key-dispatching MagicMock (same pattern as the
-# daily-combined tab tests), pds_* defaults.
+# daily-combined tab tests), pds_* defaults.  Column mocks get their
+# own key-dispatching ``.button`` so per-row "→" clicks resolve.
 # ------------------------------------------------------------------
 
 _PDS_DEFAULTS = {
@@ -121,33 +125,47 @@ _PDS_DEFAULTS = {
     "pds_len": 20,
     "pds_width": 2.0,
     "pds_refresh": False,
+    "pds_bul_sort": "Signal strength",
+    "pds_bea_sort": "Signal strength",
     "pds_bul_dd_open": False,
     "pds_bea_dd_open": False,
 }
 
 
-def _fake_st(overrides=None, session_state=None, selection=None):
+def _fake_st(overrides=None, session_state=None):
     """MagicMock ``st`` for the Predefined Scan renderers.
 
-    ``selection`` is returned verbatim by ``st.dataframe`` — pass a
-    ``SimpleNamespace(selection=SimpleNamespace(rows=[i]))`` to
-    emulate a row click, or None for no selection.  ``st.tabs``
-    returns context-manager mocks (nested sub-tab pair).
+    Every resolved widget key is recorded in ``st._seen``; row "→"
+    buttons resolve through the same override/session mapping, so
+    ``overrides={"pds_bul_go_MEI": True}`` emulates clicking that
+    row's jump button.  ``st.tabs`` returns context-manager mocks
+    (nested sub-tab pair).
     """
     overrides = dict(overrides or {})
     session = session_state if session_state is not None else {}
     st = MagicMock()
     st.session_state = session
+    seen = []
+    st._seen = seen
+
+    def _resolve(key, fallback):
+        seen.append(key)
+        return session.get(key, overrides.get(key, fallback))
+
+    def _col_mock():
+        m = MagicMock()
+        m.button.side_effect = lambda label, **kw: _resolve(
+            kw.get("key"), False
+        )
+        return m
+
     st.columns.side_effect = lambda spec: tuple(
-        MagicMock()
+        _col_mock()
         for _ in range(spec if isinstance(spec, int) else len(spec))
     )
     st.tabs.side_effect = lambda labels, **kw: tuple(
         MagicMock() for _ in labels
     )
-
-    def _resolve(key, fallback):
-        return session.get(key, overrides.get(key, fallback))
 
     st.number_input.side_effect = lambda label, **kw: _resolve(
         kw["key"], kw.get("value")
@@ -164,7 +182,6 @@ def _fake_st(overrides=None, session_state=None, selection=None):
         kw["key"], kw.get("value", "")
     )
     st.button.side_effect = lambda label, **kw: _resolve(kw["key"], False)
-    st.dataframe.side_effect = lambda *a, **kw: selection
     return st
 
 
@@ -206,6 +223,10 @@ def _captions(st):
 
 def _metric_labels(st):
     return [c.args[0] for c in st.metric.call_args_list]
+
+
+def _go_keys(st, pfx="pds_bul_"):
+    return [k for k in st._seen if isinstance(k, str) and k.startswith(f"{pfx}go_")]
 
 
 # ==================================================================
@@ -288,7 +309,7 @@ class TestBuildBollingerScanSql:
 
 
 # ==================================================================
-# Display frame / KPIs / styler / spec
+# Display frame / KPIs / styler / spec / sort
 # ==================================================================
 
 
@@ -348,6 +369,29 @@ class TestDisplayAndKpis:
         assert spec["encoding"]["x"]["sort"] is None
         assert spec["encoding"]["y"]["field"] == "bar_pct_change"
 
+    def test_sort_signal_strength_directions(self):
+        df = _scan_df()
+        out = report_app._sort_scan_df(df, "Signal strength", "bullish")
+        assert list(out["ticker"]) == ["MEI", "NTNX", "OIS"]
+        out = report_app._sort_scan_df(df, "Signal strength", "bearish")
+        assert list(out["ticker"]) == ["OIS", "NTNX", "MEI"]
+
+    def test_sort_options(self):
+        df = _scan_df()
+        out = report_app._sort_scan_df(df, "Band gap %", "bullish")
+        assert list(out["ticker"]) == ["MEI", "NTNX", "OIS"]
+        out = report_app._sort_scan_df(df, "Ticker A–Z", "bullish")
+        assert list(out["ticker"]) == ["MEI", "NTNX", "OIS"]
+
+    def test_scan_date_text(self):
+        import datetime
+
+        assert (
+            report_app._scan_date_text(datetime.date(2026, 12, 18))
+            == "2026-12-18"
+        )
+        assert report_app._scan_date_text("2026-12-18") == "2026-12-18"
+
 
 # ==================================================================
 # Deep Dive hand-off
@@ -363,14 +407,17 @@ class TestDeepDiveHandoff:
         assert session["dd_symbol"] == "MEI"
         assert session[report_app._PDS_JUMP_FLAG] is True
 
-    def test_inject_emits_tab_click(self):
+    def test_inject_emits_retried_tab_click(self):
         st = MagicMock()
         report_app._inject_deep_dive_jump(st)
-        st.components.v1.html.assert_called_once()
-        script = st.components.v1.html.call_args.args[0]
+        st.html.assert_called_once()
+        assert st.html.call_args.kwargs["unsafe_allow_javascript"] is True
+        script = st.html.call_args.args[0]
         assert '"Deep Dive"' in script
         assert 'data-baseweb="tab"' in script
         assert ".click()" in script
+        # Retried, not one-shot — the click can race the rerun commit.
+        assert "setInterval" in script
 
 
 # ==================================================================
@@ -379,21 +426,20 @@ class TestDeepDiveHandoff:
 
 
 class TestScanSectionRender:
-    def test_happy_path_kpis_table_charts_exports(
+    def _render(self, st, tmp_path, direction="bullish", **kw):
+        args = dict(length=20, width=2.0, as_of=None, search="")
+        args.update(kw)
+        report_app._render_bollinger_scan_section(
+            st, _config(tmp_path), direction, args.pop("gran", "week"),
+            **args,
+        )
+
+    def test_happy_path_kpis_grid_charts_exports(
         self, tmp_path, monkeypatch
     ):
         _patch_fetch(monkeypatch, _scan_df())
         st = _fake_st()
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        self._render(st, tmp_path)
         labels = _metric_labels(st)
         assert labels == [
             "Signals",
@@ -401,142 +447,119 @@ class TestScanSectionRender:
             "Avg band gap",
             "Strongest reversal",
         ]
-        st.dataframe.assert_called_once()
-        assert st.dataframe.call_args.kwargs["selection_mode"] == (
-            "single-row"
-        )
+        # One "→" button per signal row, last column.
+        assert _go_keys(st) == [
+            "pds_bul_go_MEI",
+            "pds_bul_go_NTNX",
+            "pds_bul_go_OIS",
+        ]
+        st.dataframe.assert_not_called()
         assert st.vega_lite_chart.call_count == 2  # Δ% + band gap bars
         assert st.download_button.call_count == 2
         st.error.assert_not_called()
 
-    def test_row_click_queues_deep_dive_jump(
+    def test_row_button_queues_deep_dive_jump(
         self, tmp_path, monkeypatch
     ):
         _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
-        sel = SimpleNamespace(selection=SimpleNamespace(rows=[1]))
         session = {}
-        st = _fake_st(selection=sel, session_state=session)
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
+        st = _fake_st(
+            session_state=session,
+            overrides={"pds_bul_go_NTNX": True},
         )
+        self._render(st, tmp_path)
         assert session["dd_symbol"] == "NTNX"
         assert session[report_app._PDS_JUMP_FLAG] is True
         assert session["pds_bul_sel_ticker"] == "NTNX"
+        # Detail card renders for the clicked ticker.
+        assert any(
+            "NTNX" in str(c) for c in st.markdown.call_args_list
+        )
 
-    def test_repeat_selection_does_not_requeue(
+    def test_card_renders_without_requeue_for_stored_ticker(
         self, tmp_path, monkeypatch
     ):
         _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
-        sel = SimpleNamespace(selection=SimpleNamespace(rows=[1]))
         session = {"pds_bul_sel_ticker": "NTNX"}
-        st = _fake_st(selection=sel, session_state=session)
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        st = _fake_st(session_state=session)
+        self._render(st, tmp_path)
         assert "dd_symbol" not in session
         assert report_app._PDS_JUMP_FLAG not in session
-        # Card still renders (return trip from Deep Dive).
-        assert any("NTNX" in str(c) for c in st.markdown.call_args_list)
+        assert any(
+            "NTNX" in str(c) for c in st.markdown.call_args_list
+        )
 
-    def test_open_button_requeues(self, tmp_path, monkeypatch):
+    def test_card_candles_render_for_selected(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
-        sel = SimpleNamespace(selection=SimpleNamespace(rows=[0]))
+        st = _fake_st(
+            session_state={"pds_bul_sel_ticker": "MEI"}
+        )
+        self._render(st, tmp_path)
+        # 2 scan charts + 1 detail-card candle.
+        assert st.vega_lite_chart.call_count == 3
+
+    def test_dd_open_button_requeues(self, tmp_path, monkeypatch):
+        _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
         session = {"pds_bul_sel_ticker": "MEI"}
         st = _fake_st(
-            selection=sel,
             session_state=session,
             overrides={"pds_bul_dd_open": True},
         )
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        self._render(st, tmp_path)
         assert session["dd_symbol"] == "MEI"
         assert session[report_app._PDS_JUMP_FLAG] is True
+
+    def test_no_selection_shows_caption(self, tmp_path, monkeypatch):
+        _patch_fetch(monkeypatch, _scan_df())
+        st = _fake_st()
+        self._render(st, tmp_path)
+        assert any(
+            "Click →" in c for c in _captions(st)
+        )
+
+    def test_row_cap(self, tmp_path, monkeypatch):
+        big = _scan_df().sample(
+            n=report_app._PDS_MAX_ROWS + 5, replace=True
+        ).reset_index(drop=True)
+        big["ticker"] = [f"T{i:03d}" for i in range(len(big))]
+        _patch_fetch(monkeypatch, big)
+        st = _fake_st()
+        self._render(st, tmp_path)
+        assert len(_go_keys(st)) == report_app._PDS_MAX_ROWS
+        assert any("Showing first" in c for c in _captions(st))
 
     def test_bearish_labels_and_order(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df())
         st = _fake_st()
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bearish",
-            "day",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        self._render(st, tmp_path, direction="bearish", gran="day")
         assert "Sharpest breakdown" in _metric_labels(st)
-        assert any(
-            "Daily" in c for c in _captions(st)
-        )
+        assert any("Daily" in c for c in _captions(st))
+        # Bearish "Signal strength" = most negative Δ % first
+        # (all-positive fixture -> smallest first).
+        assert _go_keys(st, "pds_bea_") == [
+            "pds_bea_go_OIS",
+            "pds_bea_go_NTNX",
+            "pds_bea_go_MEI",
+        ]
 
     def test_search_filters_rows(self, tmp_path, monkeypatch):
-        calls = _patch_fetch(monkeypatch, _scan_df())
+        _patch_fetch(monkeypatch, _scan_df())
         st = _fake_st(overrides={"pds_search": "mei"})
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="mei",
-        )
-        # Ticker copy list holds only the filtered ticker.
+        self._render(st, tmp_path, search="mei")
         code_blocks = [str(c.args[0]) for c in st.code.call_args_list]
         assert code_blocks == ["MEI"]
+        assert _go_keys(st) == ["pds_bul_go_MEI"]
 
     def test_fetch_none_error_path(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, None)
         st = _fake_st()
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        self._render(st, tmp_path)
         st.error.assert_called_once()
 
     def test_empty_df_info(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, pd.DataFrame())
         st = _fake_st()
-        report_app._render_bollinger_scan_section(
-            st,
-            _config(tmp_path),
-            "bullish",
-            "week",
-            length=20,
-            width=2.0,
-            as_of=None,
-            search="",
-        )
+        self._render(st, tmp_path)
         st.info.assert_called_once()
         assert "bullish" in str(st.info.call_args.args[0]).lower()
 
@@ -577,8 +600,9 @@ class TestPredefinedScanTab:
         calls = _patch_fetch(monkeypatch, _scan_df())
         st = _fake_st()
         report_app._render_predefined_scan_tab(st, _config(tmp_path))
-        sel = st.selectbox.call_args
-        assert sel.args[0] == "As of"
+        sel = next(
+            c for c in st.selectbox.call_args_list if c.args[0] == "As of"
+        )
         fmt = sel.kwargs["format_func"]
         import datetime
 
@@ -602,25 +626,30 @@ class TestPredefinedScanTab:
         _patch_fetch(monkeypatch, _scan_df(), weeks=None)
         st = _fake_st()
         report_app._render_predefined_scan_tab(st, _config(tmp_path))
-        st.selectbox.assert_not_called()
+        # The only selectbox that should exist is the sort control —
+        # "As of" must be absent.
+        sel_labels = [c.args[0] for c in st.selectbox.call_args_list]
+        assert "As of" not in sel_labels
         st.error.assert_not_called()
 
     def test_jump_flag_consumption(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df(), hist=_history_df())
-        sel = SimpleNamespace(selection=SimpleNamespace(rows=[0]))
         session = {}
-        st = _fake_st(selection=sel, session_state=session)
+        st = _fake_st(
+            session_state=session,
+            overrides={"pds_bul_go_MEI": True},
+        )
         report_app._render_predefined_scan_tab(st, _config(tmp_path))
         # Flag consumed -> JS tab-click emitted once.
         assert session[report_app._PDS_JUMP_FLAG] is False
-        st.components.v1.html.assert_called_once()
+        st.html.assert_called_once()
         assert session["dd_symbol"] == "MEI"
 
-    def test_no_selection_no_jump(self, tmp_path, monkeypatch):
+    def test_no_click_no_jump(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df())
         st = _fake_st()
         report_app._render_predefined_scan_tab(st, _config(tmp_path))
-        st.components.v1.html.assert_not_called()
+        st.html.assert_not_called()
 
     def test_about_expander_renders_guide(self, tmp_path, monkeypatch):
         _patch_fetch(monkeypatch, _scan_df())
