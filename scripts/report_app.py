@@ -2128,7 +2128,8 @@ def _enhanced_table_styler(
 
 
 def build_weekly_history_sql(ticker: str, weeks: int = _WC2_HISTORY_WEEKS) -> str:
-    """Per-ticker weekly close/volume history for the detail sparkline.
+    """Per-ticker weekly OHLC + volume history for the detail-card
+    candlestick chart.
 
     Uses the same ``DATE_TRUNC('week')`` Monday-start bucketing as
     ``_weekly_cte_prefix`` so sparkline weeks line up with the report's
@@ -2144,6 +2145,9 @@ def build_weekly_history_sql(ticker: str, weeks: int = _WC2_HISTORY_WEEKS) -> st
         raise ValueError(f"weeks must be a positive int, got {weeks}")
     return (
         "SELECT DATE_TRUNC('week', Date) AS week_start, "
+        "(ARRAY_AGG(Open ORDER BY Date ASC))[1] AS week_open, "
+        "MAX(High) AS week_high, "
+        "MIN(Low) AS week_low, "
         'arg_max("Close", Date) AS week_close, '
         "SUM(Volume) AS week_volume "
         f"FROM daily_close WHERE Ticker = '{ticker}' "
@@ -2319,23 +2323,98 @@ def _enhanced_volume_grouped_spec(df: pd.DataFrame) -> dict:
     }
 
 
-def _enhanced_sparkline_spec(hist_df: pd.DataFrame) -> dict:
-    """Compact weekly-close sparkline for the detail card."""
-    return {
-        "mark": {"type": "line", "point": True},
-        "encoding": {
-            "x": {
-                "field": "week_start",
-                "type": "temporal",
-                "axis": {"title": None, "labelAngle": -45, "format": "%b %d"},
-            },
-            "y": {
-                "field": "week_close",
-                "type": "quantitative",
-                "axis": {"title": "Weekly close"},
-            },
+# Up/down colors for the weekly candles and their volume bars.
+_WC2_CANDLE_UP = "#26a69a"
+_WC2_CANDLE_DOWN = "#ef5350"
+
+
+def _enhanced_candlestick_spec(hist_df: pd.DataFrame) -> dict:
+    """Weekly OHLC candlesticks over a volume-bar sub-pane (vconcat).
+
+    Vega-Lite has no candlestick mark — the standard recipe layers a
+    ``rule`` (low->high wick) under a ``bar`` (open->close body), both
+    colored by an up/down condition; the lower panel repeats the same
+    coloring on ``week_volume`` bars.  ``weeks`` is fixed-width because
+    container sizing is unsupported inside ``vconcat``; the x scales
+    resolve shared so the panes stay aligned.
+    """
+    up_down = {
+        "condition": {
+            "test": "datum.week_open < datum.week_close",
+            "value": _WC2_CANDLE_UP,
         },
-        "height": 140,
+        "value": _WC2_CANDLE_DOWN,
+    }
+    x_week = {
+        "field": "week_start",
+        "type": "temporal",
+        "axis": {"title": None, "labelAngle": -45, "format": "%b %d"},
+    }
+    return {
+        "vconcat": [
+            {
+                "width": 300,
+                "height": 170,
+                "layer": [
+                    {
+                        "mark": {"type": "rule"},
+                        "encoding": {
+                            "x": {**x_week, "axis": None},
+                            "y": {
+                                "field": "week_low",
+                                "type": "quantitative",
+                                "scale": {"zero": False},
+                                "axis": {"title": "Weekly close"},
+                            },
+                            "y2": {"field": "week_high"},
+                            "color": up_down,
+                        },
+                    },
+                    {
+                        "mark": {"type": "bar"},
+                        "encoding": {
+                            "x": {**x_week, "axis": None},
+                            "y": {
+                                "field": "week_open",
+                                "type": "quantitative",
+                                "scale": {"zero": False},
+                            },
+                            "y2": {"field": "week_close"},
+                            "color": up_down,
+                            "tooltip": [
+                                {
+                                    "field": "week_start",
+                                    "type": "temporal",
+                                    "title": "Week",
+                                    "format": "%b %d, %Y",
+                                },
+                                {"field": "week_open", "type": "quantitative", "format": ".2f"},
+                                {"field": "week_high", "type": "quantitative", "format": ".2f"},
+                                {"field": "week_low", "type": "quantitative", "format": ".2f"},
+                                {"field": "week_close", "type": "quantitative", "format": ".2f"},
+                                {"field": "week_volume", "type": "quantitative", "format": ",.0f"},
+                            ],
+                        },
+                    },
+                ],
+            },
+            {
+                "width": 300,
+                "height": 60,
+                "mark": {"type": "bar"},
+                "encoding": {
+                    "x": x_week,
+                    "y": {
+                        "field": "week_volume",
+                        "type": "quantitative",
+                        "axis": {"title": "Vol"},
+                    },
+                    "color": up_down,
+                },
+            },
+        ],
+        "spacing": 4,
+        "resolve": {"scale": {"x": "shared"}},
     }
 
 
@@ -2366,7 +2445,7 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
     header + KPI strip render *above* the collapsed Parameters expander
     via a pre-declared ``top_slot`` container — the param widgets must
     execute before the fetch but the expander belongs below the KPIs
-    visually.  Sparkline history is only fetched on row selection.
+    visually.  Candle history is only fetched on row selection.
     """
     top_slot = st.container()
 
@@ -2574,7 +2653,7 @@ def _render_weekly_combined_enhanced_tab(st, config: PipelineConfig) -> None:
             else:
                 st.vega_lite_chart(
                     hist.iloc[::-1],
-                    _enhanced_sparkline_spec(hist),
+                    _enhanced_candlestick_spec(hist),
                     width="stretch",
                 )
 

@@ -83,12 +83,16 @@ def _combined_df() -> pd.DataFrame:
 
 
 def _history_df() -> pd.DataFrame:
-    """Newest-first weekly history as build_weekly_history_sql returns."""
+    """Newest-first weekly OHLCV history as build_weekly_history_sql
+    returns it."""
     return pd.DataFrame(
         {
             "week_start": pd.to_datetime(
                 ["2026-12-14", "2026-12-07", "2026-11-30"]
             ),
+            "week_open": [205.0, 198.0, 190.0],
+            "week_high": [215.0, 208.0, 199.0],
+            "week_low": [200.0, 196.0, 185.0],
             "week_close": [210.5, 205.0, 198.0],
             "week_volume": [115e6, 90e6, 80e6],
         }
@@ -402,12 +406,38 @@ class TestChartSpecs:
         assert spec["encoding"]["xOffset"]["field"] == "Measure"
         assert spec["encoding"]["x"]["sort"] is None
 
-    def test_sparkline_spec(self):
-        spec = report_app._enhanced_sparkline_spec(_history_df())
-        assert spec["mark"]["type"] == "line"
-        assert spec["encoding"]["x"]["field"] == "week_start"
-        assert spec["encoding"]["x"]["type"] == "temporal"
-        assert spec["encoding"]["y"]["field"] == "week_close"
+    def test_candlestick_spec(self):
+        spec = report_app._enhanced_candlestick_spec(_history_df())
+        # Two stacked panes: candles over volume bars, shared x axis.
+        assert len(spec["vconcat"]) == 2
+        assert spec["resolve"]["scale"]["x"] == "shared"
+        price_layers = spec["vconcat"][0]["layer"]
+        # Wick: rule spanning week_low -> week_high.
+        wick = price_layers[0]
+        assert wick["mark"]["type"] == "rule"
+        assert wick["encoding"]["y"]["field"] == "week_low"
+        assert wick["encoding"]["y2"]["field"] == "week_high"
+        # Body: bar spanning week_open -> week_close, x = week_start.
+        body = price_layers[1]
+        assert body["mark"]["type"] == "bar"
+        assert body["encoding"]["y"]["field"] == "week_open"
+        assert body["encoding"]["y2"]["field"] == "week_close"
+        assert body["encoding"]["x"]["field"] == "week_start"
+        assert body["encoding"]["x"]["type"] == "temporal"
+        # Up/down conditional color on wick, body and volume bars.
+        cond = {
+            "condition": {
+                "test": "datum.week_open < datum.week_close",
+                "value": report_app._WC2_CANDLE_UP,
+            },
+            "value": report_app._WC2_CANDLE_DOWN,
+        }
+        assert wick["encoding"]["color"] == cond
+        assert body["encoding"]["color"] == cond
+        volume = spec["vconcat"][1]
+        assert volume["mark"]["type"] == "bar"
+        assert volume["encoding"]["y"]["field"] == "week_volume"
+        assert volume["encoding"]["color"] == cond
 
 
 class TestBuildWeeklyHistorySql:
@@ -417,6 +447,9 @@ class TestBuildWeeklyHistorySql:
         assert "LIMIT 30" in sql
         assert "Ticker = 'BRK.B'" in sql
         assert "FROM daily_close" in sql
+        # OHLCV columns for the candlestick + volume detail chart.
+        for col in ("week_open", "week_high", "week_low", "week_close", "week_volume"):
+            assert col in sql
 
     @pytest.mark.parametrize(
         "ticker", ["bad ticker", "AAPL'; DROP", "", 123, None, "x" * 25]
@@ -591,14 +624,14 @@ class TestRenderEndToEnd:
         headings = [str(c.args[0]) for c in st.markdown.call_args_list]
         assert any("SHOP" in h and "Acceleration" in h for h in headings)
 
-        # Sparkline rendered with weeks reversed to ASC order.
-        spark = [
+        # Candlestick chart rendered with weeks reversed to ASC order.
+        candle = [
             c
             for c in st.vega_lite_chart.call_args_list
-            if c.args[1].get("mark", {}).get("type") == "line"
+            if "vconcat" in c.args[1]
         ]
-        assert len(spark) == 1
-        hist_arg = spark[0].args[0]
+        assert len(candle) == 1
+        hist_arg = candle[0].args[0]
         assert hist_arg["week_start"].is_monotonic_increasing
 
     def test_stale_selection_falls_back_to_empty_state(
