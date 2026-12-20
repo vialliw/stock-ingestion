@@ -6571,7 +6571,7 @@
     "id": "LC-T10",
     "title": "Deep Dive fundamentals layout: swap panel below Deep Dive controls + side-by-side section tables (left-to-right)",
     "role": "executor",
-    "status": "in_progress",
+    "status": "done",
     "depends_on": [
       "LC-T9"
     ],
