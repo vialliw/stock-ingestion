@@ -18,8 +18,10 @@ Covers:
 * ``build_bollinger_scan_sql`` — direction/granularity/parameter
   validation, bullish vs bearish WHERE clauses, weekly vs daily bar
   CTEs, as-of bounding — pure, no Streamlit;
-* ``build_scan_display_df`` / ``compute_scan_kpis`` /
-  ``_scan_table_styler`` / ``_scan_bar_spec`` / ``_sort_scan_df``;
+* the signal grid — "Scan" label column first, per-row "→" button
+  last, sort control, row cap; the ``scan`` column also lands first
+  in the exports;
+* ``compute_scan_kpis`` / ``_scan_bar_spec`` / ``_sort_scan_df``;
 * the Deep Dive hand-off — ``_pds_queue_deep_dive`` sets
   ``dd_symbol`` + arms the jump flag, ``_inject_deep_dive_jump``
   emits the (retried) client-side tab click;
@@ -156,6 +158,9 @@ def _fake_st(overrides=None, session_state=None):
         m = MagicMock()
         m.button.side_effect = lambda label, **kw: _resolve(
             kw.get("key"), False
+        )
+        m.markdown.side_effect = lambda *a, **kw: seen.append(
+            ("md",) + tuple(str(x) for x in a)
         )
         return m
 
@@ -314,25 +319,6 @@ class TestBuildBollingerScanSql:
 
 
 class TestDisplayAndKpis:
-    def test_display_df_renames_and_dates(self):
-        disp = report_app.build_scan_display_df(_scan_df(), "Week")
-        assert list(disp.columns) == [
-            "Ticker",
-            "Week",
-            "Close",
-            "Δ %",
-            "Band gap %",
-            "Lower",
-            "Mid",
-            "Upper",
-        ]
-        assert disp["Week"].iloc[0].isoformat() == "2026-12-14"
-        assert disp["Close"].dtype.kind == "f"
-
-    def test_display_df_daily_label(self):
-        disp = report_app.build_scan_display_df(_scan_df(), "Date")
-        assert "Date" in disp.columns and "Week" not in disp.columns
-
     def test_kpis_bullish_top_is_max(self):
         kpis = report_app.compute_scan_kpis(_scan_df(), "bullish")
         assert kpis["rows"] == 3
@@ -359,10 +345,7 @@ class TestDisplayAndKpis:
             assert kpis["top_ticker"] is None
             assert kpis["avg_pct"] is None
 
-    def test_styler_and_spec_smoke(self):
-        disp = report_app.build_scan_display_df(_scan_df(), "Week")
-        styler = report_app._scan_table_styler(disp, date_col="Week")
-        assert styler is not None
+    def test_bar_spec_smoke(self):
         spec = report_app._scan_bar_spec(
             _scan_df(), "bar_pct_change", "Weekly Δ %", "#1a9850"
         )
@@ -454,6 +437,15 @@ class TestScanSectionRender:
             "pds_bul_go_OIS",
         ]
         st.dataframe.assert_not_called()
+        # Grid cells: 10 header markdowns, then row cells — Scan label
+        # is the first column of the first data row.
+        md = [v[1] for v in st._seen if v[0] == "md"]
+        assert md[0] == "**Scan**"
+        assert md[10] == "Bullish Bollinger Reversal"
+        assert md[11] == "MEI"
+        # Exports carry the scan column first.
+        csv_bytes = st.download_button.call_args_list[1].kwargs["data"]
+        assert csv_bytes.decode().splitlines()[0].startswith("scan,")
         assert st.vega_lite_chart.call_count == 2  # Δ% + band gap bars
         assert st.download_button.call_count == 2
         st.error.assert_not_called()

@@ -3168,6 +3168,7 @@ _PDS_SCANS = {
     "bullish": {
         "key_pfx": "pds_bul_",
         "title": "Bullish — Lower Band Crossover",
+        "scan_label": "Bullish Bollinger Reversal",
         "band_col": "lower_band",
         "band_label": "Lower band",
         "gap_label": "% above lower",
@@ -3181,6 +3182,7 @@ _PDS_SCANS = {
     "bearish": {
         "key_pfx": "pds_bea_",
         "title": "Bearish — Upper Band Crossover",
+        "scan_label": "Bearish Bollinger Reversal",
         "band_col": "upper_band",
         "band_label": "Upper band",
         "gap_label": "% below upper",
@@ -3193,73 +3195,13 @@ _PDS_SCANS = {
     },
 }
 
-_PDS_DISPLAY_COLUMNS = {
-    "ticker": "Ticker",
-    "bar_start": "Period",
-    "bar_close": "Close",
-    "bar_pct_change": "Δ %",
-    "band_gap_pct": "Band gap %",
-    "lower_band": "Lower",
-    "mid_band": "Mid",
-    "upper_band": "Upper",
-}
-
 # Cap on rendered signal rows — each row is a live widget grid (one
 # "→" button per row), so pathological signal counts stay snappy.
 _PDS_MAX_ROWS = 200
 
-# Column proportions for the signal grid — the last narrow column
-# holds the "→" Deep-Dive button.
-_PDS_ROW_WIDTHS = (1.0, 1.0, 0.9, 0.8, 0.9, 0.9, 0.9, 0.9, 0.55)
-
-
-def build_scan_display_df(df: pd.DataFrame, bar_label: str = "Week") -> pd.DataFrame:
-    """Trimmed, renamed, still-numeric frame for the scan table.
-
-    Same contract as :func:`build_enhanced_display_df` — values stay
-    numeric so column sorting orders by magnitude; formatting is
-    layered on by :func:`_scan_table_styler`.  The period column takes
-    the granularity's label (``Week`` / ``Date``).
-    """
-    cols = [c for c in _PDS_DISPLAY_COLUMNS if c in df.columns]
-    out = df.loc[:, cols].rename(columns=_PDS_DISPLAY_COLUMNS).copy()
-    if "Period" in out.columns:
-        out = out.rename(columns={"Period": bar_label})
-    if bar_label in out.columns:
-        out[bar_label] = pd.to_datetime(out[bar_label], errors="coerce").dt.date
-    return out
-
-
-def _scan_table_styler(disp: pd.DataFrame, date_col: str = "Week"):
-    """``disp.style`` with compact formats + signed-pct coloring."""
-
-    def _pct_style(value):
-        number = _finite_number(value)
-        if number is None:
-            return ""
-        if number > 0:
-            return "color: #1a9850"
-        if number < 0:
-            return "color: #d73027"
-        return ""
-
-    formats = {
-        date_col: (
-            lambda v: v.strftime("%Y-%m-%d") if hasattr(v, "strftime") else "N/A"
-        ),
-        "Close": _price_text,
-        "Δ %": _signed_pct,
-        "Band gap %": _signed_pct,
-        "Lower": _price_text,
-        "Mid": _price_text,
-        "Upper": _price_text,
-    }
-    styler = disp.style.format(
-        {k: f for k, f in formats.items() if k in disp.columns}
-    )
-    if "Δ %" in disp.columns:
-        styler = styler.map(_pct_style, subset=["Δ %"])
-    return styler
+# Column proportions for the signal grid — Scan label first (long
+# text), the last narrow column holds the "→" Deep-Dive button.
+_PDS_ROW_WIDTHS = (1.4, 0.9, 1.0, 0.9, 0.8, 0.9, 0.9, 0.9, 0.9, 0.55)
 
 
 def compute_scan_kpis(df: pd.DataFrame, direction: str = "bullish") -> dict:
@@ -3425,6 +3367,11 @@ def _render_bollinger_scan_section(
         st.info(scan["empty"])
         return
 
+    # Scan-name column, first position — shown in the grid and kept in
+    # the exports.
+    df = df.copy()
+    df.insert(0, "scan", scan["scan_label"])
+
     filtered = df
     if search and "ticker" in df.columns:
         filtered = df[
@@ -3481,6 +3428,7 @@ def _render_bollinger_scan_section(
             _PDS_MAX_ROWS
         )
         headers = (
+            "Scan",
             "Ticker",
             bar_label,
             "Close",
@@ -3492,7 +3440,7 @@ def _render_bollinger_scan_section(
             "",
         )
         hdr = st.columns(_PDS_ROW_WIDTHS)
-        # justified: nine fixed header cells — one markdown per column,
+        # justified: ten fixed header cells — one markdown per column,
         # not data iteration.
         for cell, label in zip(hdr, headers):
             cell.markdown(f"**{label}**" if label else "")
@@ -3503,6 +3451,7 @@ def _render_bollinger_scan_section(
             ticker = str(row["ticker"])
             cells = st.columns(_PDS_ROW_WIDTHS)
             values = (
+                scan["scan_label"],
                 ticker,
                 _scan_date_text(row.get("bar_start")),
                 _price_text(row.get("bar_close")),
